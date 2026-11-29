@@ -78,6 +78,5 @@ Consequences of the invariants, not preferences. Reject a challenge whose values
 - I2 — repeat values strictly decreasing and never zero at fixed coverage, across a range of `k`.
 - I3 — `ρ(j)` asserted rising across every `k` from 2 to `N`, for one family of distributions: one tag at depth `j` and the rest at 1. Other families are still unchecked.
 - Closed forms rather than recorded numbers: one tag of depth `d` sums to `2y(H(d) − 1)`, `ρ(a + 2)` is half of `ρ(2)`, and `ρ(3)/ρ(2) = a/(1+a)` at every `k`.
-- The engine reads no measure of unevenness.
 - Switching a challenge's engine is an `update` to `challenge_scoring_config`, not a migration. No score is persisted, so the whole history rescores on the next read. Only one engine is registered, so there is nothing to switch to today.
 - Reference profiles pin magnitudes, not design claims. Re-derive their expected values rather than preserving them.
