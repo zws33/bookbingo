@@ -61,12 +61,10 @@ export function shiftedHarmonic(tagsCount: number): ScoringEngine {
       };
     }
 
-    const scale = coverageRamp(varietyPoints, tagsCount) * shift;
-
     let volumePoints = 0;
     for (const count of tagCounts.values()) {
       for (let j = 2; j <= count; j++) {
-        volumePoints += scale / (j - 2 + shift);
+        volumePoints += repeatValue(tagsCount, varietyPoints, j);
       }
     }
 
@@ -78,6 +76,24 @@ export function shiftedHarmonic(tagsCount: number): ScoringEngine {
       totalBooks: inputs.length,
     };
   };
+}
+
+/**
+ * ρ(j), the value of the j-th book in a tag at coverage `k`.
+ *
+ * Exported for the tag-plan optimizer, which needs the marginal without a
+ * `ScoringInput[]` to score. The multiply precedes the divide because the
+ * calibration case for ρ(2) asserts strict float equality with `y`.
+ *
+ * @param tagsCount - `N`, the whole vocabulary, covered or not — the span the
+ * ramp interpolates over.
+ * @param k - Tags holding at least one book, 1 to `tagsCount`. Below 1 the
+ * ramp extrapolates under `y_min`.
+ * @param j - Which book within the tag, from 1. Only `j >= 2` has meaning: a
+ * tag's first book is the `+1` in `k`, not a repeat.
+ */
+export function repeatValue(tagsCount: number, k: number, j: number): number {
+  return (coverageRamp(k, tagsCount) * shift) / (j - 2 + shift);
 }
 
 /**
