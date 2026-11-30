@@ -1,5 +1,14 @@
-import { DomainError } from '../common/errors.js';
 import { repeatValue } from './shiftedHarmonic.js';
+import {
+  bookCount,
+  buildBudgets,
+  scoreBookCounts,
+  searchFreebies,
+  type BookCounts,
+  type ReadingBudget,
+  type ScoredAssignment,
+  type TagPlanner,
+} from './tagPlan.js';
 
 /**
  * One book a reading may place. Slots carry no data of their own: a budget of
@@ -12,120 +21,31 @@ interface TagSlot {
   reading: ReadingNode;
 }
 
-/** The immutable input to one solve; `ReadingNode` is its mutable form. */
-interface ReadingBudget {
-  id: string;
-  eligibleTags: readonly string[];
-  tagBudget: number;
-}
-
 interface ReadingNode extends ReadingBudget {
   claimedTags: Set<string>;
-}
-
-/**
- * Books per tag, holding covered tags only, so `size` is the coverage the score
- * ramps on. One instance per solve: `searchFreebies` compares whole solves, and
- * each has to start from zero.
- */
-type BookCounts = Map<string, number>;
-
-interface ScoredAssignment {
-  assignments: Map<string, string[]>;
-  score: number;
 }
 
 const maxSweeps = 64;
 
 /**
- * Coverage first, then balance, because a tag's first book is worth more
- * than any repeat anywhere.
+ * Coverage first, then balance, because a tag's first book is worth more than
+ * any repeat at the same budget.
+ *
+ * A heuristic: exact at maximum coverage, approximate on balance. The gap is
+ * fractions of a point and shows up where pools are small and `tagCap` is 1;
+ * `optimizerFlow.ts` is the exact planner, and `optimizer.test.ts` measures the
+ * difference.
  *
  * Returns the chosen tags keyed by the reading ids `candidates` was keyed by.
  * The reading exempt from `tagCap`, if the plan uses one, is the only one
  * assigned more than `tagCap` tags.
  */
-export function optimizeTagPlan(
-  candidates: ReadonlyMap<string, ReadonlySet<string>>,
-  tagsCount: number,
-  tagCap: number,
-): Map<string, string[]> {
-  requireArgsInBounds(tagsCount, tagCap);
-
-  // Sorted, not merely collected: `fillRemainingSlots` breaks a count tie by
-  // taking the first tag it meets, so without this the plan would turn on the
-  // caller's insertion order.
-  const budgets: ReadingBudget[] = [...candidates].map(([id, eligible]) => {
-    const eligibleTags = [...eligible].sort();
-    return {
-      id,
-      eligibleTags,
-      tagBudget: Math.min(tagCap, eligibleTags.length),
-    };
-  });
-
-  const distinctTags = new Set(
-    budgets.flatMap(({ eligibleTags }) => eligibleTags),
-  ).size;
-  if (distinctTags > tagsCount) {
-    throw new DomainError(
-      'corrupt',
-      `Candidate tags outside the vocabulary: ${distinctTags} distinct tags for a vocabulary of ${tagsCount}.`,
-    );
-  }
-
-  return searchFreebies(budgets, tagsCount).assignments;
-}
-
-/**
- * One reading may be exempted from the cap, so the search solves once with no
- * exemption and once per reading that could use one.
- *
- * The bound rises with the budget it is given — an extra book either covers a
- * new tag, which also raises what every repeat is worth, or deepens one — so
- * taking candidates in descending `extraBudget` order lets the first one the
- * bound fails to beat end the loop. The bound must ignore eligibility: pruning
- * against an earlier assignment would prune against a heuristic value, which
- * can discard the better exemption.
- */
-function searchFreebies(
-  budgets: readonly ReadingBudget[],
-  tagsCount: number,
-): ScoredAssignment {
-  const totalTagBudget = budgets.reduce(
-    (sum, budget) => sum + budget.tagBudget,
-    0,
-  );
-
-  let best = assignTags(budgets, tagsCount);
-
-  const freebieCandidates = budgets
-    .map(({ id, eligibleTags, tagBudget }) => ({
-      id,
-      extraBudget: eligibleTags.length - tagBudget,
-    }))
-    .filter((reading) => reading.extraBudget > 0)
-    .sort((a, b) => b.extraBudget - a.extraBudget);
-
-  for (const { id, extraBudget } of freebieCandidates) {
-    if (
-      best.score >= scoreUpperBound(totalTagBudget + extraBudget, tagsCount)
-    ) {
-      break;
-    }
-    const exemptedBudgets = budgets.map((budget) =>
-      budget.id === id
-        ? { ...budget, tagBudget: budget.eligibleTags.length }
-        : budget,
-    );
-    const candidate = assignTags(exemptedBudgets, tagsCount);
-    if (candidate.score > best.score) {
-      best = candidate;
-    }
-  }
-
-  return best;
-}
+export const optimizeTagPlan: TagPlanner = (candidates, tagsCount, tagCap) =>
+  searchFreebies(
+    buildBudgets(candidates, tagsCount, tagCap),
+    tagsCount,
+    assignTags,
+  ).assignments;
 
 function assignTags(
   budgets: readonly ReadingBudget[],
@@ -148,7 +68,7 @@ function assignTags(
         [...reading.claimedTags].sort(),
       ]),
     ),
-    score: score(bookCounts, tagsCount),
+    score: scoreBookCounts(bookCounts, tagsCount),
   };
 }
 
@@ -178,10 +98,6 @@ function release(
   } else {
     bookCounts.delete(tag);
   }
-}
-
-function bookCount(bookCounts: BookCounts, tag: string): number {
-  return bookCounts.get(tag) ?? 0;
 }
 
 /**
@@ -290,7 +206,7 @@ function fillRemainingSlots(
 /**
  * Needed because the matching returns *a* maximum one, and a bad one costs
  * points: with eligibility {t0,t1}, {t0,t1,t2} and {t1} at a cap of 1, giving
- * t1 to the first reading forces the third to duplicate it for counts 1/3/1
+ * t1 to the first reading forces the third to duplicate it for depths 1/3/1
  * where 2/2/1 was reachable. Coverage is maximal either way, so only moving a
  * placed book recovers it.
  *
@@ -306,6 +222,10 @@ function fillRemainingSlots(
  *
  * Coverage therefore holds for the whole sweep and is read once. `maxSweeps`
  * guards a float plateau, it is not a budget.
+ *
+ * Strict improvement is what leaves a gap: the optimum can sit across a run of
+ * score-neutral moves that this never takes. `optimizerFlow.ts` has no such
+ * stall.
  */
 function repairBySwapping(
   readingNodes: readonly ReadingNode[],
@@ -355,59 +275,5 @@ function repairBySwapping(
     if (!improved) {
       return;
     }
-  }
-}
-
-/** Drives the exemption comparison only; the engine scores the plan a caller keeps. */
-function score(bookCounts: BookCounts, tagsCount: number): number {
-  const coveredTags = bookCounts.size;
-  if (coveredTags === 0) {
-    return 0;
-  }
-
-  let volumePoints = 0;
-  for (const count of bookCounts.values()) {
-    for (let j = 2; j <= count; j++) {
-      volumePoints += repeatValue(tagsCount, coveredTags, j);
-    }
-  }
-  return coveredTags + volumePoints;
-}
-
-/**
- * The best `totalTagBudget` books could reach with eligibility ignored:
- * coverage as wide as they allow, then counts within one of each other. A
- * budget of 7 over 3 tags is 3/2/2.
- */
-function scoreUpperBound(totalTagBudget: number, tagsCount: number): number {
-  const coveredTags = Math.min(tagsCount, totalTagBudget);
-  if (coveredTags === 0) {
-    return 0;
-  }
-
-  const baseDepth = Math.floor(totalTagBudget / coveredTags);
-  const deeperTagCount = totalTagBudget % coveredTags;
-  let volumePoints = 0;
-  for (let position = 0; position < coveredTags; position++) {
-    const count = position < deeperTagCount ? baseDepth + 1 : baseDepth;
-    for (let j = 2; j <= count; j++) {
-      volumePoints += repeatValue(tagsCount, coveredTags, j);
-    }
-  }
-  return coveredTags + volumePoints;
-}
-
-function requireArgsInBounds(tagsCount: number, tagCap: number): void {
-  if (!Number.isInteger(tagsCount) || tagsCount < 1) {
-    throw new DomainError(
-      'corrupt',
-      `Tag vocabulary out of bounds: need an integer tagsCount >= 1, got ${tagsCount}.`,
-    );
-  }
-  if (!Number.isInteger(tagCap) || tagCap < 1) {
-    throw new DomainError(
-      'corrupt',
-      `Tag cap out of bounds: need an integer tagCap >= 1, got ${tagCap}.`,
-    );
   }
 }
