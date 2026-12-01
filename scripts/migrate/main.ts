@@ -14,52 +14,24 @@ import type pg from 'pg';
 import {
   createClient,
   describeTarget,
-  resolveDatabaseTarget,
+  elapsed,
+  hasFlag,
+  log,
+  reportFailure,
   sslFor,
-} from './lib/db.js';
+} from '../lib/index.js';
+import { resolveDatabaseTarget } from './target.js';
 import {
   checksumOf,
   parseMigrationFilename,
   pendingMigrations,
   type AppliedMigration,
   type MigrationFile,
-} from './lib/migrations.js';
+} from './migrations.js';
 
-const MIGRATIONS_DIR = new URL('../db/migrations/', import.meta.url);
+const MIGRATIONS_DIR = new URL('../../db/migrations/', import.meta.url);
 
-const DRY_RUN = process.argv.includes('--dry-run');
-
-function log(label: string, message: string): void {
-  console.log(`${label.padEnd(10)} ${message}`);
-}
-
-function elapsed(since: number): string {
-  const ms = Date.now() - since;
-  return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`;
-}
-
-/** pg puts the part that identifies a constraint or syntax error on the error, not in its message. */
-function describeError(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-
-  const { code, detail, hint, position, where } = error as Error & {
-    code?: string;
-    detail?: string;
-    hint?: string;
-    position?: string;
-    where?: string;
-  };
-
-  return [
-    code ? `${error.message} [SQLSTATE ${code}]` : error.message,
-    detail && `detail: ${detail}`,
-    hint && `hint: ${hint}`,
-    position && `at character ${position}`,
-    where && `where: ${where}`,
-  ]
-    .filter(Boolean)
-    .join('\n  ');
-}
+const DRY_RUN = hasFlag(process.argv.slice(2), '--dry-run');
 
 async function readMigrationFiles(): Promise<MigrationFile[]> {
   const filenames = (await readdir(MIGRATIONS_DIR)).filter((name) =>
@@ -207,9 +179,6 @@ async function main(): Promise<void> {
 try {
   await main();
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error);
-  if (error instanceof Error && error.cause) {
-    console.error(`  ${describeError(error.cause)}`);
-  }
+  reportFailure(error);
   process.exitCode = 1;
 }

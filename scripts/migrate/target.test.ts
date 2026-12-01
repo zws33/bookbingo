@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { describeTarget, resolveDatabaseTarget, sslFor } from './db.js';
+import { resolveDatabaseTarget } from './target.js';
 
 const LOCAL = 'postgres://postgres:postgres@localhost:5433/bookbingo_test';
 const REMOTE = 'postgresql://u:p@ep-x.neon.tech/neondb?sslmode=require';
@@ -98,17 +98,4 @@ test('resolveDatabaseTarget', async (t) => {
       /from TEST_DATABASE_URL is not a URL/,
     );
   });
-});
-
-test('sslFor is off for loopback and verified elsewhere', () => {
-  assert.equal(sslFor(LOCAL), false);
-  assert.deepEqual(sslFor(REMOTE), { rejectUnauthorized: true });
-});
-
-test('describeTarget omits the password', () => {
-  assert.equal(describeTarget(REMOTE), 'ep-x.neon.tech/neondb as u');
-  assert.equal(
-    describeTarget(LOCAL),
-    'localhost:5433/bookbingo_test as postgres',
-  );
 });

@@ -36,6 +36,19 @@ Rules:
 - Clearing history is an explicit ordered script, never a repository method: `reading_tags`, `readings`, `tbr_entry_tags`, `tbr_entries`, then `challenges.remove`. It does not exist yet.
 - `*.db.test.ts` runs only under `pnpm run test:db` locally, against the Docker Postgres; `verify` runs no tests at all, and CI runs these in their own `test_db` job against a service container. It needs `docker compose up -d --wait` and `functions/.env.local`; an edited migration also needs `docker compose down -v` first, because `schema_migrations` survives both the suite's own reset and a plain `down`. It runs `--test-concurrency=1`: node:test runs files in parallel processes, and against one database the truncates deadlock and seeds vanish mid-test.
 
+## scripts/ Architecture
+
+A directory per entry point over one shared module. `pnpm run <name>` points at
+`scripts/<name>/main.ts`.
+
+- `scripts/lib/` is the public surface. Nothing in here names a script. Import it as `../lib/index.js`.
+- A guard coupled to one script's CLI contract or environment stays in that
+  script's directory, not in `lib/`. For example, something like `resolveDatabaseTarget` should be private to
+  `migrate/` because it hardcodes `TEST_DATABASE_URL` and `--database-url`.
+- Paths resolve through `fromRepoRoot`, never cwd.
+- A secret is read with `promptSecret` and passed to a child process over stdin.
+  Never in `argv`, never written to a file.
+
 ## Git
 
 Use conventional commit format (the PR title becomes the squashed commit message):
