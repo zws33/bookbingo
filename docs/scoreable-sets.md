@@ -2,7 +2,7 @@
 
 How many tag assignments a brute-force optimizer has to score to prove it found the best one. The count decides whether brute force is usable as a test oracle: it is fine up to about 6 readings, and unreachable past 7.
 
-Implemented as `countConfigurations(candidates, tagCap)` in `functions/src/domain/bruteForceOptimizer.test.ts`.
+Implemented as `countConfigurations(poolWidths, tagCap)` in `scripts/lib/bruteForce.ts`. `pnpm run analyze:brute-force` prints the counts below alongside a measured cost per scoring call, so the runtime estimates come from this machine rather than from a constant.
 
 ## What generates the choices
 
