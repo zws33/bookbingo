@@ -19,6 +19,19 @@ Book reading bingo card tracker — a hobby project for a book club competition 
 
 **Nothing a user created is deleted implicitly.** See `functions/CLAUDE.md` for how that is enforced, and for the rest of the `functions/` architecture.
 
+## scripts/ Architecture
+
+A directory per entry point over one shared module. `pnpm run <name>` points at
+`scripts/<name>/main.ts`.
+
+- `scripts/lib/` is the public surface. Nothing in here names a script. Import it as `../lib/index.js`.
+- A guard coupled to one script's CLI contract or environment stays in that
+  script's directory, not in `lib/`. For example, something like `resolveDatabaseTarget` should be private to
+  `migrate/` because it hardcodes `TEST_DATABASE_URL` and `--database-url`.
+- Paths resolve through `fromRepoRoot`, never cwd.
+- A secret is read with `promptSecret` and passed to a child process over stdin.
+  Never in `argv`, never written to a file.
+
 ## Git
 
 Use conventional commit format (the PR title becomes the squashed commit message):
