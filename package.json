@@ -30,7 +30,7 @@
     "deploy:all:staging": "pnpm --filter @bookbingo/web build:staging && firebase deploy --project staging",
     "deploy:all:prod": "pnpm --filter @bookbingo/web build:prod && firebase deploy --project prod",
     "emulator:start": "firebase emulators:start --project demo-bookbingo --export-on-exit ./emulator-data",
-    "db:migrate": "node --env-file-if-exists=functions/.env.local --import tsx scripts/migrate.ts",
+    "db:migrate": "node --env-file-if-exists=functions/.env.local --import tsx scripts/migrate/main.ts",
     "analyze:brute-force": "node --import tsx scripts/bruteForceFeasibility.ts",
     "verify": "pnpm run format:check && pnpm run lint && pnpm run build && pnpm run typecheck",
     "dev:local": "concurrently --kill-others --names 'emulator,web' 'pnpm run emulator:start' 'pnpm run dev:web:emulator'"
