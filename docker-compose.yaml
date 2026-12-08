@@ -1,9 +1,9 @@
 services:
   postgres:
-    image: postgres:19-alpine
+    image: postgres:18-alpine
     environment: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: bookbingo_test }
     ports: ['5433:5432']
-    # On 18+ the data dir is version specific (/var/lib/postgresql/19/docker);
+    # On 18+ the data dir is version specific (/var/lib/postgresql/18/docker);
     # a mount at the old /var/lib/postgresql/data makes the image refuse to boot.
     volumes: ['pgdata:/var/lib/postgresql']
     healthcheck:
@@ -11,19 +11,5 @@ services:
       interval: 1s
       retries: 30
 
-  # The prod mirror `pnpm run db:mirror` fills. Behind a profile so the plain
-  # `docker compose up -d --wait` above does not start it
-  postgres-mirror:
-    profiles: ['mirror']
-    image: postgres:19-alpine
-    environment: { POSTGRES_PASSWORD: postgres }
-    ports: ['5434:5432']
-    volumes: ['pgmirror:/var/lib/postgresql']
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres']
-      interval: 1s
-      retries: 30
-
 volumes:
   pgdata:
-  pgmirror:

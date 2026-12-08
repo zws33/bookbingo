@@ -1,11 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  describeTarget,
-  isLoopback,
-  parsePostgresUrl,
-  sslFor,
-} from './postgres.js';
+import { describeTarget, parsePostgresUrl, sslFor } from './postgres.js';
 
 const LOCAL = 'postgres://postgres:postgres@localhost:5433/bookbingo_test';
 const REMOTE = 'postgresql://u:p@ep-x.neon.tech/neondb?sslmode=require';
@@ -38,16 +33,13 @@ test('parsePostgresUrl', async (t) => {
   });
 });
 
-test('isLoopback covers both spellings and nothing else', () => {
-  assert.equal(isLoopback('localhost'), true);
-  assert.equal(isLoopback('127.0.0.1'), true);
-  assert.equal(isLoopback('ep-x.neon.tech'), false);
-  assert.equal(isLoopback('localhost.evil.test'), false);
-});
-
 test('sslFor is off for loopback and verified elsewhere', () => {
   assert.equal(sslFor(LOCAL), false);
+  assert.equal(sslFor('postgres://u@127.0.0.1:5433/db'), false);
   assert.deepEqual(sslFor(REMOTE), { rejectUnauthorized: true });
+  assert.deepEqual(sslFor('postgres://u@localhost.evil.test/db'), {
+    rejectUnauthorized: true,
+  });
 });
 
 test('describeTarget omits the password', () => {

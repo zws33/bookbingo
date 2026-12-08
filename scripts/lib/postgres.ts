@@ -23,7 +23,7 @@ export function parsePostgresUrl(url: string, source: string): URL {
   return parsed;
 }
 
-export function isLoopback(hostname: string): boolean {
+function isLoopback(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1';
 }
 

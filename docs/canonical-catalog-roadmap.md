@@ -134,8 +134,8 @@ Verified by reading the files named. Assumptions and proposals are marked.
 
 ### Import scripts, jobs, deployment, tests
 
-- `scripts/` is a directory per entry point (`migrate/`, `mirror-prod/`) over a shared
-  `scripts/lib/` — `log.ts`, `postgres.ts`, `args.ts`, `prompt.ts`, `env.ts`, `paths.ts`.
+- `scripts/` is a directory per entry point (`migrate/`) over a shared `scripts/lib/` —
+  `log.ts`, `postgres.ts`, `args.ts`.
   Its logging shape (`log('applied', …)`, `elapsed()`, `describeError()`) is the house style
   for a long-running script. A guard specific to one script stays in that script's directory.
 - **No scheduled function, no Pub/Sub, no Cloud Storage, no `onRequest`** anywhere in
@@ -149,7 +149,7 @@ Verified by reading the files named. Assumptions and proposals are marked.
   and truncates every table from `pg_tables` between tests — **so a large seeded corpus
   cannot survive across tests in a `*.db.test.ts` file; it must be re-seeded per file.**
 - `functions/src/testing/factories.ts:26` — `seedBook` inserts raw, with a random 16-byte id.
-- Local Postgres is `postgres:19-alpine` on port 5433 (`docker-compose.yaml`).
+- Local Postgres is `postgres:18-alpine` on port 5433 (`docker-compose.yaml`).
 
 ### Provider / extension constraints
 

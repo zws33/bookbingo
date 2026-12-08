@@ -120,8 +120,6 @@ pnpm run lint              # Lint the repo
 pnpm run format            # Format with Prettier
 pnpm run build             # Compile all packages with tsc --build
 pnpm run db:migrate        # Apply db/migrations/ to TEST_DATABASE_URL, or --database-url <url> (--dry-run lists pending)
-pnpm run db:mirror         # Rebuild the local prod mirror (--dry-run, --reuse[=<file>])
-pnpm run db:psql:mirror    # psql into the prod mirror
 ```
 
 ### Environments

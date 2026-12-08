@@ -72,10 +72,6 @@ web_modules/
 .env
 .env.*
 !.env.example
-!.env.prod-mirror.example
-
-# Prod snapshots from `pnpm run db:mirror`: real user data, never committed
-.snapshots/
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache

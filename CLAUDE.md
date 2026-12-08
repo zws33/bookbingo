@@ -28,9 +28,8 @@ A directory per entry point over one shared module. `pnpm run <name>` points at
 - A guard coupled to one script's CLI contract or environment stays in that
   script's directory, not in `lib/`. For example, something like `resolveDatabaseTarget` should be private to
   `migrate/` because it hardcodes `TEST_DATABASE_URL` and `--database-url`.
-- Paths resolve through `fromRepoRoot`, never cwd.
-- A secret is read with `promptSecret` and passed to a child process over stdin.
-  Never in `argv`, never written to a file.
+- Paths resolve from `import.meta.url`, never cwd, so a script reads the same
+  files whichever directory it is run from.
 
 ## Git
 
