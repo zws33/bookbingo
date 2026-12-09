@@ -75,7 +75,7 @@ Mutations stay imperative (`try`/`catch`/`finally` + `invalidateQueries` + toast
 ## Verification
 
 1. `pnpm run verify` and `pnpm --filter @bookbingo/functions test`.
-2. `docker compose up -d --wait`, then `pnpm run test:db` for `replaceAll`, `setEngine`, and `setStatus` refusing activation at `tagCount < 2` and at `tagCap > tagCount`.
+2. `pnpm run test:db` for `replaceAll`, `setEngine`, and `setStatus` refusing activation at `tagCount < 2` and at `tagCap > tagCount`.
 3. `pnpm --filter @bookbingo/web test` for the editor, the checklist and the create page.
 4. End to end against the emulator (`pnpm run emulator:start`, `pnpm --filter @bookbingo/web dev:emulator`): create a challenge with the preset, confirm the checklist shows 49 tags and the join code, activate, open the board and confirm 49 tiles, log a reading at the cap, confirm the leaderboard scores it. Then confirm the vocabulary editor and the engine select are both read-only once `active`.
 

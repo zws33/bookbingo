@@ -42,7 +42,7 @@ The per-challenge selection mechanism stays: `Engines`, `parseEngine`, `challeng
 
 1. `pnpm run verify`
 2. `pnpm -r test`
-3. `docker compose down -v && docker compose up -d --wait`, then `pnpm run test:db`. The `-v` is required: `schema_migrations` survives both the suite's reset and a plain `down`, and 0009 must apply to a database built from 0001.
+3. `docker compose down -v`, then `pnpm run test:db`. The `-v` is required: `schema_migrations` survives both the suite's reset and a plain `down`, and 0009 must apply to a database built from 0001.
 4. `pnpm run db:migrate -- --dry-run --database-url '<staging>'` — 0009 is the only pending migration and 0008's checksum still matches.
 
 ## Risks

@@ -25,10 +25,7 @@ export function requireTestDatabaseUrl(
   url: string | undefined = process.env.TEST_DATABASE_URL,
 ): string {
   if (!url) {
-    throw new Error(
-      'TEST_DATABASE_URL is not set. Start the container with `docker compose up -d --wait`, ' +
-        'copy functions/.env.example to functions/.env.local, then run `pnpm run test:db`.',
-    );
+    throw new Error('TEST_DATABASE_URL is not set.');
   }
 
   let database: string;
