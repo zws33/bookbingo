@@ -59,6 +59,34 @@ a remote database only when passed `--database-url`:
 `pnpm run db:migrate -- --database-url 'postgres://…neon…/bookbingo'`.
 `DATABASE_URL` is the application's connection and is never a migration target.
 
+### Neon Local (experiments against prod-shaped data)
+
+The `dev_db` compose service runs [Neon Local](https://neon.com/docs/local/neon-local),
+which proxies a Neon branch on `localhost:5432`. It is behind the `dev` profile,
+so a bare `docker compose up` never needs Neon credentials.
+
+```bash
+docker compose --profile dev up -d --wait dev_db
+```
+
+It reads `NEON_API_KEY`, `NEON_PROJECT_ID` and `PARENT_BRANCH_ID` from the root
+`.env` (compose interpolates that file; nothing else in the repo reads it).
+
+**The branch is ephemeral.** `PARENT_BRANCH_ID` makes the container create a
+child branch on start and delete it on stop, so every `up` is a fresh copy of
+the parent and nothing survives `down`. Schema or data worth keeping has to be
+captured as a migration or a script before the container stops.
+
+Point the application at it, and nothing else:
+
+```
+DATABASE_URL=postgres://neon:npg@localhost:5432/bookbingo
+```
+
+Leave `TEST_DATABASE_URL` on port 5433. The `test:db` harness truncates every
+table, so aiming it at 5432 would wipe the branch, and the migration scripts
+default to it.
+
 For local runs against a real Firebase project, copy `app/web/.env.example` to
 `app/web/.env.staging` or `app/web/.env.prod`, fill in the values, and use the
 matching script: `pnpm run dev:web:staging` or `pnpm run dev:web:prod`.

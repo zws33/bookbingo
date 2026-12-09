@@ -11,5 +11,22 @@ services:
       interval: 1s
       retries: 30
 
+  # Opt-in: a bare `docker compose up` must not need Neon credentials, because
+  # it is also how `test:db` brings up the postgres service above.
+  dev_db:
+    profiles: ['dev']
+    image: neondatabase/neon_local:latest
+    ports:
+      - '5432:5432'
+    environment:
+      NEON_API_KEY: ${NEON_API_KEY}
+      NEON_PROJECT_ID: ${NEON_PROJECT_ID}
+      PARENT_BRANCH_ID: ${PARENT_BRANCH_ID}
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h localhost -p 5432 -U neon']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
 volumes:
   pgdata:
