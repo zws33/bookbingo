@@ -42,17 +42,26 @@ If you prefer separate terminals, run `pnpm run emulator:start` in one and
 
 ### Local Postgres
 
-Postgres is the application database. Neon hosts staging and prod; Docker hosts
-local dev and `test:db`.
+Postgres is the application database; Neon hosts staging and prod. Two local
+containers serve different jobs, and each is behind a compose profile, so a bare
+`docker compose up` starts nothing.
+
+| Service   | Port | Contents                           | Started by         |
+| --------- | ---- | ---------------------------------- | ------------------ |
+| `test_db` | 5433 | empty, built from `db/migrations/` | `pnpm run test:db` |
+| `dev_db`  | 5432 | ephemeral copy of a Neon branch    | `--profile dev up` |
+
+One-time setup, then `pnpm run test:db` brings `test_db` up on its own:
 
 ```bash
-docker compose up -d --wait              # Postgres on 5433, database bookbingo_test
 cp functions/.env.example functions/.env.local
-pnpm run db:migrate                      # Apply db/migrations/
 ```
 
 Data lives in the `pgdata` named volume, so it survives `docker compose down`.
-Run `docker compose down -v` to discard it and migrate again from empty.
+Run `docker compose down -v` to discard it and migrate again from empty — that
+is required after editing an existing migration, because `schema_migrations`
+survives both the suite's own reset and a plain `down`. `down` needs no
+`--profile`; it works off the project, not the profile list.
 
 Every script that writes to Postgres defaults to `TEST_DATABASE_URL` and reaches
 a remote database only when passed `--database-url`:
@@ -61,9 +70,8 @@ a remote database only when passed `--database-url`:
 
 ### Neon Local (experiments against prod-shaped data)
 
-The `dev_db` compose service runs [Neon Local](https://neon.com/docs/local/neon-local),
-which proxies a Neon branch on `localhost:5432`. It is behind the `dev` profile,
-so a bare `docker compose up` never needs Neon credentials.
+`dev_db` runs [Neon Local](https://neon.com/docs/local/neon-local), which proxies
+a Neon branch on `localhost:5432`:
 
 ```bash
 docker compose --profile dev up -d --wait dev_db
@@ -83,9 +91,9 @@ Point the application at it, and nothing else:
 DATABASE_URL=postgres://neon:npg@localhost:5432/bookbingo
 ```
 
-Leave `TEST_DATABASE_URL` on port 5433. The `test:db` harness truncates every
-table, so aiming it at 5432 would wipe the branch, and the migration scripts
-default to it.
+It is not a substitute for `test_db`. The harness truncates every table between
+tests, so a prod copy would be emptied anyway, and `requireTestDatabaseUrl`
+rejects any database whose name does not end in `_test`.
 
 For local runs against a real Firebase project, copy `app/web/.env.example` to
 `app/web/.env.staging` or `app/web/.env.prod`, fill in the values, and use the
