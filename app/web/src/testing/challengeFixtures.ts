@@ -1,5 +1,6 @@
 import type {
   Challenge,
+  ChallengeDetail,
   ChallengeSummary,
   Member,
   Membership,
@@ -44,6 +45,19 @@ export function makeMember(overrides: Partial<Member> = {}): Member {
     ...makeMembership(),
     name: 'Dana Whitfield',
     photoURL: null,
+    ...overrides,
+  };
+}
+
+/** The `getChallenge` response, so a new field on it is added in one place. */
+export function makeDetail(
+  overrides: Partial<ChallengeDetail> = {},
+): ChallengeDetail {
+  return {
+    challenge: makeChallenge(),
+    members: [makeMember()],
+    joinCode: 'BNG02026',
+    scoringEngine: 'SHIFTED_HARMONIC',
     ...overrides,
   };
 }

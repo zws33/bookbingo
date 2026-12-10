@@ -51,7 +51,7 @@ function buildApi() {
   const scoringConfigRepo = scoringConfigRepository();
 
   return {
-    challenges: challengeHandlers(challengesRepo),
+    challenges: challengeHandlers(challengesRepo, tagsRepo, scoringConfigRepo),
     tags: tagHandlers(tagsRepo, challengesRepo),
     boardConfig: boardConfigHandlers(tagsRepo, challengesRepo),
     readings: readingHandlers(
@@ -174,6 +174,13 @@ export const rotateJoinCode = onCall(
     'Failed to rotate the join code.',
   ),
 );
+export const setChallengeScoringEngine = onCall(
+  dbBacked,
+  callable(
+    (request) => api().challenges.setScoringEngine(request),
+    'Failed to change the scoring engine.',
+  ),
+);
 
 export const listTags = onCall(
   dbBacked,
@@ -185,6 +192,13 @@ export const listTags = onCall(
 export const createTag = onCall(
   dbBacked,
   callable((request) => api().tags.create(request), 'Failed to add the tag.'),
+);
+export const setTags = onCall(
+  dbBacked,
+  callable(
+    (request) => api().tags.setTags(request),
+    'Failed to save the challenge tags.',
+  ),
 );
 export const updateTag = onCall(
   dbBacked,

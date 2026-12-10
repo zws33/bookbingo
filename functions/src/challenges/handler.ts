@@ -1,13 +1,18 @@
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { parseRequest, requireAuth } from '../callable.js';
 import { DomainError } from '../common/errors.js';
-import { logEvent, reportWriteFailure } from '../observability.js';
+import { MIN_TAGS_PER_CHALLENGE } from '../common/limits.js';
+import type { Engine } from '../domain/scoringEngines.js';
+import { logEvent, logWarning, reportWriteFailure } from '../observability.js';
+import type { ScoringConfigRepository } from '../scoring/store.js';
+import type { TagRepository } from '../tags/store.js';
 import {
   denied,
   requireActiveMembership as requireActiveMembershipOf,
   requireStatusAllows as requireStatusAllowsOf,
 } from './access.js';
 import {
+  canActivate,
   canRemove,
   canSelfDemote,
   canSetRole,
@@ -34,6 +39,7 @@ import {
   RotateJoinCodeRequestSchema,
   SetChallengeStatusRequestSchema,
   SetMemberRoleRequestSchema,
+  SetScoringEngineRequestSchema,
   UpdateChallengeConfigRequestSchema,
   type ChallengeStatus,
 } from './schema.js';
@@ -61,6 +67,20 @@ const NO_JOIN_CODE = 'Challenge has no join_codes row.';
 const TRANSITION_DENIED =
   'A challenge moves from draft to active to complete, one step at a time.';
 
+const ENGINE_LOCKED =
+  'The scoring engine cannot change once the challenge has started, because scores already depend on it.';
+
+/**
+ * Says which half of `canActivate` failed, because the fix differs: one adds
+ * tags, the other lowers the cap.
+ */
+function activationBlocked(tagCount: number, tagCap: number): string {
+  if (tagCount < MIN_TAGS_PER_CHALLENGE) {
+    return `A challenge needs at least ${MIN_TAGS_PER_CHALLENGE} tags before it can start. This one has ${tagCount}.`;
+  }
+  return `Tags per book is ${tagCap}, but the vocabulary holds only ${tagCount} tags. Lower the cap or add tags.`;
+}
+
 export interface ChallengeDetailDTO {
   challenge: ChallengeDTO;
   members: MemberDTO[];
@@ -71,9 +91,22 @@ export interface ChallengeDetailDTO {
    * is what `joinCode.manage` gates.
    */
   joinCode: string;
+  /**
+   * Resolved, never absent: a challenge with no configuration row is scored
+   * with the default engine, so the client is told what it is scored with
+   * rather than left to apply the same fallback.
+   *
+   * On the detail response alone, not on `ChallengeDTO` — putting it there
+   * would force a join into `getChallengesByUserId`.
+   */
+  scoringEngine: Engine;
 }
 
-export function challengeHandlers(challengesRepo: ChallengeRepository) {
+export function challengeHandlers(
+  challengesRepo: ChallengeRepository,
+  tagsRepo: TagRepository,
+  scoringConfigRepo: ScoringConfigRepository,
+) {
   // Bound to this factory's repository so the method bodies read as they did
   // when these were private. Every permission check below reads the role
   // `requireActiveMembership` returns.
@@ -82,7 +115,7 @@ export function challengeHandlers(challengesRepo: ChallengeRepository) {
 
   const requireStatusAllows = (
     challengeId: string,
-    action: 'join' | 'memberManage',
+    action: 'join' | 'memberManage' | 'configEdit',
     message: string,
   ) => requireStatusAllowsOf(challengesRepo, challengeId, action, message);
 
@@ -90,12 +123,19 @@ export function challengeHandlers(challengesRepo: ChallengeRepository) {
     /**
      * No permission check: the challenge does not exist yet, and the creator
      * becomes its sole owner in the same transaction (rule 38).
+     *
+     * The engine is written after, not in that transaction, and a failure
+     * there does not fail the create: the absent row resolves to
+     * `DEFAULT_ENGINE`, so what the owner is left with is a legal `draft`
+     * challenge they can correct. Failing would leave them retrying into a
+     * duplicate, and the alternative — the challenges store writing a table
+     * the scoring module owns — is worse.
      */
     async create(
       request: CallableRequest<unknown>,
     ): Promise<{ challengeId: string; joinCode: string }> {
       const { uid } = requireAuth(request, 'create a challenge');
-      const { name, tagCap } = parseRequest(
+      const { name, tagCap, scoringEngine } = parseRequest(
         CreateChallengeRequestSchema,
         request.data,
       );
@@ -107,10 +147,25 @@ export function challengeHandlers(challengesRepo: ChallengeRepository) {
         reportWriteFailure(error, 'challenge.create', { uid });
       }
 
+      if (scoringEngine !== undefined) {
+        try {
+          await scoringConfigRepo.setEngine(created.challengeId, scoringEngine);
+        } catch (error) {
+          logWarning('challenge.create.engine', error, {
+            uid,
+            challengeId: created.challengeId,
+            engine: scoringEngine,
+          });
+        }
+      }
+
       logEvent('challenge.create', {
         uid,
         outcome: 'ok',
         challengeId: created.challengeId,
+        // `null` rather than the resolved default: the row was not written,
+        // and the warning above is what says a requested one failed.
+        engine: scoringEngine ?? null,
       });
       return created;
     },
@@ -141,10 +196,11 @@ export function challengeHandlers(challengesRepo: ChallengeRepository) {
         throw denied(membership, 'challenge.read');
       }
 
-      const [challenge, members, joinCode] = await Promise.all([
+      const [challenge, members, joinCode, scoringEngine] = await Promise.all([
         challengesRepo.get(challengeId),
         challengesRepo.listMembers(challengeId),
         challengesRepo.getJoinCode(challengeId),
+        scoringConfigRepo.getEngine(challengeId),
       ]);
 
       if (!joinCode) {
@@ -154,10 +210,47 @@ export function challengeHandlers(challengesRepo: ChallengeRepository) {
       return {
         challenge: toChallengeDTO(challenge),
         joinCode,
+        scoringEngine,
         members: members
           .filter((member) => member.status === 'active')
           .map(toMemberDTO),
       };
+    },
+
+    /**
+     * Gated on `configEdit`, like `tagCap`: scores depend on the engine, so it
+     * locks at `active` for the same reason the cap does.
+     */
+    async setScoringEngine(request: CallableRequest<unknown>): Promise<void> {
+      const { uid } = requireAuth(request, 'change the scoring engine');
+      const { challengeId, engine } = parseRequest(
+        SetScoringEngineRequestSchema,
+        request.data,
+      );
+
+      const membership = await requireActiveMembership(challengeId, uid);
+      if (!hasPermission(membership.role, 'config.edit')) {
+        throw denied(membership, 'config.edit');
+      }
+
+      await requireStatusAllows(challengeId, 'configEdit', ENGINE_LOCKED);
+
+      try {
+        await scoringConfigRepo.setEngine(challengeId, engine);
+      } catch (error) {
+        reportWriteFailure(error, 'challenge.setScoringEngine', {
+          uid,
+          challengeId,
+          engine,
+        });
+      }
+
+      logEvent('challenge.setScoringEngine', {
+        uid,
+        outcome: 'ok',
+        challengeId,
+        engine,
+      });
     },
 
     /**
@@ -384,15 +477,30 @@ export function challengeHandlers(challengesRepo: ChallengeRepository) {
         throw denied(membership, 'status.change');
       }
 
-      // A precheck, not the guard: `setStatus` re-applies `canTransition`
-      // under a row lock. This read exists so a caller working from a stale
-      // view is told which step it asked for rather than that it lost a race.
-      const { status: current } = await challengesRepo.get(challengeId);
+      // A precheck, not the guard: `setStatus` re-applies both `canTransition`
+      // and `canActivate` under a row lock. This read exists so a caller
+      // working from a stale view is told what it asked for rather than that
+      // it lost a race.
+      const { status: current, tagCap } = await challengesRepo.get(challengeId);
       if (!canTransition(current, status)) {
         throw new DomainError('conflict', TRANSITION_DENIED, {
           from: current,
           to: status,
         });
+      }
+
+      if (status === 'active') {
+        const tagCount = (await tagsRepo.listByChallenge(challengeId)).length;
+        if (!canActivate(tagCount, tagCap)) {
+          throw new DomainError(
+            'conflict',
+            activationBlocked(tagCount, tagCap),
+            {
+              tagCount,
+              tagCap,
+            },
+          );
+        }
       }
 
       let from: ChallengeStatus;
