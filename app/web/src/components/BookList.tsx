@@ -162,7 +162,7 @@ export function BookList({
           className={
             isCards
               ? 'grid gap-4 sm:grid-cols-2'
-              : 'divide-y divide-outline-variant bg-surface-container-lowest rounded-lg shadow'
+              : 'divide-y divide-outline-variant bg-surface-container-lowest rounded-lg'
           }
         >
           {filteredReadings.map((reading) => (

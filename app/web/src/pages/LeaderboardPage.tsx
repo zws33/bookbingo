@@ -20,7 +20,7 @@ export function LeaderboardPage() {
   }
 
   return (
-    <div className="bg-surface-container-lowest rounded-lg shadow overflow-hidden">
+    <div className="bg-surface-container-lowest rounded-lg overflow-hidden">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-outline-variant text-left text-on-surface-variant text-xs uppercase tracking-wide">

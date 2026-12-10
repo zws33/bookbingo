@@ -126,7 +126,7 @@ export function MembersPage() {
         </div>
       )}
 
-      <div className="bg-surface-container-lowest rounded-lg shadow overflow-hidden">
+      <div className="bg-surface-container-lowest rounded-lg overflow-hidden">
         <ul>
           {data.members.map((member) => (
             <li
