@@ -115,13 +115,13 @@ async function replaceTags(
     [readingId, challengeId],
   );
 
-  for (const tagId of tagIds) {
-    await client.query(
-      `insert into reading_tags (reading_id, tag_id, challenge_id)
-       values ($1, $2, $3)`,
-      [readingId, tagId, challengeId],
-    );
-  }
+  if (tagIds.length === 0) return;
+
+  await client.query(
+    `insert into reading_tags (reading_id, tag_id, challenge_id)
+     select $1::uuid, tag_id, $2::uuid from unnest($3::uuid[]) as tag_id`,
+    [readingId, challengeId, tagIds],
+  );
 }
 
 export function readingRepository(db: Db = getPool()): ReadingRepository {
