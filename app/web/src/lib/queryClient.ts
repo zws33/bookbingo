@@ -11,6 +11,7 @@ export const queryKeys = {
   myChallenges: ['myChallenges'] as const,
   challenge: (challengeId: string) => ['challenge', challengeId] as const,
   boardConfig: (challengeId: string) => ['boardConfig', challengeId] as const,
+  tags: (challengeId: string) => ['tags', challengeId] as const,
   leaderboard: (challengeId: string) => ['leaderboard', challengeId] as const,
   readings: (challengeId: string, userId: string) =>
     ['readings', challengeId, userId] as const,

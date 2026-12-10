@@ -2,6 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import {
   PERMISSIONS,
+  canActivate,
   hasPermission,
   canEditOthersReading,
   canGrant,
@@ -236,5 +237,27 @@ describe('canTransition', () => {
     for (const status of CHALLENGE_STATUSES) {
       assert.equal(canTransition(status, status), false);
     }
+  });
+});
+
+describe('canActivate', () => {
+  test('refuses a vocabulary below the scoring floor', () => {
+    assert.equal(canActivate(0, 1), false);
+    assert.equal(canActivate(1, 1), false);
+  });
+
+  test('admits the smallest playable challenge', () => {
+    assert.ok(canActivate(2, 1));
+    assert.ok(canActivate(2, 2));
+  });
+
+  test('refuses a cap no reading could reach', () => {
+    assert.equal(canActivate(2, 3), false);
+    assert.equal(canActivate(49, 50), false);
+  });
+
+  test('admits a cap at or below the vocabulary', () => {
+    assert.ok(canActivate(49, 3));
+    assert.ok(canActivate(49, 49));
   });
 });

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  activationBlocker,
   atLeast,
+  canActivate,
   canChangeStatus,
   canEditConfig,
   canManageMembers,
@@ -64,5 +66,39 @@ describe('composed UI gates', () => {
     expect(nextStatus('draft')).toBe('active');
     expect(nextStatus('active')).toBe('complete');
     expect(nextStatus('complete')).toBeUndefined();
+  });
+});
+
+describe('canActivate', () => {
+  it('refuses a vocabulary below the scoring floor', () => {
+    expect(canActivate(0, 1)).toBe(false);
+    expect(canActivate(1, 1)).toBe(false);
+  });
+
+  it('refuses a cap no reading could reach', () => {
+    expect(canActivate(3, 4)).toBe(false);
+  });
+
+  it('admits a cap at or below the vocabulary', () => {
+    expect(canActivate(2, 2)).toBe(true);
+    expect(canActivate(49, 3)).toBe(true);
+  });
+});
+
+describe('activationBlocker', () => {
+  it('names the tag count when the vocabulary is too small', () => {
+    expect(activationBlocker(1, 1)).toBe(
+      'Add at least 2 tags first — this challenge has 1.',
+    );
+  });
+
+  it('names both numbers when the cap is too high', () => {
+    expect(activationBlocker(3, 4)).toBe(
+      'Tags per book is 4, but the vocabulary holds only 3 tags.',
+    );
+  });
+
+  it('is undefined for a playable challenge', () => {
+    expect(activationBlocker(49, 3)).toBeUndefined();
   });
 });

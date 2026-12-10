@@ -34,6 +34,7 @@ function fakeTagRepo(overrides: Partial<TagRepository> = {}): TagRepository {
   return {
     listByChallenge: unexpected('listByChallenge'),
     create: unexpected('create'),
+    replaceAll: unexpected('replaceAll'),
     update: unexpected('update'),
     remove: unexpected('remove'),
     ...overrides,

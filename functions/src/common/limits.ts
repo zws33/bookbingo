@@ -10,6 +10,16 @@ export const MAX_READINGS_PER_USER = 500;
 export const MAX_TBR_PER_USER = 500;
 export const MAX_ACTIVE_MEMBERSHIPS = 100;
 
+/** The vocabulary is read on every scoring call, so it is a cost ceiling too. */
+export const MAX_TAGS_PER_CHALLENGE = 200;
+
+/**
+ * Not a cost control: the scoring ramp divides by `N − 1`, so a one-tag
+ * vocabulary has no legal score (scoring-model rule 5). Both the bulk write
+ * and the activation guard answer to it.
+ */
+export const MIN_TAGS_PER_CHALLENGE = 2;
+
 export const MAX_READINGS_SCAN = 10_000;
 export const MAX_USERS_SCAN = 5_000;
 

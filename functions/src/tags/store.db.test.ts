@@ -139,6 +139,133 @@ describe('tagRepository', () => {
     });
   });
 
+  describe('replaceAll', () => {
+    test('replaces the vocabulary and returns it ordered by label', async () => {
+      const { pool, challengeId } = await challengeWithMember();
+      await seedTag(pool, { challengeId, label: 'Gone' });
+
+      const tags = await repository().replaceAll(challengeId, [
+        'Translated',
+        'Debut',
+      ]);
+
+      assert.deepEqual(
+        tags.map((tag) => tag.label),
+        ['Debut', 'Translated'],
+      );
+      assert.deepEqual(await repository().listByChallenge(challengeId), tags);
+    });
+
+    test('issues a new id for a label that survives the replace', async () => {
+      const { pool, challengeId } = await challengeWithMember();
+      const before = await seedTag(pool, { challengeId, label: 'Debut' });
+
+      const [kept] = await repository().replaceAll(challengeId, [
+        'Debut',
+        'Mystery',
+      ]);
+
+      assert.equal(kept?.label, 'Debut');
+      assert.notEqual(kept?.id, before);
+    });
+
+    test('leaves another challenge’s vocabulary alone', async () => {
+      const { pool, userId, challengeId } = await challengeWithMember();
+      const other = await seedChallenge(pool, { createdBy: userId });
+      await seedTag(pool, { challengeId: other, label: 'Theirs' });
+
+      await repository().replaceAll(challengeId, ['Mine', 'Also mine']);
+
+      assert.deepEqual(
+        (await repository().listByChallenge(other)).map((tag) => tag.label),
+        ['Theirs'],
+      );
+    });
+
+    test('rejects two labels differing only in case', async () => {
+      const { challengeId } = await challengeWithMember();
+      await assert.rejects(
+        repository().replaceAll(challengeId, ['Mystery', 'mystery']),
+        rejectsWith('conflict'),
+      );
+    });
+
+    test('rejects a blank label', async () => {
+      const { challengeId } = await challengeWithMember();
+      await assert.rejects(
+        repository().replaceAll(challengeId, ['Debut', '   ']),
+        rejectsWith('invalid-input'),
+      );
+    });
+
+    test('rejects a challenge that does not exist', async () => {
+      await assert.rejects(
+        repository().replaceAll(ABSENT_ID, ['Debut', 'Mystery']),
+        rejectsWith('not-found'),
+      );
+    });
+
+    test('reports a malformed challenge id as not found', async () => {
+      await assert.rejects(
+        repository().replaceAll('not-a-uuid', ['Debut', 'Mystery']),
+        rejectsWith('not-found'),
+      );
+    });
+
+    test('leaves the old vocabulary in place when the insert fails', async () => {
+      const { pool, challengeId } = await challengeWithMember();
+      await seedTag(pool, { challengeId, label: 'Survivor' });
+
+      await assert.rejects(
+        repository().replaceAll(challengeId, ['Debut', 'debut']),
+        rejectsWith('conflict'),
+      );
+
+      assert.deepEqual(
+        (await repository().listByChallenge(challengeId)).map(
+          (tag) => tag.label,
+        ),
+        ['Survivor'],
+      );
+    });
+
+    test('refuses to replace a tag a reading still references', async () => {
+      const { pool, userId, challengeId } = await challengeWithMember();
+      const tagId = await seedTag(pool, { challengeId });
+      const bookId = await seedBook(pool);
+      const readingId = await seedReading(pool, {
+        challengeId,
+        userId,
+        bookId,
+      });
+      await seedReadingTag(pool, { readingId, tagId, challengeId });
+
+      await assert.rejects(
+        repository().replaceAll(challengeId, ['Debut', 'Mystery']),
+        rejectsWith('conflict'),
+      );
+
+      assert.equal((await repository().listByChallenge(challengeId)).length, 1);
+    });
+
+    test('refuses to replace a tag a reading list entry still plans', async () => {
+      const { pool, userId, challengeId } = await challengeWithMember();
+      const tagId = await seedTag(pool, { challengeId });
+      const bookId = await seedBook(pool);
+      const tbrEntryId = await seedTbrEntry(pool, {
+        challengeId,
+        userId,
+        bookId,
+      });
+      await seedTbrEntryTag(pool, { tbrEntryId, tagId, challengeId });
+
+      await assert.rejects(
+        repository().replaceAll(challengeId, ['Debut', 'Mystery']),
+        rejectsWith('conflict'),
+      );
+    });
+  });
+
   describe('update', () => {
     test('renames the tag', async () => {
       const { pool, challengeId } = await challengeWithMember();

@@ -1,5 +1,6 @@
 import { test, describe, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { DomainError } from '../common/errors.js';
 import { connectTestDatabase, type TestDatabase } from '../testing/db.js';
 import {
   seedChallenge,
@@ -57,6 +58,58 @@ describe('scoringConfigRepository', () => {
       assert.equal(
         await repository().getEngine('not-a-uuid'),
         'SHIFTED_HARMONIC',
+      );
+    });
+  });
+
+  describe('setEngine', () => {
+    test('writes the engine for a challenge with no row', async () => {
+      const challengeId = await challenge();
+
+      await repository().setEngine(challengeId, 'SHIFTED_HARMONIC');
+
+      assert.equal(
+        await repository().getEngine(challengeId),
+        'SHIFTED_HARMONIC',
+      );
+    });
+
+    test('overwrites an existing row and moves updated_at', async () => {
+      const challengeId = await challenge();
+      await seedScoringConfig(testDb.db, { challengeId });
+      const { rows: before } = await testDb.db.query<{ updated_at: Date }>(
+        'select updated_at from challenge_scoring_config where challenge_id = $1',
+        [challengeId],
+      );
+
+      await repository().setEngine(challengeId, 'SHIFTED_HARMONIC');
+
+      const { rows: after } = await testDb.db.query<{ updated_at: Date }>(
+        'select updated_at from challenge_scoring_config where challenge_id = $1',
+        [challengeId],
+      );
+      assert.equal(after.length, 1);
+      assert.ok(
+        (after[0]?.updated_at.getTime() ?? 0) >=
+          (before[0]?.updated_at.getTime() ?? 0),
+      );
+    });
+
+    test('rejects a challenge that does not exist', async () => {
+      await assert.rejects(
+        repository().setEngine(ABSENT_ID, 'SHIFTED_HARMONIC'),
+        (error: unknown) => {
+          assert.ok(error instanceof DomainError);
+          assert.equal(error.kind, 'not-found');
+          return true;
+        },
+      );
+    });
+
+    test('reports a malformed id as not found rather than failing', async () => {
+      await assert.rejects(
+        repository().setEngine('not-a-uuid', 'SHIFTED_HARMONIC'),
+        { kind: 'not-found' },
       );
     });
   });

@@ -72,6 +72,7 @@ function fakeTagRepo(tags: Tag[] = VOCABULARY): TagRepository {
   return {
     listByChallenge: () => Promise.resolve(tags),
     create: unexpected('create'),
+    replaceAll: unexpected('replaceAll'),
     update: unexpected('update'),
     remove: unexpected('remove'),
   };
@@ -85,6 +86,7 @@ function countingConfigRepo(engine: Engine = 'SHIFTED_HARMONIC') {
       calls.push(challengeId);
       return Promise.resolve(engine);
     },
+    setEngine: unexpected('setEngine'),
   };
   return { repo, calls };
 }
