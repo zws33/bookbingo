@@ -30,7 +30,7 @@ export function BingoBoard({ readings }: BingoBoardProps) {
 
   return (
     <>
-      <div className="overflow-x-auto p-1 sm:p-2 mx-auto bg-surface-container-high rounded-lg shadow-inner">
+      <div className="overflow-x-auto p-1 sm:p-2 mx-auto bg-surface-container rounded-lg">
         <div className="grid grid-cols-3 sm:grid-cols-7 gap-1 sm:gap-2">
           {tiles.map((tile) => (
             <BoardCell

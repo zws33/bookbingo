@@ -27,7 +27,7 @@ export function ScoreDisplay({ breakdown }: ScoreDisplayProps) {
   const { score, varietyPoints, volumePoints, totalBooks } = breakdown;
 
   return (
-    <div className="bg-surface-container-lowest rounded-lg shadow-sm border border-outline-variant overflow-hidden">
+    <div className="bg-surface-container-lowest rounded-lg border border-outline-variant overflow-hidden">
       <div className="bg-primary-container px-6 py-4 border-b border-outline-variant">
         <div className="flex justify-between items-baseline">
           <h3 className="text-label-caps uppercase text-on-primary-container">

@@ -20,7 +20,7 @@ export function LibraryPage() {
   }
 
   return (
-    <div className="bg-surface-container-lowest rounded-lg shadow overflow-hidden">
+    <div className="bg-surface-container-lowest rounded-lg overflow-hidden">
       <Accordion.Root type="multiple">
         {books.map(({ book, readCount, uniqueTagIds, readers }) => (
           <Accordion.Item key={book.id} value={book.id}>

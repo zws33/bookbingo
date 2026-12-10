@@ -36,7 +36,7 @@ export function BookCard({
 
   return (
     <div
-      className={`overflow-hidden rounded-lg bg-surface-container-lowest p-4 shadow transition-shadow${interactive ? ' cursor-pointer hover:shadow-md' : ''}`}
+      className={`overflow-hidden rounded-lg bg-surface-container-lowest p-4 transition-colors${interactive ? ' cursor-pointer hover:bg-surface-container-low' : ''}`}
       onClick={interactive ? onClick : undefined}
       role={interactive ? 'button' : undefined}
       tabIndex={interactive ? 0 : undefined}

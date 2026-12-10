@@ -130,7 +130,7 @@ function App() {
     <ChallengeProvider enabled={user !== null}>
       <div className={`min-h-screen bg-surface${isStaging ? ' pt-8' : ''}`}>
         {isStaging && <StagingBanner />}
-        <header className="bg-surface-container-lowest shadow">
+        <header className="bg-surface-container-lowest border-b border-outline-variant">
           <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0 flex-1">
               <Link
@@ -198,7 +198,7 @@ function App() {
               </p>
               <button
                 onClick={handleSignIn}
-                className="inline-flex items-center gap-3 bg-surface-container-lowest border border-outline rounded-lg px-6 py-3 text-on-surface-variant font-medium hover:bg-surface-container hover:shadow-md transition-all"
+                className="inline-flex items-center gap-3 bg-surface-container-lowest border border-outline rounded-lg px-6 py-3 text-on-surface-variant font-medium hover:bg-surface-container transition-colors"
               >
                 <svg className="w-5 h-5" viewBox="0 0 24 24">
                   <path
