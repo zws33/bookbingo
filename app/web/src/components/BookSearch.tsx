@@ -2,7 +2,12 @@ import { useState, useEffect, useCallback } from 'react';
 
 import { Input } from './ui/index.js';
 import { useToast } from '../lib/ToastContext.js';
-import { searchBooks, resolveBook } from '../lib/bookSearch.js';
+import { resolveBook } from '../lib/bookSearch.js';
+import {
+  MIN_QUERY_LENGTH,
+  normalizeSearchQuery,
+  useBookSearch,
+} from '../hooks/useBookSearch.js';
 import type { Book, BookSearchResult } from 'src/types/schemas.js';
 
 interface BookSearchProps {
@@ -13,32 +18,17 @@ interface BookSearchProps {
 
 export function BookSearch({ onBookSelected, onManualEntry }: BookSearchProps) {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<BookSearchResult[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
   const [isSelecting, setIsSelecting] = useState(false);
   const { showError } = useToast();
+  const {
+    results,
+    searching: isSearching,
+    error: searchError,
+  } = useBookSearch(query);
 
   useEffect(() => {
-    if (query.length < 2) {
-      setResults([]);
-      return;
-    }
-
-    const timer = setTimeout(async () => {
-      setIsSearching(true);
-      try {
-        const data = await searchBooks(query);
-        setResults(data);
-      } catch {
-        showError('Search failed. Please try again.');
-        setResults([]);
-      } finally {
-        setIsSearching(false);
-      }
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [query, showError]);
+    if (searchError) showError('Search failed. Please try again.');
+  }, [searchError, showError]);
 
   const handleSelect = useCallback(
     async (result: BookSearchResult) => {
@@ -122,7 +112,8 @@ export function BookSearch({ onBookSelected, onManualEntry }: BookSearchProps) {
 
       {!isSearching &&
         !isSelecting &&
-        query.length >= 2 &&
+        normalizeSearchQuery(query).length >= MIN_QUERY_LENGTH &&
+        !searchError &&
         results.length === 0 && (
           <p className="py-2 text-center text-sm text-on-surface-variant">
             No results found.
