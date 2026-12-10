@@ -19,6 +19,7 @@ export const queryKeys = {
     ['tbr', challengeId, userId] as const,
   score: (challengeId: string, userId: string) =>
     ['score', challengeId, userId] as const,
+  bookSearch: (query: string) => ['bookSearch', query] as const,
 };
 
 /**
