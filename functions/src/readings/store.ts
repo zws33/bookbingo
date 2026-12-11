@@ -115,13 +115,13 @@ async function replaceTags(
     [readingId, challengeId],
   );
 
-  for (const tagId of tagIds) {
-    await client.query(
-      `insert into reading_tags (reading_id, tag_id, challenge_id)
-       values ($1, $2, $3)`,
-      [readingId, tagId, challengeId],
-    );
-  }
+  if (tagIds.length === 0) return;
+
+  await client.query(
+    `insert into reading_tags (reading_id, tag_id, challenge_id)
+     select $1::uuid, tag_id, $2::uuid from unnest($3::uuid[]) as tag_id`,
+    [readingId, challengeId, tagIds],
+  );
 }
 
 export function readingRepository(db: Db = getPool()): ReadingRepository {
@@ -203,8 +203,11 @@ export function readingRepository(db: Db = getPool()): ReadingRepository {
       try {
         return await inTransaction(db, async (client) => {
           const { rows } = await client.query<{ id: string }>(
-            `insert into readings (challenge_id, user_id, book_id, is_freebie)
-             values ($1, $2, $3, $4) returning id`,
+            // `read_at` lost its default in 0010, where a library entry has no
+            // read date. Until create distinguishes the two, every reading it
+            // makes is a claim.
+            `insert into readings (challenge_id, user_id, book_id, is_freebie, read_at)
+             values ($1, $2, $3, $4, now()) returning id`,
             [challengeId, userId, bookId, isFreebie],
           );
           const readingId = rows[0]?.id;
