@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useActiveChallenge } from '../challenge/ChallengeContext';
 import { statusAllows } from '../challenge/permissions';
 import { useReadings } from '../hooks/useReadings';
@@ -29,7 +30,15 @@ type DialogState =
 export function MyBooksPage({ userId }: MyBooksPageProps) {
   const { challenge } = useActiveChallenge();
   const canAddBooks = statusAllows(challenge.status, 'readingWrite');
-  const [dialog, setDialog] = useState<DialogState>(null);
+  const [chosenDialog, setDialog] = useState<DialogState>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  // The top bar's Log Book links here with `?log=1`. Derived rather than
+  // copied into state, so a second click while already on this page works.
+  const dialog: DialogState =
+    chosenDialog ??
+    (canAddBooks && searchParams.get('log') === '1'
+      ? { kind: 'search' }
+      : null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { showSuccess, showError } = useToast();
   const {
@@ -51,7 +60,14 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
 
   const handleAddModalClose = useCallback(() => {
     setDialog(null);
-  }, []);
+    setSearchParams(
+      (params) => {
+        params.delete('log');
+        return params;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
 
   // Reached only when catalog search finds nothing, so there is no enrichment
   // to attach. createManualBook is the only writer of /books on this path.
@@ -117,7 +133,7 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
           readOnly={!canAddBooks}
         />
         {canAddBooks && (
-          <div className="fixed right-4 bottom-20 sm:right-8">
+          <div className="fixed right-4 bottom-20 md:hidden">
             <button
               onClick={() => setDialog({ kind: 'search' })}
               className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-on-primary shadow-lg transition-colors hover:bg-primary/90 focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:outline-none"

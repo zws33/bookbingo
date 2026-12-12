@@ -1,33 +1,9 @@
 import { useEffect } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, Outlet } from 'react-router-dom';
 import { useChallenges } from './ChallengeContext';
 import { writeLastChallengeId } from './lastChallenge';
-import { atLeast } from './permissions';
 import { PageStatus } from '../components/PageStatus';
 import { buttonClasses } from '../components/ui/Button.js';
-
-interface Tab {
-  to: string;
-  label: string;
-  end: boolean;
-}
-
-const TABS: Tab[] = [
-  { to: '.', label: 'My Books', end: true },
-  { to: 'reading-list', label: 'Reading List', end: false },
-  { to: 'board', label: 'Bingo Board', end: false },
-  { to: 'leaderboard', label: 'Leaderboard', end: false },
-  { to: 'library', label: 'Library', end: false },
-  { to: 'members', label: 'Members', end: false },
-];
-
-function tabClass({ isActive }: { isActive: boolean }): string {
-  return `pb-2 text-sm font-medium whitespace-nowrap ${
-    isActive
-      ? 'border-b-2 border-primary text-primary'
-      : 'text-on-surface-variant hover:text-on-surface'
-  }`;
-}
 
 function NotFound() {
   return (
@@ -67,12 +43,7 @@ export function ChallengeLayout() {
     return <NotFound />;
   }
 
-  const { challenge, membership } = active;
-  // Settings is admin-only even when the lifecycle has locked every field on
-  // it: a complete challenge still shows its cap and roster rules.
-  const tabs = atLeast(membership.role, 'admin')
-    ? [...TABS, { to: 'settings', label: 'Settings', end: false }]
-    : TABS;
+  const { challenge } = active;
 
   return (
     <>
@@ -83,14 +54,6 @@ export function ChallengeLayout() {
             : 'This challenge is finished. Its books and scores are read-only.'}
         </div>
       )}
-
-      <div className="flex gap-4 border-b border-outline-variant mb-6 overflow-x-auto">
-        {tabs.map((tab) => (
-          <NavLink key={tab.to} to={tab.to} end={tab.end} className={tabClass}>
-            {tab.label}
-          </NavLink>
-        ))}
-      </div>
 
       <Outlet />
     </>

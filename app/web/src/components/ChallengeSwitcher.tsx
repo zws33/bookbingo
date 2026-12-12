@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useChallenges } from '../challenge/ChallengeContext';
+import { cn } from '../lib/cn.js';
+import { Avatar } from './ui/Avatar.js';
 import { ChevronIcon } from './ui/ChevronIcon.js';
 import { DropdownMenu } from './ui/DropdownMenu.js';
 import { RoleBadge } from './ui/RoleBadge.js';
@@ -15,7 +17,16 @@ import { StatusChip } from './ui/StatusChip.js';
  * Rendered only when the user has a membership — with none there is nothing
  * to switch between, and onboarding is the whole screen instead.
  */
-export function ChallengeSwitcher() {
+interface ChallengeSwitcherProps {
+  className?: string;
+  /** Hides the name and chips, for the icon-only sidebar. The avatar stays. */
+  labelClassName?: string;
+}
+
+export function ChallengeSwitcher({
+  className,
+  labelClassName,
+}: ChallengeSwitcherProps = {}) {
   const { challenges, active, loading } = useChallenges();
 
   if (loading || challenges.length === 0) {
@@ -27,16 +38,27 @@ export function ChallengeSwitcher() {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
-        className="min-w-0"
+        className={cn('min-w-0', className)}
         aria-label={`Challenge: ${label}`}
       >
-        <span className="font-display text-sm font-semibold truncate max-w-40 sm:max-w-64">
-          {label}
+        <Avatar
+          name={label}
+          className="bg-primary-container text-on-primary-container"
+        />
+        <span
+          className={cn(
+            'flex min-w-0 flex-1 items-center gap-2',
+            labelClassName,
+          )}
+        >
+          <span className="font-display text-sm font-semibold truncate">
+            {label}
+          </span>
+          {active && active.challenge.status !== 'active' && (
+            <StatusChip status={active.challenge.status} className="shrink-0" />
+          )}
+          <ChevronIcon className="ml-auto text-on-surface-variant" />
         </span>
-        {active && (
-          <StatusChip status={active.challenge.status} className="shrink-0" />
-        )}
-        <ChevronIcon className="text-on-surface-variant" />
       </DropdownMenu.Trigger>
 
       <DropdownMenu.Content>

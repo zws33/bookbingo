@@ -45,10 +45,10 @@ beforeEach(() => {
   });
 });
 
-function renderAt(status: ChallengeStatus) {
+function renderAt(status: ChallengeStatus, route = '/c/ch-1') {
   const summary = makeSummary({ id: 'ch-1', status });
   return renderInChallenge(<MyBooksPage userId="user-1" />, {
-    route: '/c/ch-1',
+    route,
     path: '/c/:challengeId',
     challenges: [summary],
     active: summary,
@@ -102,4 +102,21 @@ describe('MyBooksPage write affordances', () => {
       expect(addButton()).toBeNull();
     });
   }
+});
+
+describe('MyBooksPage log link', () => {
+  it('opens the add dialog when the top bar links here to log a book', async () => {
+    renderAt('active', '/c/ch-1?log=1');
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Add New Book' }),
+    ).toBeVisible();
+  });
+
+  it('ignores the log link in a challenge that takes no readings', async () => {
+    renderAt('complete', '/c/ch-1?log=1');
+
+    await screen.findByText(/Le Guin/);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });
