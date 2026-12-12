@@ -46,6 +46,14 @@ describe('ChallengeSwitcher', () => {
     ).toBeInTheDocument();
   });
 
+  it('chips a challenge that is not running', () => {
+    renderSwitcher({ challenges: [MAIN, AUTUMN], active: AUTUMN });
+
+    expect(
+      screen.getByRole('button', { name: 'Challenge: Short Story Autumn' }),
+    ).toHaveTextContent('Not started');
+  });
+
   it('renders nothing when the user has no memberships', () => {
     renderSwitcher({ challenges: [] });
 
