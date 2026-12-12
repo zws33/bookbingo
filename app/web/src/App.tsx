@@ -50,7 +50,10 @@ function SignedInRoutes({ userId }: { userId: string }) {
           element={<ReadingListPage userId={userId} />}
         />
         <Route path="board" element={<BoardRoute userId={userId} />} />
-        <Route path="leaderboard" element={<LeaderboardPage />} />
+        <Route
+          path="leaderboard"
+          element={<LeaderboardPage userId={userId} />}
+        />
         <Route path="library" element={<LibraryPage />} />
         <Route path="members" element={<MembersPage />} />
         <Route path="settings" element={<ChallengeSettingsPage />} />
