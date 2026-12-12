@@ -307,6 +307,15 @@ describe('OpenLibraryProvider', () => {
       assert.equal(result.thumbnailUrl?.includes('42'), true);
     });
 
+    test('refuses a work key that would move the request host', async () => {
+      installSearchFetch();
+      await assert.rejects(
+        makeProvider().getDetails('@evil.example/x?'),
+        /Not an Open Library work key/,
+      );
+      assert.deepEqual(requestedUrls, []);
+    });
+
     test('throws when the work lookup fails', async () => {
       installSearchFetch(() => errorResponse('Not Found'));
 

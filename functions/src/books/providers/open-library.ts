@@ -6,6 +6,7 @@ import type {
 } from '../types.js';
 import { ProviderError } from '../types.js';
 import { logEvent, logFailure, logWarning } from '../../observability.js';
+import { OPEN_LIBRARY_WORK_KEY } from '../bookIdentity.js';
 
 const DocSchema = z.object({
   key: z.string(),
@@ -196,6 +197,12 @@ export class OpenLibraryProvider implements BookProvider {
   }
 
   async getDetails(externalId: string): Promise<ProviderBookDetails> {
+    // The boundary schema already rejects this; reaching it here is a bug, and
+    // the one that matters is a key that rewrites the request's host.
+    if (!OPEN_LIBRARY_WORK_KEY.test(externalId)) {
+      throw new Error('Not an Open Library work key.');
+    }
+
     const work = WorkSchema.parse(
       await this.fetchJson(
         `${this.baseUrl}${externalId}.json`,
