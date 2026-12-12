@@ -1,3 +1,4 @@
+-- migrate:up
 -- Global and challenge-agnostic: a book knows nothing about how it is used.
 create table books (
   -- Derived by `deriveBookId`: the first 128 bits of sha256 as 32 hex chars.
@@ -24,3 +25,5 @@ create table book_external_refs (
   primary key (book_id, source, external_id),
   unique (source, external_id)
 );
+
+-- migrate:down

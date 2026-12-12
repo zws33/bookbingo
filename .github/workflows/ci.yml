@@ -51,7 +51,9 @@ jobs:
           --health-interval 1s
           --health-retries 30
     env:
-      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/bookbingo_test
+      # dbmate hands the URL to lib/pq, which defaults to sslmode=require; the
+      # service container has TLS off.
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/bookbingo_test?sslmode=disable
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

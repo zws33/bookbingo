@@ -22,9 +22,9 @@ Nothing ports from the prototype's `src/domain/`: those four files are the same 
 
 | Path                                               | Change                                        |
 | -------------------------------------------------- | --------------------------------------------- |
-| `db/migrations/0010_reading_tag_sets.sql`          | New tables, triggers, `readings` columns      |
-| `db/migrations/0011_unify_readings.sql`            | Backfill, uniqueness                          |
-| `db/migrations/0012_drop_tbr.sql`                  | Drops, after 0011 is verified in prod         |
+| `db/migrations/0011_reading_tag_sets.sql`          | New tables, triggers, `readings` columns      |
+| `db/migrations/0012_unify_readings.sql`            | Backfill, uniqueness                          |
+| `db/migrations/0013_drop_tbr.sql`                  | Drops, after 0012 is verified in prod         |
 | `functions/src/readings/store.ts`                  | `tagIds` → two sets; `update` → eight methods |
 | `functions/src/readings/present.ts`                | `commitment`, `tagBudget`, both tag sets      |
 | `functions/src/readings/handler.ts`                | Per-tag-set operations, freebie move          |
@@ -40,7 +40,7 @@ Nothing ports from the prototype's `src/domain/`: those four files are the same 
 
 ## Migration SQL
 
-### 0010_reading_tag_sets.sql
+### 0011_reading_tag_sets.sql
 
 ```sql
 -- The two tag sets, replacing the single `reading_tags` set and the parallel
@@ -156,7 +156,7 @@ create trigger readings_freebie_cap
   for each row execute function readings_clearing_freebie_respects_cap();
 ```
 
-### Pre-flight for 0011
+### Pre-flight for 0012
 
 Both must return zero rows. `migrate.ts` wraps each migration in begin/commit, so a failed 0011 rolls back whole — but it will keep failing until these are resolved by hand.
 
@@ -176,7 +176,7 @@ select e.id as tbr_id, r.id as reading_id, e.notes, r.notes
  where e.notes is not null and r.notes is not null;
 ```
 
-### 0011_unify_readings.sql
+### 0012_unify_readings.sql
 
 ```sql
 -- Every tag a reading claims today is both eligible and scoring: the claim is
@@ -232,7 +232,7 @@ alter table readings
   add constraint readings_one_per_book unique (challenge_id, user_id, book_id);
 ```
 
-### 0012_drop_tbr.sql
+### 0013_drop_tbr.sql
 
 Separate and applied only once 0011 is verified against prod data: these drops are not recoverable from the schema.
 
@@ -244,7 +244,7 @@ drop table reading_tags;
 
 ## Ordered steps
 
-1. **0010.** Apply and run `pnpm run test:db`. The new tables are unreferenced, so nothing else moves yet.
+1. **0011.** Apply and run `pnpm run test:db`. The new tables are unreferenced, so nothing else moves yet.
 2. **`store.ts`.** `Reading.tagIds` → `eligibleTagIds` + `scoringTagIds`. `SELECT_READINGS` cannot add a second left join — two joins to two tag tables multiply rows; use subquery aggregates. Add `addEligibleTag`, `removeEligibleTag`, `replaceEligibleTags`, `addScoringTag`, `removeScoringTag`, `replaceScoringTags`, `moveFreebie`, `applyPlan`; drop `update`. `remove` grows to three ordered deletes: scoring, eligible, reading.
 3. **`WRITE_ERRORS`.** Map `reading_scoring_tags_reading_id_challenge_id_tag_id_fkey` (not eligible), `reading_scoring_tags_cap`, `readings_freebie_cap`, `readings_one_per_book`. The triggers set `constraint` explicitly so `common/pgErrors.ts` needs no change in shape. `*.db.test.ts` is where each is proved reachable.
 4. **`applyPlan` statement order.** Clear the member's scoring rows, clear the freebie, set the new freebie, then insert scoring tags — last. Clearing the freebie after an insert trips the cap trigger on whatever the previous plan had over cap.

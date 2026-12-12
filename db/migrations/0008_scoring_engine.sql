@@ -1,3 +1,4 @@
+-- migrate:up
 -- Which scoring engine a challenge is scored with. Derived configuration, so
 -- it cascades: losing it on a challenge delete costs nothing, and the absent
 -- row is a legal state the repository resolves to the default engine.
@@ -13,3 +14,5 @@ create table challenge_scoring_config (
   engine text not null check (engine in ('COVERAGE_DECAY', 'SHIFTED_HARMONIC')),
   updated_at timestamptz not null default now()
 );
+
+-- migrate:down
