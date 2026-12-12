@@ -95,7 +95,8 @@ dbmate requires both `-- migrate:up` and `-- migrate:down` in every file.
 Rules:
 
 - No script ever runs bare `dbmate`. Always pass `-e TEST_DATABASE_URL` or `-e MIGRATION_DATABASE_URL`. This replaces `target.ts`'s guard.
-- Always pass `--env-file functions/.env.local` locally. Passing any `--env-file` stops dbmate from loading the root `.env`, which holds the Neon Local settings.
+- The env file is loaded by Node, not by dbmate. The npm `dbmate` bin is a shell shim that runs `node node_modules/dbmate/dist/cli.js "$@"`, and Node v22 claims `--env-file` wherever it appears in argv, failing outright when the file is missing -- which is how CI broke on the first push, since `functions/.env.local` exists only on a laptop. dbmate's own `--env-file`, which does tolerate a missing file, is unreachable through that shim. So the scripts call `node --env-file-if-exists=functions/.env.local node_modules/dbmate/dist/cli.js` directly: the flag sits where Node is documented to read it, and dbmate receives only its own flags.
+- A consequence: dbmate no longer gets an `--env-file`, so its Go dotenv loader reads the root `.env` if one exists. Its loader does not overwrite variables already set, so the value Node loaded wins.
 - Remote targets use `migrate`, never `up` (which creates databases) and never `drop`/`load`. No npm script wraps `drop`.
 - dbmate requires TLS unless `sslmode=disable`. Local and CI test URLs need `?sslmode=disable`, and Neon URLs keep `sslmode=require`. Confirm `pg` in `functions/src/testing/db.ts` still connects with the added query param.
 - Migrations must use Neon's direct host. The `-pooler` endpoint is PgBouncer in transaction mode, which can't hold `--migration-lock`.
@@ -110,15 +111,16 @@ Rules:
 ## Proposed scripts (root `package.json`)
 
 ```jsonc
+// `node --env-file-if-exists=…` rather than dbmate's own --env-file: see decision 4.
 "db:new":      "dbmate new",
-"db:migrate":  "dbmate --env-file functions/.env.local -e TEST_DATABASE_URL migrate --strict",
-"db:status":   "dbmate --env-file functions/.env.local -e TEST_DATABASE_URL status",
-"db:rollback": "dbmate --env-file functions/.env.local -e TEST_DATABASE_URL rollback",
-"db:dump":     "dbmate --env-file functions/.env.local -e TEST_DATABASE_URL dump"
+"db:migrate":  "node --env-file-if-exists=functions/.env.local node_modules/dbmate/dist/cli.js --no-dump-schema -e TEST_DATABASE_URL migrate --strict",
+"db:status":   "node --env-file-if-exists=functions/.env.local node_modules/dbmate/dist/cli.js -e TEST_DATABASE_URL status",
+"db:rollback": "node --env-file-if-exists=functions/.env.local node_modules/dbmate/dist/cli.js --no-dump-schema -e TEST_DATABASE_URL rollback",
+"db:dump":     "node --env-file-if-exists=functions/.env.local node_modules/dbmate/dist/cli.js -e TEST_DATABASE_URL dump"
 ```
 
 - `test:db` keeps calling `pnpm run db:migrate`, so it needs no change.
-- In CI, `TEST_DATABASE_URL` is set in the job env. Process env wins over dotenv files, and dbmate ignores a missing `--env-file`. Verify both in Phase 1.
+- In CI, `TEST_DATABASE_URL` is set in the job env, and no `functions/.env.local` exists. Node's `--env-file-if-exists` continues without it, and a variable already in the environment is never overwritten by either loader.
 
 ## Authoring conventions (add to `README.md` and `CLAUDE.md`)
 
