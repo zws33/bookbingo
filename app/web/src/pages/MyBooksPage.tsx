@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useActiveChallenge } from '../challenge/ChallengeContext';
 import { statusAllows } from '../challenge/permissions';
 import { useReadings } from '../hooks/useReadings';
@@ -29,7 +30,15 @@ type DialogState =
 export function MyBooksPage({ userId }: MyBooksPageProps) {
   const { challenge } = useActiveChallenge();
   const canAddBooks = statusAllows(challenge.status, 'readingWrite');
-  const [dialog, setDialog] = useState<DialogState>(null);
+  const [chosenDialog, setDialog] = useState<DialogState>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  // The top bar's Log Book links here with `?log=1`. Derived rather than
+  // copied into state, so a second click while already on this page works.
+  const dialog: DialogState =
+    chosenDialog ??
+    (canAddBooks && searchParams.get('log') === '1'
+      ? { kind: 'search' }
+      : null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { showSuccess, showError } = useToast();
   const {
@@ -51,7 +60,14 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
 
   const handleAddModalClose = useCallback(() => {
     setDialog(null);
-  }, []);
+    setSearchParams(
+      (params) => {
+        params.delete('log');
+        return params;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
 
   // Reached only when catalog search finds nothing, so there is no enrichment
   // to attach. createManualBook is the only writer of /books on this path.
