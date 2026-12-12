@@ -62,6 +62,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: touch functions/.env.local
       - run: pnpm run db:migrate
       - run: pnpm --filter @bookbingo/functions run test:db:ci
 
