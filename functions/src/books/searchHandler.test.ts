@@ -1,10 +1,13 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert';
-import { searchBooksHandler } from './searchHandler.js';
+import { searchBookHandlers } from './searchHandler.js';
+import { OpenLibraryProvider } from './providers/open-library.js';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 
 type MockAuth =
   { uid: string; token: Record<string, unknown>; rawToken: string } | undefined;
+
+const searchBooksHandler = searchBookHandlers(new OpenLibraryProvider());
 
 const AUTH: MockAuth = { uid: 'user-1', token: {}, rawToken: 'test' };
 

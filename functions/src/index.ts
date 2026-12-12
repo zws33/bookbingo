@@ -2,7 +2,8 @@ import { defineSecret } from 'firebase-functions/params';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { onCall, type CallableOptions } from 'firebase-functions/v2/https';
 import { bookHandlers } from './books/handler.js';
-import { searchBooksHandler } from './books/searchHandler.js';
+import { OpenLibraryProvider } from './books/providers/open-library.js';
+import { searchBookHandlers } from './books/searchHandler.js';
 import { bookRepository } from './books/store.js';
 import { callable } from './callable.js';
 import { challengeHandlers } from './challenges/handler.js';
@@ -29,6 +30,10 @@ setGlobalOptions({ region: 'northamerica-northeast1', maxInstances: 10 });
 
 const githubPat = defineSecret('GITHUB_PAT');
 const databaseUrl = defineSecret('DATABASE_URL');
+
+// Built at module load, unlike the repositories: it reads no secret, and the
+// search callable never calls api(), so buildApi() is not a place both reach.
+const bookProvider = new OpenLibraryProvider();
 
 const dbBacked: CallableOptions = {
   invoker: 'public',
@@ -69,7 +74,7 @@ function buildApi() {
     ),
     library: libraryHandlers(readingsRepo, booksRepo, challengesRepo),
     tbr: tbrHandlers(tbrRepo, booksRepo, challengesRepo),
-    books: bookHandlers(booksRepo),
+    books: bookHandlers(booksRepo, bookProvider),
     users: userHandlers(usersRepo),
   };
 }
@@ -94,7 +99,7 @@ export const submitFeedback = onCall(
 /** No `V2` twin: it reads the catalog provider and touches no store. */
 export const searchBooks = onCall(
   { invoker: 'public' },
-  callable(searchBooksHandler, 'Book search is unavailable.'),
+  callable(searchBookHandlers(bookProvider), 'Book search is unavailable.'),
 );
 
 export const createChallenge = onCall(

@@ -3,7 +3,6 @@ import { parseRequest, requireAuth } from '../callable.js';
 import { logEvent, logFailure } from '../observability.js';
 import { deriveBookId, normalizeForKey } from './bookIdentity.js';
 import type { Book, BookRepository } from './store.js';
-import { OpenLibraryProvider } from './providers/open-library.js';
 import { toHttpsError } from './providerErrors.js';
 import {
   CreateManualBookV2RequestSchema,
@@ -19,7 +18,7 @@ export const OPEN_LIBRARY = 'openLibrary';
  */
 export function bookHandlers(
   booksRepo: BookRepository,
-  provider: BookProvider = new OpenLibraryProvider(),
+  provider: BookProvider,
 ) {
   return {
     /**
