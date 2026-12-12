@@ -18,8 +18,9 @@ export interface TestDatabase {
  * `TEST_DATABASE_URL`, not `DATABASE_URL`: the harness truncates every table
  * between tests, so it reads a different variable than the application does and
  * cannot reach whatever the application is pointed at. That decoupling is the
- * guarantee; the `_test` suffix is what keeps a staging or prod URL pasted into
- * `.env.local` from being accepted, so those databases are never named `*_test`.
+ * guarantee; the `_test` suffix is what keeps a staging or prod URL exported
+ * into the environment from being accepted, so those databases are never
+ * named `*_test`.
  */
 export function requireTestDatabaseUrl(
   url: string | undefined = process.env.TEST_DATABASE_URL,
@@ -50,7 +51,7 @@ export function requireTestDatabaseUrl(
  * Read from the catalog rather than listed here, so a new migration needs no
  * edit. `format('%I')` quotes server-side, so the interpolated string is
  * already-escaped SQL. `schema_migrations` is kept: the schema is applied once
- * per run by `db:migrate`, not once per test.
+ * per run by `test:db`, not once per test.
  */
 async function truncatableTables(pool: pg.Pool): Promise<string> {
   const { rows } = await pool.query<{ tables: string | null }>(
@@ -61,9 +62,7 @@ async function truncatableTables(pool: pg.Pool): Promise<string> {
 
   const tables = rows[0]?.tables;
   if (!tables) {
-    throw new Error(
-      'The test database has no tables. Run `pnpm run db:migrate` first.',
-    );
+    throw new Error('The test database has no tables.');
   }
 
   return tables;

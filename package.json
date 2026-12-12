@@ -11,7 +11,7 @@
   },
   "scripts": {
     "test": "pnpm run build:libs && pnpm -r test",
-    "test:db": "docker compose --profile test up -d --wait && pnpm run db:migrate && pnpm --filter @bookbingo/functions run test:db",
+    "test:db": "docker compose --profile test up -d --wait && export TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5422/bookbingo_test?sslmode=disable && dbmate -u $TEST_DATABASE_URL --no-dump-schema migrate --strict && pnpm --filter @bookbingo/functions run test:db",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -31,10 +31,6 @@
     "deploy:all:prod": "pnpm --filter @bookbingo/web build:prod && firebase deploy --project prod",
     "emulator:start": "firebase emulators:start --project demo-bookbingo --export-on-exit ./emulator-data",
     "db:new": "dbmate new",
-    "db:migrate": "node --env-file-if-exists=functions/.env.local node_modules/dbmate/dist/cli.js --no-dump-schema -e TEST_DATABASE_URL migrate --strict",
-    "db:status": "node --env-file-if-exists=functions/.env.local node_modules/dbmate/dist/cli.js -e TEST_DATABASE_URL status",
-    "db:rollback": "node --env-file-if-exists=functions/.env.local node_modules/dbmate/dist/cli.js --no-dump-schema -e TEST_DATABASE_URL rollback",
-    "db:dump": "node --env-file-if-exists=functions/.env.local node_modules/dbmate/dist/cli.js -e TEST_DATABASE_URL dump",
     "analyze:brute-force": "node --import tsx scripts/bruteForceFeasibility.ts",
     "verify": "pnpm run format:check && pnpm run lint && pnpm run build && pnpm run typecheck",
     "dev:local": "concurrently --kill-others --names 'emulator,web' 'pnpm run emulator:start' 'pnpm run dev:web:emulator'"

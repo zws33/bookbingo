@@ -1,26 +1,26 @@
 # Plan: replace `scripts/migrate` with dbmate
 
-Status: Phase 1 implemented on `chore/add-dbmate`. Phases 2-5 outstanding.
+Status: Phases 1-2 implemented on `chore/add-dbmate`. Phases 3-5 outstanding.
 
 ## Goal
 
-- Stop applying migrations to Neon by pasting a URL into `pnpm run db:migrate -- --database-url '…'` on a laptop.
+- Stop applying migrations to Neon by pasting a URL into a hand-run migration script on a laptop.
 - Run staging and prod migrations from GitHub Actions, using credentials stored as GitHub environment secrets, before the functions that depend on them deploy.
 - Use dbmate instead of maintaining the custom runner.
 
 ## Current state (from the repo)
 
-| Area            | Today                                                                                                                                                                                                                                   |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Migration files | `db/migrations/0001_users.sql` … `0011_reading_tag_sets.sql`. `0010_adopt_dbmate.sql` is the switch                                                                                                                                     |
-| Runner          | `scripts/migrate/main.ts`: one `pg.Client`, each file in `begin`/`commit`, `--dry-run`                                                                                                                                                  |
-| Tracking table  | `schema_migrations (version text pk, name text not null, checksum text not null, applied_at timestamptz default now())`                                                                                                                 |
-| Safety checks   | `migrations.ts`: rejects edited applied files (checksum) and pending files below the highest applied version (out of order). `target.ts`: never reads `DATABASE_URL`, defaults to `TEST_DATABASE_URL`, remote only via `--database-url` |
-| Local DBs       | `docker-compose.yaml`: `test_db` (Postgres 18, port 5433), `dev_db` (Neon Local proxy of a Neon branch, port 5432)                                                                                                                      |
-| Env             | `functions/.env.local` (from `functions/.env.example`): `DATABASE_URL` (app), `TEST_DATABASE_URL` (migrations and tests)                                                                                                                |
-| CI              | `.github/workflows/ci.yml`: `test_db` job runs `pnpm run db:migrate` against a `postgres:18-alpine` service. `deploy_functions_staging` → `deploy_staging` on main (WIF/OIDC to Google). No prod deploy in CI                           |
-| Test harness    | `functions/src/testing/db.ts` truncates every `public` table except `schema_migrations`                                                                                                                                                 |
-| Prod deploy     | Manual: `pnpm run deploy:all:prod` from the laptop                                                                                                                                                                                      |
+| Area            | Today                                                                                                                                                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Migration files | `db/migrations/0001_users.sql` … `0011_reading_tag_sets.sql`. `0010_adopt_dbmate.sql` is the switch                                                                                                                       |
+| Runner          | dbmate, from `db/migrations/`. The hand-rolled `scripts/migrate/` runner is deleted                                                                                                                                       |
+| Tracking table  | `schema_migrations (version text pk, name text not null, checksum text not null, applied_at timestamptz default now())`                                                                                                   |
+| Safety checks   | `migrate --strict` rejects a pending file below the highest applied version. No checksum check survives the switch. Targets are explicit: `-u` locally, `-e MIGRATION_DATABASE_URL` from CI; `DATABASE_URL` is never one  |
+| Local DBs       | `docker-compose.yaml`: `test_db` (Postgres 18, port 5422), `dev_db` (Neon Local proxy of a Neon branch, port 5432)                                                                                                        |
+| Env             | `functions/.env.local` (from `functions/.env.example`): `DATABASE_URL` (app), `TEST_DATABASE_URL` (migrations and tests)                                                                                                  |
+| CI              | `.github/workflows/ci.yml`: `test_db` job runs `pnpm run test:db`, which starts the container itself. `deploy_functions_staging` → `deploy_staging` on main (WIF/OIDC to Google). No migrate job and no prod deploy in CI |
+| Test harness    | `functions/src/testing/db.ts` truncates every `public` table except `schema_migrations`                                                                                                                                   |
+| Prod deploy     | Manual: `pnpm run deploy:all:prod` from the laptop                                                                                                                                                                        |
 
 ## Why dbmate here
 
@@ -43,7 +43,7 @@ What we lose, and how to replace it:
 
 ```mermaid
 flowchart LR
-  A[Local: pnpm db:new<br/>write SQL] --> B[pnpm test:db<br/>dbmate migrate on test_db :5433]
+  A[Local: pnpm db:new<br/>write SQL] --> B[pnpm test:db<br/>dbmate migrate on test_db :5422]
   B --> C[Optional rehearsal<br/>dev_db = Neon Local branch]
   C --> D[PR: CI test_db job<br/>dbmate migrate --strict<br/>+ migrations-immutable check<br/>+ schema.sql check]
   D --> E[Merge to main]
@@ -70,7 +70,7 @@ dbmate creates `schema_migrations (version varchar(255) primary key)` if it's mi
 dbmate requires both `-- migrate:up` and `-- migrate:down` in every file.
 
 - Prepend `-- migrate:up` and append an empty `-- migrate:down` to each existing file. SQL bodies stay unchanged.
-- `0011_reading_tag_sets.sql` gets a real `-- migrate:down`, being the one migration still under local iteration. `0001`-`0010` keep empty ones, so `pnpm db:rollback` is only meaningful while `0011` is the newest applied migration.
+- `0011_reading_tag_sets.sql` gets a real `-- migrate:down`, being the one migration still under local iteration. `0001`-`0010` keep empty ones. There is no rollback script; rebuild from empty with `docker compose down -v`.
 - dbmate stores only versions, so editing applied files is safe for dbmate itself. The old runner's checksum check would reject these edits, which is why this change and the runner switch must land in the same PR.
 - This PR is the single allowed exception to the "migrations are immutable" CI check.
 
@@ -85,18 +85,20 @@ dbmate requires both `-- migrate:up` and `-- migrate:down` in every file.
 
 | Context         | Variable                     | Points at                                  | Where it lives                                |
 | --------------- | ---------------------------- | ------------------------------------------ | --------------------------------------------- |
-| Local tests     | `TEST_DATABASE_URL`          | `test_db` on 5433, with `?sslmode=disable` | `functions/.env.local`                        |
+| Local tests     | `TEST_DATABASE_URL`          | `test_db` on 5422, with `?sslmode=disable` | The root `test:db` script exports it          |
 | Rehearsal       | `TEST_DATABASE_URL` override | `dev_db` (Neon Local) on 5432              | Shell env for one command, no Neon credential |
-| CI tests        | `TEST_DATABASE_URL`          | service container                          | `ci.yml` job env                              |
+| CI tests        | `TEST_DATABASE_URL`          | `test_db` on 5422, same compose service    | The same `test:db` script                     |
 | Staging migrate | `MIGRATION_DATABASE_URL`     | Neon staging, direct host (no `-pooler`)   | GitHub environment `staging` secret           |
 | Prod migrate    | `MIGRATION_DATABASE_URL`     | Neon prod, direct host                     | GitHub environment `production` secret        |
 | App runtime     | `DATABASE_URL`               | Neon pooled host                           | Firebase secret (unchanged)                   |
 
 Rules:
 
-- No script ever runs bare `dbmate`. Always pass `-e TEST_DATABASE_URL` or `-e MIGRATION_DATABASE_URL`. This replaces `target.ts`'s guard.
-- The env file is loaded by Node, not by dbmate. The npm `dbmate` bin is a shell shim that runs `node node_modules/dbmate/dist/cli.js "$@"`, and Node v22 claims `--env-file` wherever it appears in argv, failing outright when the file is missing -- which is how CI broke on the first push, since `functions/.env.local` exists only on a laptop. dbmate's own `--env-file`, which does tolerate a missing file, is unreachable through that shim. So the scripts call `node --env-file-if-exists=functions/.env.local node_modules/dbmate/dist/cli.js` directly: the flag sits where Node is documented to read it, and dbmate receives only its own flags.
-- A consequence: dbmate no longer gets an `--env-file`, so its Go dotenv loader reads the root `.env` if one exists. Its loader does not overwrite variables already set, so the value Node loaded wins.
+- No script ever runs bare `dbmate`. The target is always explicit: `-u` for the local test database, `-e MIGRATION_DATABASE_URL` for a remote. This replaces `target.ts`'s guard.
+- No env file configures the test database. Its coordinates are config, not a secret, and live in two committed places only: `docker-compose.yaml` declares the container, and the root `test:db` script exports the URL for both dbmate and the suite. A dotenv file would be a third definition that is gitignored, which is why CI and local drifted in the first place.
+- `export` inside an npm script propagates to every later command in the `&&` chain, including the `pnpm --filter` child. Overriding from the shell therefore does not work; edit the script.
+- The earlier `node --env-file-if-exists=… node_modules/dbmate/dist/cli.js` form is gone. It existed because the npm `dbmate` bin is a shell shim running `node node_modules/dbmate/dist/cli.js "$@"`, and Node v22 claims `--env-file` wherever it appears in argv, failing outright when the file is missing -- which is how CI broke on the first push. With `-u` there is no env-file flag to route, so the shim is harmless.
+- dbmate's Go dotenv loader still reads the root `.env` if one exists. `-u` takes precedence over anything it finds.
 - Remote targets use `migrate`, never `up` (which creates databases) and never `drop`/`load`. No npm script wraps `drop`.
 - dbmate requires TLS unless `sslmode=disable`. Local and CI test URLs need `?sslmode=disable`, and Neon URLs keep `sslmode=require`. Confirm `pg` in `functions/src/testing/db.ts` still connects with the added query param.
 - Migrations must use Neon's direct host. The `-pooler` endpoint is PgBouncer in transaction mode, which can't hold `--migration-lock`.
@@ -108,19 +110,17 @@ Rules:
 - `pg_dump` must be at least the server's major version (18 locally). Check the local macOS `pg_dump --version`. In CI, either install `postgresql-client-18` from PGDG or run `pg_dump` inside the service container. The exact approach is decided in Phase 4.
 - Remote runs pass `--no-dump-schema`.
 
-## Proposed scripts (root `package.json`)
+## Scripts (root `package.json`)
 
 ```jsonc
-// `node --env-file-if-exists=…` rather than dbmate's own --env-file: see decision 4.
-"db:new":      "dbmate new",
-"db:migrate":  "node --env-file-if-exists=functions/.env.local node_modules/dbmate/dist/cli.js --no-dump-schema -e TEST_DATABASE_URL migrate --strict",
-"db:status":   "node --env-file-if-exists=functions/.env.local node_modules/dbmate/dist/cli.js -e TEST_DATABASE_URL status",
-"db:rollback": "node --env-file-if-exists=functions/.env.local node_modules/dbmate/dist/cli.js --no-dump-schema -e TEST_DATABASE_URL rollback",
-"db:dump":     "node --env-file-if-exists=functions/.env.local node_modules/dbmate/dist/cli.js -e TEST_DATABASE_URL dump"
+"db:new":  "dbmate new",
+"test:db": "docker compose --profile test up -d --wait && export TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5422/bookbingo_test?sslmode=disable && dbmate -u $TEST_DATABASE_URL --no-dump-schema migrate --strict && pnpm --filter @bookbingo/functions run test:db"
 ```
 
-- `test:db` keeps calling `pnpm run db:migrate`, so it needs no change.
-- In CI, `TEST_DATABASE_URL` is set in the job env, and no `functions/.env.local` exists. Node's `--env-file-if-exists` continues without it, and a variable already in the environment is never overwritten by either loader.
+There are no `db:migrate`, `db:status`, `db:rollback` or `db:dump` scripts. Migrations are applied by `test:db` locally and by CI remotely; nothing runs by hand against a remote. `rollback` and `dump` would have reported success while doing nothing, since `0001`-`0010` have empty down sections and no schema file is committed.
+
+- `test:db` is the only consumer: it starts the container, migrates it, and runs the suite under one exported `TEST_DATABASE_URL`.
+- CI's `test_db` job runs `pnpm run test:db` and nothing else. No service container, no job env, no env file.
 
 ## Authoring conventions (add to `README.md` and `CLAUDE.md`)
 
@@ -129,30 +129,30 @@ Rules:
 - Use expand/contract for breaking changes: add the column, ship code, then drop the old column in a later PR.
 - Start risky DDL with `set lock_timeout = '5s';`.
 - `create index concurrently` goes in its own file with `-- migrate:up transaction:false`.
-- After editing an unmerged migration locally, use `pnpm db:rollback` (if a down section exists) or `docker compose down -v`.
+- After editing an unmerged migration locally, run `docker compose down -v` and let `pnpm test:db` rebuild from empty.
 
 ## Phases
 
 ### Phase 1: tooling on a branch (no remote writes)
 
-- [ ] `pnpm add -D -w dbmate`. Confirm the platform binary installs under pnpm's build-script policy (add to `onlyBuiltDependencies` if pnpm blocks it).
-- [ ] Add `-- migrate:up` / `-- migrate:down` markers to `0001`…`0010`.
-- [ ] Add `0011_adopt_dbmate.sql` (guarded `DO` block, see decision 1).
-- [ ] Replace the `db:*` scripts as above, and add `?sslmode=disable` to `TEST_DATABASE_URL` in `functions/.env.example`.
-- [ ] Run `pnpm db:migrate` on an empty `test_db`, then `pnpm db:dump` and commit `db/schema.sql`.
-- [ ] Rehearsal against prod-shaped data: start `dev_db` (Neon Local, branched from the prod parent). Apply `0001`…`0010` with the old runner, or rely on the branch already having them, then run dbmate `migrate --strict` with `TEST_DATABASE_URL` pointed at `dev_db`.
-- Verify: `pnpm test:db` passes. On the rehearsal branch, `dbmate status` shows `0001`…`0011` applied, and `select * from schema_migrations` keeps the old rows with `0011` added (`name`/`checksum` null).
+- [x] `pnpm add -D -w dbmate`. No `onlyBuiltDependencies` entry needed: the platform binaries are optional dependencies with no install script.
+- [x] Add `-- migrate:up` / `-- migrate:down` markers to `0001`…`0009`.
+- [x] Add `0010_adopt_dbmate.sql` (guarded `DO` block, see decision 1). The pre-existing unapplied `0010_reading_tag_sets.sql` became `0011_`.
+- [x] Replace the `db:*` scripts as above. `functions/.env.example` keeps only `DATABASE_URL`.
+- [x] Run `pnpm test:db` on an empty `test_db`. `db/schema.sql` is not committed; `--no-dump-schema` is passed everywhere.
+- [x] Rehearsal: seeded a throwaway Postgres 18 with the legacy `schema_migrations` (`name`/`checksum` not null) and rows for `0001`…`0009`, then ran `migrate --strict`. `0010` and `0011` applied; the old rows kept `name`/`checksum`, the new rows got nulls. Decision 1 holds.
+- Verify: `pnpm test:db` passes.
 
 ### Phase 2: remove the old runner
 
-- [ ] Delete `scripts/migrate/` (`main.ts`, `migrations.ts`, `target.ts` and their tests).
-- [ ] Remove `scripts/lib` exports used only by the runner. `bruteForceFeasibility.ts` may still use some, so check before deleting.
-- [ ] Update `README.md` (database section, script table), `CLAUDE.md`, and `functions/CLAUDE.md`. Mark `docs/canonical-catalog-roadmap.md` runner references as historical.
-- Verify: `pnpm verify`, `pnpm test`, and `pnpm test:db` all pass.
+- [x] Delete `scripts/migrate/` (`main.ts`, `migrations.ts`, `target.ts` and their tests).
+- [x] Remove the `scripts/lib` modules used only by the runner: `args.ts`, `log.ts`, `postgres.ts` and the `index.ts` barrel, with their tests. `bruteForceFeasibility.ts` imports `lib/bruteForce.js` directly and is unaffected. `pg`, `@types/pg` and `zod` left `scripts/package.json`, which now declares no dependencies.
+- [x] Update `CLAUDE.md` and `docs/canonical-catalog-roadmap.md`. `README.md` and `functions/CLAUDE.md` needed no runner edits; they were rewritten in Phase 1.
+- Verify: `pnpm verify` and `pnpm test` pass.
 
 ### Phase 3: CI on pull requests
 
-- [ ] In the `test_db` job, add `?sslmode=disable` to `TEST_DATABASE_URL`. Keep `pnpm run db:migrate`.
+- [x] The `test_db` job runs `pnpm run test:db`, the same script a developer runs.
 - [ ] Add a check that fails when the PR modifies, renames, or deletes files in `db/migrations/`:
       `git diff --name-only --diff-filter=MRD origin/main...HEAD -- db/migrations/` must be empty.
 - [ ] Add a schema-drift check: after migrating, dump and run `git diff --exit-code db/schema.sql`. This needs a `pg_dump` 18 decision (see decision 5).

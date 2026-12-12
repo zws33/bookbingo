@@ -48,7 +48,7 @@ containers serve different jobs, and each is behind a compose profile, so a bare
 
 | Service   | Port | Contents                           | Started by         |
 | --------- | ---- | ---------------------------------- | ------------------ |
-| `test_db` | 5433 | empty, built from `db/migrations/` | `pnpm run test:db` |
+| `test_db` | 5422 | empty, built from `db/migrations/` | `pnpm run test:db` |
 | `dev_db`  | 5432 | ephemeral copy of a Neon branch    | `--profile dev up` |
 
 One-time setup, then `pnpm run test:db` brings `test_db` up on its own:
@@ -63,10 +63,11 @@ is required after editing an existing migration, because `schema_migrations`
 survives both the suite's own reset and a plain `down`. `down` needs no
 `--profile`; it works off the project, not the profile list.
 
-Every script that writes to Postgres defaults to `TEST_DATABASE_URL` and reaches
-a remote database only when passed `--database-url`:
-`pnpm run db:migrate -- --database-url 'postgres://…neon…/bookbingo'`.
-`DATABASE_URL` is the application's connection and is never a migration target.
+`pnpm run test:db` sets `TEST_DATABASE_URL` itself, from the same coordinates
+docker-compose.yaml declares, so nothing reads the test database from a file.
+`DATABASE_URL` in `functions/.env.local` is the application's connection and is
+never a migration target. Remote migrations run only from CI, against
+`MIGRATION_DATABASE_URL`.
 
 ### Neon Local (experiments against prod-shaped data)
 
@@ -155,7 +156,7 @@ pnpm run typecheck         # Type-check workspace packages with tsc --noEmit
 pnpm run lint              # Lint the repo
 pnpm run format            # Format with Prettier
 pnpm run build             # Compile all packages with tsc --build
-pnpm run db:migrate        # Apply db/migrations/ to TEST_DATABASE_URL, or --database-url <url> (--dry-run lists pending)
+pnpm run test:db           # Start test_db, apply db/migrations/, run the *.db.test.ts suite
 ```
 
 ### Environments

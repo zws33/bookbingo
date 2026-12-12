@@ -23,17 +23,21 @@ Verified by reading the files named. Assumptions and proposals are marked.
   provenance columns.
 - No `tsvector`, no `pg_trgm`, no `create extension`, no `ilike` anywhere in the repo
   (grep across `*.sql`, `*.ts`, `*.md`). Search over Postgres does not exist in any form.
-- `scripts/migrate/main.ts` applies `db/migrations/*.sql` in filename order, once each, tracked
-  in `schema_migrations`.
-- `scripts/migrate/migrations.ts:59` rejects an applied migration whose file checksum changed;
-  `:73` rejects a pending migration that sorts below the highest applied version.
-  **Migrations are append-only and totally ordered.** Next file is `0008_`.
-- **`scripts/migrate/main.ts:91-98` wraps every migration in `begin`/`commit`.**
-  `create index concurrently` cannot run inside a transaction block (SQLSTATE 25001), so
-  a concurrent index build is impossible through the current runner. There is no escape
-  hatch. This constrains §6.
-- `scripts/migrate/target.ts` — the migration runner defaults to `TEST_DATABASE_URL` and reaches a remote
-  database only via an explicit `--database-url`. `DATABASE_URL` is never a migration target.
+- dbmate applies `db/migrations/*.sql` in filename order, once each, tracked in
+  `schema_migrations`.
+- `migrate --strict` rejects a pending migration that sorts below the highest applied
+  version. **Migrations are append-only and totally ordered.** Nothing verifies the
+  checksum of an applied migration, so an edit to an applied file is silently ignored;
+  `docker compose down -v` is the only way to pick it up locally.
+- dbmate wraps each migration in a transaction by default. `-- migrate:up
+transaction:false` opts a block out, which is what `create index concurrently` needs
+  (it fails with SQLSTATE 25001 inside a transaction block). **The concurrent
+  `create index` has to be the only statement in that block:** two statements in one
+  block are sent as one query string, which puts Postgres in an implicit transaction and
+  fails the same way. Verified against dbmate 2.39.0. This constrains §6.
+- Migration targets are explicit: `-u` for the local test database, `-e
+MIGRATION_DATABASE_URL` from CI for a remote. `DATABASE_URL` is never a migration
+  target, and no committed script migrates a remote.
 
 ### Database access
 
@@ -134,22 +138,23 @@ Verified by reading the files named. Assumptions and proposals are marked.
 
 ### Import scripts, jobs, deployment, tests
 
-- `scripts/` is a directory per entry point (`migrate/`) over a shared `scripts/lib/` —
-  `log.ts`, `postgres.ts`, `args.ts`.
-  Its logging shape (`log('applied', …)`, `elapsed()`, `describeError()`) is the house style
-  for a long-running script. A guard specific to one script stays in that script's directory.
+- `scripts/` is a directory per entry point over a shared `scripts/lib/`. Only
+  `bruteForceFeasibility.ts` over `lib/bruteForce.ts` remains; the argument, logging and
+  Postgres-client helpers went out with the hand-rolled migration runner, so a new entry
+  point writes its own or restores them from git history. A guard specific to one script
+  stays in that script's directory.
 - **No scheduled function, no Pub/Sub, no Cloud Storage, no `onRequest`** anywhere in
   `functions/src` (grep). An ETL job has nowhere to run inside Firebase today. The existing
   precedent for a batch database job is a `scripts/` entry point run by hand or by CI.
 - Tests: `functions/src/**/!(*.db).test.ts` under `pnpm test`; `*.db.test.ts` only under
   `pnpm run test:db` with `--test-concurrency=1`. `verify` runs no tests.
 - CI (`.github/workflows/ci.yml`) has a `test_db` job with a Postgres 18 service container
-  that runs `pnpm run db:migrate` then `test:db:ci`.
+  that runs `pnpm run test:db`.
 - `functions/src/testing/db.ts` refuses any database whose name does not end in `_test`
   and truncates every table from `pg_tables` between tests — **so a large seeded corpus
   cannot survive across tests in a `*.db.test.ts` file; it must be re-seeded per file.**
 - `functions/src/testing/factories.ts:26` — `seedBook` inserts raw, with a random 16-byte id.
-- Local Postgres is `postgres:18-alpine` on port 5433 (`docker-compose.yaml`).
+- Local Postgres is `postgres:18-alpine` on port 5422 (`docker-compose.yaml`).
 
 ### Provider / extension constraints
 
@@ -476,20 +481,20 @@ common path.
 | Objective      | The durable identity questions are decided in writing, and the source-mapping table can answer "where did this come from and when was it last refreshed".                                 |
 | Scope          | `db/migrations/0008_book_ref_provenance.sql` adding `source_revision`, `source_modified_at`, `fetched_at` to `book_external_refs`. A short decision record in `docs/`. No ETL, no search. |
 | Dependencies   | Answers to the four blocking questions in §7.                                                                                                                                             |
-| Validation     | `pnpm run db:migrate --dry-run` lists it; `test:db` green; a `*.db.test.ts` asserting the new columns default correctly and existing `createIfAbsent` behavior is unchanged.              |
+| Validation     | `test:db` green; a `*.db.test.ts` asserting the new columns default correctly and existing `createIfAbsent` behavior is unchanged.                                                        |
 | Exit criterion | Work-vs-edition, key space, author normalization and the manual/imported coexistence policy are each written down with their cost. The migration is applied to the local database.        |
 | Deferred       | A refresh method on `BookRepository`. Author normalization. Alias tables.                                                                                                                 |
 
 ### M2 — `feat: add the Open Library pilot importer`
 
-| Field          |                                                                                                                                                                                                                                                                                                                                            |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Objective      | ~500–1,000 real works are in the local catalog, imported by a script that is provably a no-op on rerun.                                                                                                                                                                                                                                    |
-| Scope          | `scripts/import-books/main.ts` + its own `openLibraryDump.ts` (stream, gunzip, split 5 tab-separated columns, parse column 5 as JSON, Zod-validate). A checked-in seed list of work keys. Reuses `resolveDatabaseTarget` so it cannot reach Neon without `--database-url`. Rejects go to a JSONL file; progress uses `scripts/lib/log.ts`. |
-| Dependencies   | M1.                                                                                                                                                                                                                                                                                                                                        |
-| Validation     | Second run reports `created: false` for every row and an unchanged `count(*)`. Rejected-record count is reported and reviewed. A spot check that an imported work's id equals `deriveBookId({ openLibraryKey })`.                                                                                                                          |
-| Exit criterion | Two consecutive runs against the local database produce byte-identical `books` and `book_external_refs` contents.                                                                                                                                                                                                                          |
-| Deferred       | Any import to staging or prod. Refresh. Bulk. Scheduling.                                                                                                                                                                                                                                                                                  |
+| Field          |                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Objective      | ~500–1,000 real works are in the local catalog, imported by a script that is provably a no-op on rerun.                                                                                                                                                                                                                                                                                                                        |
+| Scope          | `scripts/import-books/main.ts` + its own `openLibraryDump.ts` (stream, gunzip, split 5 tab-separated columns, parse column 5 as JSON, Zod-validate). A checked-in seed list of work keys. Needs its own target guard, `pg` client and progress logging — the shared helpers it would have reused were deleted with the migration runner, and `zod` and `pg` are no longer `scripts/` dependencies. Rejects go to a JSONL file. |
+| Dependencies   | M1.                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Validation     | Second run reports `created: false` for every row and an unchanged `count(*)`. Rejected-record count is reported and reviewed. A spot check that an imported work's id equals `deriveBookId({ openLibraryKey })`.                                                                                                                                                                                                              |
+| Exit criterion | Two consecutive runs against the local database produce byte-identical `books` and `book_external_refs` contents.                                                                                                                                                                                                                                                                                                              |
+| Deferred       | Any import to staging or prod. Refresh. Bulk. Scheduling.                                                                                                                                                                                                                                                                                                                                                                      |
 
 ### M3 — `feat: add catalog search over postgres`
 
@@ -551,14 +556,14 @@ common path.
 The schema change and the index build are **not** the same milestone, and they want opposite
 positions relative to the import.
 
-| Step                                                   | Empty dev database | Existing staging/prod database                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ------------------------------------------------------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Provenance columns (M1)                                | Any time           | `alter table add column` with a `default now()` is metadata-only on PG11+; brief `ACCESS EXCLUSIVE`, negligible at current row counts                                                                                                                                                                                                                                                                                                  |
-| `search_text` / `search_vector` generated columns (M3) | Any time           | **Full table rewrite under `ACCESS EXCLUSIVE`.** Milliseconds on a few hundred rows; unacceptable on a loaded table. **Therefore: before the bulk import, even though the feature using it ships later.**                                                                                                                                                                                                                              |
-| GIN index (M3)                                         | Any time           | **`create index` holds `ACCESS EXCLUSIVE` for the build.** `create index concurrently` is impossible through `scripts/migrate/main.ts` (every migration runs inside `begin`/`commit`, `scripts/migrate/main.ts:91-98`). At current row counts the plain build is milliseconds — ship it as a normal migration now. **After** a bulk load, build it once the load is done: cheaper and smaller than maintaining it through the inserts. |
-| Pilot ingestion (M2, M5)                               | Any time           | Safe: rows start unreferenced, so a delete-where-unreferenced undo exists until catalog search ships                                                                                                                                                                                                                                                                                                                                   |
-| Bulk ingestion (M7)                                    | Any time           | Needs a plan for whether the GIN index exists during the load. Drop-and-rebuild is the standard answer and requires `migrate/main.ts` to tolerate a non-transactional step, or a separate script                                                                                                                                                                                                                                       |
-| Incremental refresh + live writes (M7)                 | —                  | Refresh is `update` on existing rows and never touches `books.id`; live `createIfAbsent` continues to work unchanged                                                                                                                                                                                                                                                                                                                   |
+| Step                                                   | Empty dev database | Existing staging/prod database                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provenance columns (M1)                                | Any time           | `alter table add column` with a `default now()` is metadata-only on PG11+; brief `ACCESS EXCLUSIVE`, negligible at current row counts                                                                                                                                                                                                                                                               |
+| `search_text` / `search_vector` generated columns (M3) | Any time           | **Full table rewrite under `ACCESS EXCLUSIVE`.** Milliseconds on a few hundred rows; unacceptable on a loaded table. **Therefore: before the bulk import, even though the feature using it ships later.**                                                                                                                                                                                           |
+| GIN index (M3)                                         | Any time           | **`create index` holds `ACCESS EXCLUSIVE` for the build.** `create index concurrently` needs its own migration with `-- migrate:up transaction:false` and nothing else in the block. At current row counts the plain build is milliseconds — ship it as a normal migration now. **After** a bulk load, build it once the load is done: cheaper and smaller than maintaining it through the inserts. |
+| Pilot ingestion (M2, M5)                               | Any time           | Safe: rows start unreferenced, so a delete-where-unreferenced undo exists until catalog search ships                                                                                                                                                                                                                                                                                                |
+| Bulk ingestion (M7)                                    | Any time           | Needs a plan for whether the GIN index exists during the load. Drop-and-rebuild is the standard answer and requires `migrate/main.ts` to tolerate a non-transactional step, or a separate script                                                                                                                                                                                                    |
+| Incremental refresh + live writes (M7)                 | —                  | Refresh is `update` on existing rows and never touches `books.id`; live `createIfAbsent` continues to work unchanged                                                                                                                                                                                                                                                                                |
 
 **If the bulk import ever makes a concurrent index build necessary**, `scripts/migrate/main.ts` needs
 an opt-out — a per-file marker that skips the surrounding transaction. Do not build it before
