@@ -2,12 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { describeError, elapsed } from './log.js';
 
-test('elapsed reports milliseconds under a second', () => {
-  assert.equal(elapsed(Date.now() - 250), '250ms');
+test('elapsed reports milliseconds under a second', (context) => {
+  context.mock.method(Date, 'now', () => 1250);
+
+  assert.equal(elapsed(1000), '250ms');
 });
 
-test('elapsed reports seconds above one', () => {
-  assert.equal(elapsed(Date.now() - 1500), '1.5s');
+test('elapsed reports seconds above one', (context) => {
+  context.mock.method(Date, 'now', () => 2500);
+
+  assert.equal(elapsed(1000), '1.5s');
 });
 
 test('describeError carries the SQLSTATE and the fields pg puts on the error', () => {
