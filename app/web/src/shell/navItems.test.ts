@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { challengeHref, navGroups, pageTitle } from './navItems';
+import {
+  challengeHref,
+  mobileOverflow,
+  navGroups,
+  pageTitle,
+} from './navItems';
 
 const labels = (role: Parameters<typeof navGroups>[0]) =>
   navGroups(role).map((group) => [
@@ -50,5 +55,19 @@ describe('pageTitle', () => {
   it('has no title for an unknown path', () => {
     expect(pageTitle('/nowhere')).toBeUndefined();
     expect(pageTitle('/c/ch-1/nowhere')).toBeUndefined();
+  });
+});
+
+describe('mobileOverflow', () => {
+  it('keeps what the bottom bar has no room for', () => {
+    expect(mobileOverflow('member').map((item) => item.label)).toEqual([
+      'Reading List',
+      'Members',
+    ]);
+    expect(mobileOverflow('admin').map((item) => item.label)).toEqual([
+      'Reading List',
+      'Members',
+      'Settings',
+    ]);
   });
 });

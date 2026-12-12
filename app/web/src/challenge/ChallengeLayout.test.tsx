@@ -35,39 +35,11 @@ function renderLayout({
 describe('ChallengeLayout', () => {
   afterEach(() => window.localStorage.clear());
 
-  it('renders the page under its tabs', () => {
+  it('renders the page', () => {
     renderLayout();
 
     expect(screen.getByText('my books')).toBeInTheDocument();
-    for (const tab of [
-      'My Books',
-      'Reading List',
-      'Bingo Board',
-      'Leaderboard',
-      'Library',
-      'Members',
-    ]) {
-      expect(screen.getByRole('link', { name: tab })).toBeInTheDocument();
-    }
   });
-
-  it('keeps settings out of a member’s tabs', () => {
-    renderLayout({ role: 'member' });
-
-    expect(
-      screen.queryByRole('link', { name: 'Settings' }),
-    ).not.toBeInTheDocument();
-  });
-
-  for (const role of ['admin', 'owner'] as const) {
-    it(`offers settings to an ${role}`, () => {
-      renderLayout({ role });
-
-      expect(
-        screen.getByRole('link', { name: 'Settings' }),
-      ).toBeInTheDocument();
-    });
-  }
 
   it('has no axe violations', async () => {
     renderLayout({ role: 'owner' });

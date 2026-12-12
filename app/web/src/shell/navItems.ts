@@ -16,6 +16,8 @@ export interface NavItem {
   path: string;
   label: string;
   icon: ComponentType<{ className?: string }>;
+  /** The bottom bar has room for four short words, not the sidebar labels. */
+  mobileLabel?: string;
 }
 
 export interface NavGroup {
@@ -27,6 +29,7 @@ const MY_BOOKS: NavItem = {
   path: '',
   label: 'My Books',
   icon: BookIcon,
+  mobileLabel: 'Books',
 };
 const READING_LIST: NavItem = {
   path: 'reading-list',
@@ -37,16 +40,19 @@ const BOARD: NavItem = {
   path: 'board',
   label: 'Bingo Board',
   icon: GridIcon,
+  mobileLabel: 'Bingo',
 };
 const LEADERBOARD: NavItem = {
   path: 'leaderboard',
   label: 'Leaderboard',
   icon: TrophyIcon,
+  mobileLabel: 'Leaderboard',
 };
 const LIBRARY: NavItem = {
   path: 'library',
   label: 'Library',
   icon: LibraryIcon,
+  mobileLabel: 'Club',
 };
 const MEMBERS: NavItem = { path: 'members', label: 'Members', icon: UsersIcon };
 const SETTINGS: NavItem = {
@@ -68,6 +74,20 @@ export function navGroups(role: MemberRole): NavGroup[] {
     groups.push({ label: 'Admin', items: [SETTINGS] });
   }
   return groups;
+}
+
+export const MOBILE_PRIMARY: NavItem[] = [
+  MY_BOOKS,
+  BOARD,
+  LEADERBOARD,
+  LIBRARY,
+];
+
+export function mobileOverflow(role: MemberRole): NavItem[] {
+  const primary = new Set(MOBILE_PRIMARY);
+  return navGroups(role)
+    .flatMap((group) => group.items)
+    .filter((item) => !primary.has(item));
 }
 
 export function challengeHref(challengeId: string, item: NavItem): string {

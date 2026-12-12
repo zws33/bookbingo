@@ -133,7 +133,7 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
           readOnly={!canAddBooks}
         />
         {canAddBooks && (
-          <div className="fixed right-4 bottom-20 sm:right-8">
+          <div className="fixed right-4 bottom-20 md:hidden">
             <button
               onClick={() => setDialog({ kind: 'search' })}
               className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-on-primary shadow-lg transition-colors hover:bg-primary/90 focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:outline-none"

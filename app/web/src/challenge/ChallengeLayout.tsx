@@ -1,18 +1,9 @@
 import { useEffect } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, Outlet } from 'react-router-dom';
 import { useChallenges } from './ChallengeContext';
 import { writeLastChallengeId } from './lastChallenge';
 import { PageStatus } from '../components/PageStatus';
 import { buttonClasses } from '../components/ui/Button.js';
-import { challengeHref, navGroups } from '../shell/navItems';
-
-function tabClass({ isActive }: { isActive: boolean }): string {
-  return `pb-2 text-sm font-medium whitespace-nowrap ${
-    isActive
-      ? 'border-b-2 border-primary text-primary'
-      : 'text-on-surface-variant hover:text-on-surface'
-  }`;
-}
 
 function NotFound() {
   return (
@@ -52,10 +43,7 @@ export function ChallengeLayout() {
     return <NotFound />;
   }
 
-  const { challenge, membership } = active;
-  // From md up the sidebar carries these; below it they stay until the
-  // bottom bar arrives.
-  const tabs = navGroups(membership.role).flatMap((group) => group.items);
+  const { challenge } = active;
 
   return (
     <>
@@ -66,22 +54,6 @@ export function ChallengeLayout() {
             : 'This challenge is finished. Its books and scores are read-only.'}
         </div>
       )}
-
-      <nav
-        aria-label="Challenge"
-        className="md:hidden flex gap-4 border-b border-outline-variant mb-6 overflow-x-auto"
-      >
-        {tabs.map((tab) => (
-          <NavLink
-            key={tab.label}
-            to={challengeHref(challenge.id, tab)}
-            end={tab.path === ''}
-            className={tabClass}
-          >
-            {tab.label}
-          </NavLink>
-        ))}
-      </nav>
 
       <Outlet />
     </>
