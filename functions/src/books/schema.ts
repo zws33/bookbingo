@@ -1,4 +1,5 @@
 import { z } from 'zod/v4';
+import { OPEN_LIBRARY_WORK_KEY } from './bookIdentity.js';
 
 const normalizeSearchQuery = (value: string) =>
   value.normalize('NFKC').replace(/\s+/g, ' ').trim();
@@ -20,7 +21,10 @@ export const BookSearchQuerySchema = z.object({
 export type BookSearchQuery = z.infer<typeof BookSearchQuerySchema>;
 
 export const GetBookDetailsRequestSchema = z.object({
-  externalId: z.string().trim().min(1),
+  externalId: z
+    .string()
+    .trim()
+    .regex(OPEN_LIBRARY_WORK_KEY, 'Not an Open Library work key.'),
 });
 
 export type GetBookDetailsRequest = z.infer<typeof GetBookDetailsRequestSchema>;

@@ -6,6 +6,7 @@ import type {
 } from '../types.js';
 import { ProviderError } from '../types.js';
 import { logEvent, logFailure, logWarning } from '../../observability.js';
+import { OPEN_LIBRARY_WORK_KEY } from '../bookIdentity.js';
 
 const DocSchema = z.object({
   key: z.string(),
@@ -62,8 +63,10 @@ export class OpenLibraryProvider implements BookProvider {
   private readonly baseUrl = 'https://openlibrary.org';
   private readonly searchFields =
     'key,title,author_name,first_publish_year,cover_i';
+  // Open Library's policy wants identified requests. The repository is the
+  // contact, so no personal address is published in a public repo.
   private readonly headers = {
-    'User-Agent': 'BookBingo/1.0 (zach.smith33@gmail.com)',
+    'User-Agent': 'BookBingo/1.0 (+https://github.com/zws33/bookbingo)',
   };
 
   private readonly searchCache = new Map<string, SearchCacheEntry>();
@@ -196,6 +199,12 @@ export class OpenLibraryProvider implements BookProvider {
   }
 
   async getDetails(externalId: string): Promise<ProviderBookDetails> {
+    // The boundary schema already rejects this; reaching it here is a bug, and
+    // the one that matters is a key that rewrites the request's host.
+    if (!OPEN_LIBRARY_WORK_KEY.test(externalId)) {
+      throw new Error('Not an Open Library work key.');
+    }
+
     const work = WorkSchema.parse(
       await this.fetchJson(
         `${this.baseUrl}${externalId}.json`,

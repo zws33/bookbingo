@@ -74,6 +74,22 @@ describe('bookHandlers.fetchDetails', () => {
     );
   });
 
+  for (const externalId of [
+    '@evil.example/x?',
+    '@169.254.169.254/x?',
+    '/works/OL123W/../../admin',
+    '/authors/OL1A',
+    'OL123W',
+    '',
+  ]) {
+    test(`rejects ${JSON.stringify(externalId)} as an external id`, async () => {
+      await assert.rejects(
+        handlers().fetchDetails(makeRequest(AUTH, { externalId })),
+        { code: 'invalid-argument' },
+      );
+    });
+  }
+
   test('returns the trimmed book with its cover and no metadata', async () => {
     const sink: { book?: NewBook; refs?: unknown } = {};
     const book = await handlers(wrote(sink), {

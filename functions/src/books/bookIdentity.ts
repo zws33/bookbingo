@@ -1,5 +1,14 @@
 import { createHash } from 'node:crypto';
 
+/**
+ * Open Library Work key shape, e.g. "/works/OL166894W".
+ *
+ * Enforced before the key reaches a URL. It is concatenated onto the provider
+ * base URL, where a value beginning with "@" parses as userinfo and moves the
+ * request to a host of the caller's choosing.
+ */
+export const OPEN_LIBRARY_WORK_KEY = /^\/works\/OL\d+W$/;
+
 export interface BookIdentity {
   /**
    * Open Library Work key, e.g. "/works/OL166894W". When present, the book is
