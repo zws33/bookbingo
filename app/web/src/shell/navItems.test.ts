@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { challengeHref, navGroups } from './navItems';
+import { challengeHref, navGroups, pageTitle } from './navItems';
 
 const labels = (role: Parameters<typeof navGroups>[0]) =>
   navGroups(role).map((group) => [
@@ -31,5 +31,24 @@ describe('challengeHref', () => {
 
   it('appends the page path for the rest', () => {
     expect(challengeHref('ch-1', club!.items[1]!)).toBe('/c/ch-1/leaderboard');
+  });
+});
+
+describe('pageTitle', () => {
+  it.each([
+    ['/c/ch-1', 'My Books'],
+    ['/c/ch-1/', 'My Books'],
+    ['/c/ch-1/leaderboard', 'Leaderboard'],
+    ['/c/ch-1/settings', 'Settings'],
+    ['/c/ch-1/users/u-2', 'Reader'],
+    ['/challenges', 'Your challenges'],
+    ['/challenges/join', 'Join a challenge'],
+  ])('names %s as %s', (path, title) => {
+    expect(pageTitle(path)).toBe(title);
+  });
+
+  it('has no title for an unknown path', () => {
+    expect(pageTitle('/nowhere')).toBeUndefined();
+    expect(pageTitle('/c/ch-1/nowhere')).toBeUndefined();
   });
 });

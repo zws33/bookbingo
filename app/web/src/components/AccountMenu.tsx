@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import type { AuthUser } from '../lib/auth';
 import { Avatar } from './ui/Avatar.js';
 import { DropdownMenu } from './ui/DropdownMenu.js';
+import { cn } from '../lib/cn.js';
 
 interface AccountMenuProps {
   user: AuthUser;
@@ -10,10 +11,7 @@ interface AccountMenuProps {
   className?: string;
 }
 
-/**
- * The narrow-screen form of the header's right-hand controls. Inline, they are
- * ~270px wide and leave nothing for the challenge switcher beside them.
- */
+/** Rare actions live here so the top bar keeps its space for navigation. */
 export function AccountMenu({
   user,
   onFeedback,
@@ -25,7 +23,7 @@ export function AccountMenu({
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
-        className={className}
+        className={cn('rounded-full p-0.5', className)}
         aria-label={`Account: ${name}`}
       >
         <Avatar name={name} photoURL={user.photoURL ?? undefined} />

@@ -53,6 +53,8 @@ export function ChallengeLayout() {
   }
 
   const { challenge, membership } = active;
+  // From md up the sidebar carries these; below it they stay until the
+  // bottom bar arrives.
   const tabs = navGroups(membership.role).flatMap((group) => group.items);
 
   return (
@@ -67,7 +69,7 @@ export function ChallengeLayout() {
 
       <nav
         aria-label="Challenge"
-        className="flex gap-4 border-b border-outline-variant mb-6 overflow-x-auto"
+        className="md:hidden flex gap-4 border-b border-outline-variant mb-6 overflow-x-auto"
       >
         {tabs.map((tab) => (
           <NavLink
