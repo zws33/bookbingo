@@ -63,8 +63,10 @@ export class OpenLibraryProvider implements BookProvider {
   private readonly baseUrl = 'https://openlibrary.org';
   private readonly searchFields =
     'key,title,author_name,first_publish_year,cover_i';
+  // Open Library's policy wants identified requests. The repository is the
+  // contact, so no personal address is published in a public repo.
   private readonly headers = {
-    'User-Agent': 'BookBingo/1.0 (zach.smith33@gmail.com)',
+    'User-Agent': 'BookBingo/1.0 (+https://github.com/zws33/bookbingo)',
   };
 
   private readonly searchCache = new Map<string, SearchCacheEntry>();
