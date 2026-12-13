@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:emulator": "vite --mode emulator",
     "dev:staging": "vite --mode staging",
     "dev:prod": "vite --mode prod",
     "build": "pnpm run build:prod",

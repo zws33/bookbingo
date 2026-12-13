@@ -17,7 +17,7 @@ Status: Phases 1-2 implemented on `chore/add-dbmate`. Phases 3-5 outstanding.
 | Tracking table  | `schema_migrations (version text pk, name text not null, checksum text not null, applied_at timestamptz default now())`                                                                                                   |
 | Safety checks   | `migrate --strict` rejects a pending file below the highest applied version. No checksum check survives the switch. Targets are explicit: `-u` locally, `-e MIGRATION_DATABASE_URL` from CI; `DATABASE_URL` is never one  |
 | Local DBs       | `docker-compose.yaml`: `test_db` (Postgres 18, port 5422), `dev_db` (Neon Local proxy of a Neon branch, port 5432)                                                                                                        |
-| Env             | `functions/.env.local` (from `functions/.env.example`): `DATABASE_URL` (app), `TEST_DATABASE_URL` (migrations and tests)                                                                                                  |
+| Env             | No env file. `DATABASE_URL` is a deploy-time secret; `test:db` sets `TEST_DATABASE_URL` itself                                                                                                                            |
 | CI              | `.github/workflows/ci.yml`: `test_db` job runs `pnpm run test:db`, which starts the container itself. `deploy_functions_staging` → `deploy_staging` on main (WIF/OIDC to Google). No migrate job and no prod deploy in CI |
 | Test harness    | `functions/src/testing/db.ts` truncates every `public` table except `schema_migrations`                                                                                                                                   |
 | Prod deploy     | Manual: `pnpm run deploy:all:prod` from the laptop                                                                                                                                                                        |
@@ -138,7 +138,7 @@ There are no `db:migrate`, `db:status`, `db:rollback` or `db:dump` scripts. Migr
 - [x] `pnpm add -D -w dbmate`. No `onlyBuiltDependencies` entry needed: the platform binaries are optional dependencies with no install script.
 - [x] Add `-- migrate:up` / `-- migrate:down` markers to `0001`…`0009`.
 - [x] Add `0010_adopt_dbmate.sql` (guarded `DO` block, see decision 1). The pre-existing unapplied `0010_reading_tag_sets.sql` became `0011_`.
-- [x] Replace the `db:*` scripts as above. `functions/.env.example` keeps only `DATABASE_URL`.
+- [x] Replace the `db:*` scripts as above. `functions/.env.example` is deleted; `test:db` needs no env file.
 - [x] Run `pnpm test:db` on an empty `test_db`. `db/schema.sql` is not committed; `--no-dump-schema` is passed everywhere.
 - [x] Rehearsal: seeded a throwaway Postgres 18 with the legacy `schema_migrations` (`name`/`checksum` not null) and rows for `0001`…`0009`, then ran `migrate --strict`. `0010` and `0011` applied; the old rows kept `name`/`checksum`, the new rows got nulls. Decision 1 holds.
 - Verify: `pnpm test:db` passes.
@@ -209,5 +209,5 @@ migrate_staging:
 ## Out of scope
 
 - Moving the prod app deploy into CI.
-- Seed data, Firebase emulator data, and Neon Local workflow changes.
+- Seed data and Neon Local workflow changes.
 - An ORM or query builder.

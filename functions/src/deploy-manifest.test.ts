@@ -62,8 +62,8 @@ describe('functions/package.json is installable by npm', () => {
   }
 
   it('declares a Node runtime Cloud Functions actually offers', () => {
-    // Cloud Functions ships nodejs20 and nodejs22 only. Declaring 24 made both
-    // the emulator and every deploy reject the codebase for six weeks.
+    // Cloud Functions ships nodejs20 and nodejs22 only. Declaring 24 made
+    // every deploy reject the codebase for six weeks.
     assert.ok(
       ['20', '22'].includes(
         (manifest.engines as unknown as Record<string, string>)?.node ?? '',

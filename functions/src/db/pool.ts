@@ -11,8 +11,8 @@ function requireConnectionString() {
   const url = process.env.DATABASE_URL;
   if (!url) {
     throw new Error(
-      'DATABASE_URL is not set. Locally: node --env-file=functions/.env.local. ' +
-        'Deployed: bind the DATABASE_URL secret to the function.',
+      'DATABASE_URL is not set. Deployed: bind the DATABASE_URL secret to ' +
+        'the function. Tests use TEST_DATABASE_URL via `pnpm run test:db`.',
     );
   }
   return url;

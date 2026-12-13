@@ -31,8 +31,10 @@ A directory per entry point over one shared module. `pnpm run <name>` points at
   variable name or a flag is such a guard.
 - Paths resolve from `import.meta.url`, never cwd, so a script reads the same
   files whichever directory it is run from.
-- Database migrations are not a script. `db/migrations/` is dbmate's, applied by
-  `pnpm run test:db` locally and by CI remotely. Nothing in `scripts/` migrates.
+- Database migrations are not a script. `db/migrations/` is dbmate's, applied to
+  `test_db` by `pnpm run test:db` — the same command CI's `test_db` job runs.
+  Nothing in `scripts/` migrates. No job applies migrations to staging or prod
+  yet.
 
 ## Git
 

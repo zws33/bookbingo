@@ -1,8 +1,3 @@
-# Every service is behind a profile, so a bare `docker compose up` starts
-# nothing and needs no credentials. Pick the database the task wants:
-#   test_db — empty, built from db/migrations/; what `pnpm run test:db` starts
-#   dev_db  — an ephemeral copy of a Neon branch, for experiments
-# `docker compose down [-v]` still reaches both: it works off the project.
 services:
   test_db:
     profiles: ['test']

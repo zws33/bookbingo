@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAnalytics, logEvent } from 'firebase/analytics';
-import { connectAuthEmulator, getAuth } from 'firebase/auth';
-import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
+import { getAuth } from 'firebase/auth';
+import { getFunctions } from 'firebase/functions';
 import { initLogger, log } from '@bookbingo/lib-util';
 import z from 'zod/v4';
 
@@ -50,9 +50,7 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const functions = getFunctions(app, FUNCTIONS_REGION);
 
-const isEmulator = import.meta.env.VITE_USE_EMULATOR === 'true';
-const analytics =
-  !isEmulator && firebaseConfig.measurementId ? getAnalytics(app) : null;
+const analytics = firebaseConfig.measurementId ? getAnalytics(app) : null;
 
 initLogger({
   isDev: import.meta.env.DEV,
@@ -65,11 +63,5 @@ log.debug('firebase', 'initializing', {
   projectId: firebaseConfig.projectId,
   authDomain: firebaseConfig.authDomain,
 });
-
-if (isEmulator) {
-  connectAuthEmulator(auth, 'http://127.0.0.1:9099');
-  connectFunctionsEmulator(functions, '127.0.0.1', 5001);
-  log.debug('firebase', 'connected to local emulators');
-}
 
 export { analytics };

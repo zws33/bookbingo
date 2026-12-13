@@ -20,7 +20,6 @@
     "typecheck": "tsc --noEmit -p lib/types/tsconfig.json && tsc --noEmit -p lib/util/tsconfig.json && tsc --noEmit -p functions/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json && tsc --noEmit -p app/web/tsconfig.json && tsc --noEmit -p app/web/tsconfig.node.json",
     "dev": "pnpm -r dev",
     "dev:web": "pnpm --filter @bookbingo/web dev",
-    "dev:web:emulator": "pnpm --filter @bookbingo/web dev:emulator",
     "dev:web:staging": "pnpm --filter @bookbingo/web dev:staging",
     "dev:web:prod": "pnpm --filter @bookbingo/web dev:prod",
     "deploy:staging": "pnpm --filter @bookbingo/web build:staging && firebase deploy --only hosting --project staging",
@@ -29,11 +28,9 @@
     "deploy:functions:prod": "firebase deploy --only functions --project prod",
     "deploy:all:staging": "pnpm --filter @bookbingo/web build:staging && firebase deploy --project staging",
     "deploy:all:prod": "pnpm --filter @bookbingo/web build:prod && firebase deploy --project prod",
-    "emulator:start": "firebase emulators:start --project demo-bookbingo --export-on-exit ./emulator-data",
     "db:new": "dbmate new",
     "analyze:brute-force": "node --import tsx scripts/bruteForceFeasibility.ts",
-    "verify": "pnpm run format:check && pnpm run lint && pnpm run build && pnpm run typecheck",
-    "dev:local": "concurrently --kill-others --names 'emulator,web' 'pnpm run emulator:start' 'pnpm run dev:web:emulator'"
+    "verify": "pnpm run format:check && pnpm run lint && pnpm run build && pnpm run typecheck"
   },
   "keywords": [],
   "author": "",
@@ -41,7 +38,6 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@types/node": "^26.6.11",
-    "concurrently": "^10.0.7",
     "dbmate": "^2.39.0",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
