@@ -2,7 +2,10 @@
 
 Delivers `docs/reading-model-intent.md` against `functions/`, using `prototype/reading-api/` as the reference implementation. Delete this file when the work ships; `prototype/` goes with it.
 
-Status: not started. The optimizer it feeds is already in `functions/src/domain/` and still unwired (`docs/scoring-optimizer-plan.md`).
+Status: `0011_reading_tag_sets.sql` is applied to `test_db`; steps 2-12 are
+outstanding. The optimizer it feeds is in `functions/src/domain/` and still
+unwired — see `docs/scoring-model.md` for the facts its search depends on.
+`prototype/reading-api/` is untracked and local to one machine.
 
 ## Objective
 
@@ -22,7 +25,6 @@ Nothing ports from the prototype's `src/domain/`: those four files are the same 
 
 | Path                                               | Change                                        |
 | -------------------------------------------------- | --------------------------------------------- |
-| `db/migrations/0011_reading_tag_sets.sql`          | New tables, triggers, `readings` columns      |
 | `db/migrations/0012_unify_readings.sql`            | Backfill, uniqueness                          |
 | `db/migrations/0013_drop_tbr.sql`                  | Drops, after 0012 is verified in prod         |
 | `functions/src/readings/store.ts`                  | `tagIds` → two sets; `update` → eight methods |
@@ -42,119 +44,8 @@ Nothing ports from the prototype's `src/domain/`: those four files are the same 
 
 ### 0011_reading_tag_sets.sql
 
-```sql
--- The two tag sets, replacing the single `reading_tags` set and the parallel
--- `tbr_entry_tags`. Every invariant the application cannot be trusted to hold
--- is expressed here:
---
---   * scoring tags are a subset of eligible tags  -> composite FK
---   * a tag belongs to the reading's own challenge -> composite FK
---   * one freebie per member per challenge         -> readings_one_freebie_idx
---   * the tag cap, with the freebie exempt         -> triggers below
-
--- The tags this reading *could* claim. Member judgment, revised over time,
--- never derived from the book's metadata.
-create table reading_eligible_tags (
-  reading_id uuid not null,
-  tag_id uuid not null,
-  -- Carried so both foreign keys terminate on the same challenge, as in the
-  -- `reading_tags` it replaces.
-  challenge_id uuid not null,
-  created_at timestamptz not null default now(),
-  primary key (reading_id, tag_id),
-  -- The target of the subset foreign key in `reading_scoring_tags`.
-  unique (reading_id, challenge_id, tag_id),
-  foreign key (reading_id, challenge_id) references readings (id, challenge_id) on delete restrict,
-  foreign key (tag_id, challenge_id) references tags (id, challenge_id) on delete restrict
-);
-
-create index reading_eligible_tags_tag_idx on reading_eligible_tags (tag_id);
-
--- The subset selected to count. The foreign key *is* the subset invariant:
--- there is no way to insert a scoring tag that is not already eligible, and
--- dropping an eligible tag that is being scored is refused rather than
--- silently unselecting it.
-create table reading_scoring_tags (
-  reading_id uuid not null,
-  tag_id uuid not null,
-  challenge_id uuid not null,
-  created_at timestamptz not null default now(),
-  primary key (reading_id, tag_id),
-  foreign key (reading_id, challenge_id, tag_id)
-    references reading_eligible_tags (reading_id, challenge_id, tag_id) on delete restrict
-);
-
-create index reading_scoring_tags_tag_idx on reading_scoring_tags (tag_id);
-
--- A library entry has no read date, so the column loses `not null` and its
--- default: a new reading starts at the bottom of the commitment gradient.
-alter table readings alter column read_at drop not null;
-alter table readings alter column read_at drop default;
-
--- `notes` arrives with the TBR entries that merge into this table.
-alter table readings add column notes text check (length(notes) <= 2000);
-
--- `nulls last` so claims stay newest-first and library entries sort after
--- them; the old index put nulls first under `desc`.
-drop index readings_challenge_user_read_at_idx;
-create index readings_challenge_user_read_at_idx
-  on readings (challenge_id, user_id, read_at desc nulls last, created_at desc);
-
--- The cap counts scoring tags only and exempts the freebie. `for update` is
--- load-bearing: without the row lock two concurrent inserts each see
--- `held = cap - 1` under MVCC and both succeed.
-create function reading_scoring_tags_respect_cap() returns trigger as $$
-declare
-  cap integer;
-  held integer;
-begin
-  -- Null for a freebie reading: that null is the exemption. A missing reading
-  -- is unreachable here, the eligible-tags foreign key having already resolved.
-  select c.tag_cap into cap
-    from readings r
-    join challenges c on c.id = r.challenge_id
-   where r.id = new.reading_id and not r.is_freebie
-     for update of r;
-
-  if cap is null then
-    return new;
-  end if;
-
-  select count(*) into held
-    from reading_scoring_tags where reading_id = new.reading_id;
-
-  if held >= cap then
-    raise exception 'scoring tags exceed the challenge tag cap'
-      using errcode = '23514', constraint = 'reading_scoring_tags_cap';
-  end if;
-
-  return new;
-end;
-$$ language plpgsql;
-
-create trigger reading_scoring_tags_cap
-  before insert on reading_scoring_tags
-  for each row execute function reading_scoring_tags_respect_cap();
-
--- Taking the freebie off a reading that is over the cap would leave the cap
--- violated, so it is refused; the member deselects first.
-create function readings_clearing_freebie_respects_cap() returns trigger as $$
-begin
-  if old.is_freebie and not new.is_freebie
-     and (select count(*) from reading_scoring_tags where reading_id = old.id)
-         > (select tag_cap from challenges where id = old.challenge_id)
-  then
-    raise exception 'reading is over the tag cap without its freebie'
-      using errcode = '23514', constraint = 'readings_freebie_cap';
-  end if;
-  return new;
-end;
-$$ language plpgsql;
-
-create trigger readings_freebie_cap
-  before update of is_freebie on readings
-  for each row execute function readings_clearing_freebie_respects_cap();
-```
+Applied. Read `db/migrations/0011_reading_tag_sets.sql`; it is merged and
+must not be edited.
 
 ### Pre-flight for 0012
 
@@ -244,7 +135,7 @@ drop table reading_tags;
 
 ## Ordered steps
 
-1. **0011.** Apply and run `pnpm run test:db`. The new tables are unreferenced, so nothing else moves yet.
+1. **0011.** Done — applied to `test_db`. The new tables are still unreferenced.
 2. **`store.ts`.** `Reading.tagIds` → `eligibleTagIds` + `scoringTagIds`. `SELECT_READINGS` cannot add a second left join — two joins to two tag tables multiply rows; use subquery aggregates. Add `addEligibleTag`, `removeEligibleTag`, `replaceEligibleTags`, `addScoringTag`, `removeScoringTag`, `replaceScoringTags`, `moveFreebie`, `applyPlan`; drop `update`. `remove` grows to three ordered deletes: scoring, eligible, reading.
 3. **`WRITE_ERRORS`.** Map `reading_scoring_tags_reading_id_challenge_id_tag_id_fkey` (not eligible), `reading_scoring_tags_cap`, `readings_freebie_cap`, `readings_one_per_book`. The triggers set `constraint` explicitly so `common/pgErrors.ts` needs no change in shape. `*.db.test.ts` is where each is proved reachable.
 4. **`applyPlan` statement order.** Clear the member's scoring rows, clear the freebie, set the new freebie, then insert scoring tags — last. Clearing the freebie after an insert trips the cap trigger on whatever the previous plan had over cap.

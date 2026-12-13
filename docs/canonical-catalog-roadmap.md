@@ -138,11 +138,11 @@ MIGRATION_DATABASE_URL` from CI for a remote. `DATABASE_URL` is never a migratio
 
 ### Import scripts, jobs, deployment, tests
 
-- `scripts/` is a directory per entry point over a shared `scripts/lib/`. Only
-  `bruteForceFeasibility.ts` over `lib/bruteForce.ts` remains; the argument, logging and
-  Postgres-client helpers went out with the hand-rolled migration runner, so a new entry
-  point writes its own or restores them from git history. A guard specific to one script
-  stays in that script's directory.
+- `scripts/` is a directory per entry point over a shared `scripts/lib/`. No entry
+  point remains; `lib/paths.ts` is all that is left. The argument, logging and
+  Postgres-client helpers went out with the hand-rolled migration runner, so a new
+  entry point writes its own or restores them from git history. A guard specific to
+  one script stays in that script's directory.
 - **No scheduled function, no Pub/Sub, no Cloud Storage, no `onRequest`** anywhere in
   `functions/src` (grep). An ETL job has nowhere to run inside Firebase today. The existing
   precedent for a batch database job is a `scripts/` entry point run by hand or by CI.
