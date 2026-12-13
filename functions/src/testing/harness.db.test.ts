@@ -10,7 +10,7 @@ import {
 } from './db.js';
 import { seedBook, seedChallenge, seedTag, seedUser } from './factories.js';
 
-const LOCAL = 'postgres://postgres:postgres@localhost:5432';
+const LOCAL = 'postgres://postgres:postgres@localhost:5422';
 
 describe('requireTestDatabaseUrl', () => {
   test('returns a url naming a database for testing', () => {

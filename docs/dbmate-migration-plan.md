@@ -83,14 +83,14 @@ dbmate requires both `-- migrate:up` and `-- migrate:down` in every file.
 
 ### 4. Credentials and targets
 
-| Context         | Variable                     | Points at                                  | Where it lives                                |
-| --------------- | ---------------------------- | ------------------------------------------ | --------------------------------------------- |
-| Local tests     | `TEST_DATABASE_URL`          | `test_db` on 5422, with `?sslmode=disable` | The root `test:db` script exports it          |
-| Rehearsal       | `TEST_DATABASE_URL` override | `dev_db` (Neon Local) on 5432              | Shell env for one command, no Neon credential |
-| CI tests        | `TEST_DATABASE_URL`          | `test_db` on 5422, same compose service    | The same `test:db` script                     |
-| Staging migrate | `MIGRATION_DATABASE_URL`     | Neon staging, direct host (no `-pooler`)   | GitHub environment `staging` secret           |
-| Prod migrate    | `MIGRATION_DATABASE_URL`     | Neon prod, direct host                     | GitHub environment `production` secret        |
-| App runtime     | `DATABASE_URL`               | Neon pooled host                           | Firebase secret (unchanged)                   |
+| Context         | Variable                  | Points at                                  | Where it lives                                |
+| --------------- | ------------------------- | ------------------------------------------ | --------------------------------------------- |
+| Local tests     | `TEST_DATABASE_URL`       | `test_db` on 5422, with `?sslmode=disable` | The root `test:db` script exports it          |
+| Rehearsal       | none — pass `-u` directly | `dev_db` (Neon Local) on 5432              | The command line; a shell override is ignored |
+| CI tests        | `TEST_DATABASE_URL`       | `test_db` on 5422, same compose service    | The same `test:db` script                     |
+| Staging migrate | `MIGRATION_DATABASE_URL`  | Neon staging, direct host (no `-pooler`)   | GitHub environment `staging` secret           |
+| Prod migrate    | `MIGRATION_DATABASE_URL`  | Neon prod, direct host                     | GitHub environment `production` secret        |
+| App runtime     | `DATABASE_URL`            | Neon pooled host                           | Firebase secret (unchanged)                   |
 
 Rules:
 
@@ -117,7 +117,7 @@ Rules:
 "test:db": "docker compose --profile test up -d --wait && export TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5422/bookbingo_test?sslmode=disable && dbmate -u $TEST_DATABASE_URL --no-dump-schema migrate --strict && pnpm --filter @bookbingo/functions run test:db"
 ```
 
-There are no `db:migrate`, `db:status`, `db:rollback` or `db:dump` scripts. Migrations are applied by `test:db` locally and by CI remotely; nothing runs by hand against a remote. `rollback` and `dump` would have reported success while doing nothing, since `0001`-`0010` have empty down sections and no schema file is committed.
+There are no `db:migrate`, `db:status`, `db:rollback` or `db:dump` scripts. Migrations are applied to `test_db` by `test:db`, which CI's `test_db` job also runs. No job applies them to staging or prod yet, and nothing runs by hand against a remote. `rollback` and `dump` would have reported success while doing nothing, since `0001`-`0010` have empty down sections and no schema file is committed.
 
 - `test:db` is the only consumer: it starts the container, migrates it, and runs the suite under one exported `TEST_DATABASE_URL`.
 - CI's `test_db` job runs `pnpm run test:db` and nothing else. No service container, no job env, no env file.

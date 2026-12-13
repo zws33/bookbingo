@@ -479,7 +479,7 @@ common path.
 | Field          |                                                                                                                                                                                           |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Objective      | The durable identity questions are decided in writing, and the source-mapping table can answer "where did this come from and when was it last refreshed".                                 |
-| Scope          | `db/migrations/0008_book_ref_provenance.sql` adding `source_revision`, `source_modified_at`, `fetched_at` to `book_external_refs`. A short decision record in `docs/`. No ETL, no search. |
+| Scope          | `db/migrations/0012_book_ref_provenance.sql` adding `source_revision`, `source_modified_at`, `fetched_at` to `book_external_refs`. A short decision record in `docs/`. No ETL, no search. |
 | Dependencies   | Answers to the four blocking questions in §7.                                                                                                                                             |
 | Validation     | `test:db` green; a `*.db.test.ts` asserting the new columns default correctly and existing `createIfAbsent` behavior is unchanged.                                                        |
 | Exit criterion | Work-vs-edition, key space, author normalization and the manual/imported coexistence policy are each written down with their cost. The migration is applied to the local database.        |
@@ -562,12 +562,13 @@ positions relative to the import.
 | `search_text` / `search_vector` generated columns (M3) | Any time           | **Full table rewrite under `ACCESS EXCLUSIVE`.** Milliseconds on a few hundred rows; unacceptable on a loaded table. **Therefore: before the bulk import, even though the feature using it ships later.**                                                                                                                                                                                           |
 | GIN index (M3)                                         | Any time           | **`create index` holds `ACCESS EXCLUSIVE` for the build.** `create index concurrently` needs its own migration with `-- migrate:up transaction:false` and nothing else in the block. At current row counts the plain build is milliseconds — ship it as a normal migration now. **After** a bulk load, build it once the load is done: cheaper and smaller than maintaining it through the inserts. |
 | Pilot ingestion (M2, M5)                               | Any time           | Safe: rows start unreferenced, so a delete-where-unreferenced undo exists until catalog search ships                                                                                                                                                                                                                                                                                                |
-| Bulk ingestion (M7)                                    | Any time           | Needs a plan for whether the GIN index exists during the load. Drop-and-rebuild is the standard answer and requires `migrate/main.ts` to tolerate a non-transactional step, or a separate script                                                                                                                                                                                                    |
+| Bulk ingestion (M7)                                    | Any time           | Needs a plan for whether the GIN index exists during the load. Drop-and-rebuild is the standard answer; the rebuild goes in its own migration with `-- migrate:up transaction:false`, or in a separate script                                                                                                                                                                                       |
 | Incremental refresh + live writes (M7)                 | —                  | Refresh is `update` on existing rows and never touches `books.id`; live `createIfAbsent` continues to work unchanged                                                                                                                                                                                                                                                                                |
 
-**If the bulk import ever makes a concurrent index build necessary**, `scripts/migrate/main.ts` needs
-an opt-out — a per-file marker that skips the surrounding transaction. Do not build it before
-M5's numbers show it is needed; at a few hundred rows a plain build is imperceptible.
+**If the bulk import ever makes a concurrent index build necessary**, dbmate already has the
+opt-out: `-- migrate:up transaction:false`, with nothing else in the block. No tooling work is
+needed. Do not reach for it before M5's numbers show it is needed; at a few hundred rows a plain
+build is imperceptible.
 
 Production commands are not prescribed here: the Neon Postgres major version, branch layout and
 current `books` row count are not established from the repository (§7).

@@ -158,7 +158,7 @@ create trigger readings_freebie_cap
 
 ### Pre-flight for 0012
 
-Both must return zero rows. `migrate.ts` wraps each migration in begin/commit, so a failed 0011 rolls back whole — but it will keep failing until these are resolved by hand.
+Both must return zero rows. dbmate wraps each migration in begin/commit, so a failed 0012 rolls back whole — but it will keep failing until these are resolved by hand.
 
 ```sql
 -- Duplicate readings for one book. Nothing prevents these today.
@@ -234,7 +234,7 @@ alter table readings
 
 ### 0013_drop_tbr.sql
 
-Separate and applied only once 0011 is verified against prod data: these drops are not recoverable from the schema.
+Separate and applied only once 0012 is verified against prod data: these drops are not recoverable from the schema.
 
 ```sql
 drop table tbr_entry_tags;

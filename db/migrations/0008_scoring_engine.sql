@@ -6,7 +6,7 @@
 -- No column default: the default lives in `domain/scoringEngines.ts` and is
 -- applied when no row exists, so it is not stated in two places that can drift.
 --
--- `text` with a check rather than an enum: `migrate.ts` wraps each migration in
+-- `text` with a check rather than an enum: each migration runs in one
 -- begin/commit, and a new enum value cannot be used in the transaction that
 -- adds it.
 create table challenge_scoring_config (
