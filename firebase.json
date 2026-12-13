@@ -12,13 +12,6 @@
     ],
     "predeploy": ["pnpm --filter @bookbingo/functions run build"]
   },
-  "emulators": {
-    "auth": { "port": 9099 },
-    "functions": { "port": 5001 },
-    "hosting": { "port": 5002 },
-    "ui": { "enabled": true, "port": 4000 },
-    "singleProjectMode": false
-  },
   "hosting": {
     "public": "app/web/dist",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],

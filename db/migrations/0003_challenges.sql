@@ -1,3 +1,4 @@
+-- migrate:up
 -- Declared in lifecycle order, so `status < 'complete'` orders correctly
 create type challenge_status as enum ('draft', 'active', 'complete');
 
@@ -26,3 +27,5 @@ create table join_codes (
   created_by text not null references users (id) on delete restrict,
   created_at timestamptz not null default now()
 );
+
+-- migrate:down

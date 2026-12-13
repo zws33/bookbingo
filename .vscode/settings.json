@@ -74,15 +74,12 @@
   // ── Noise control ────────────────────────────────────────────
   // Mirrors .prettierignore + .gitignore. Generated and machine-local paths
   // that would otherwise pollute Cmd+P, find-in-files, and the file watcher.
-  // `emulator-data/` matters most: `pnpm run dev:local` writes to it
-  // continuously, and an unexcluded watcher churns on every emulator flush.
   "search.exclude": {
     "**/node_modules": true,
     "**/dist": true,
     "**/coverage": true,
     "app/web/.tsbuild": true,
     "functions/lib": true,
-    "emulator-data": true,
     "firebase-export-*": true,
     "pre-migration-backup": true,
     ".firebase": true,
@@ -96,7 +93,6 @@
     "**/coverage/**": true,
     "app/web/.tsbuild/**": true,
     "functions/lib/**": true,
-    "emulator-data/**": true,
     "firebase-export-*/**": true,
     ".firebase/**": true,
     "**/*.tsbuildinfo": true

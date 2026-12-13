@@ -1,3 +1,4 @@
+-- migrate:up
 create table tags (
   id uuid primary key default gen_random_uuid(),
   challenge_id uuid not null references challenges (id) on delete restrict,
@@ -11,3 +12,5 @@ create table tags (
 -- Case-insensitive: two tags differing only in case are the same vocabulary
 -- entry to a player, and scoring would count them as two.
 create unique index tags_challenge_label_idx on tags (challenge_id, lower(label));
+
+-- migrate:down

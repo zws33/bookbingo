@@ -1,3 +1,4 @@
+-- migrate:up
 -- Ids are Firebase Auth uids, so `users` has no surrogate key and no row is
 -- ever deleted: readings and memberships are retained after someone leaves.
 -- Every foreign key to this table is `on delete restrict`: an erasure fails
@@ -10,3 +11,5 @@ create table users (
   created_at timestamptz not null default now(),
   updated_at timestamptz
 );
+
+-- migrate:down

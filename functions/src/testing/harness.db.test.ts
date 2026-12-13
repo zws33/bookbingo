@@ -10,7 +10,7 @@ import {
 } from './db.js';
 import { seedBook, seedChallenge, seedTag, seedUser } from './factories.js';
 
-const LOCAL = 'postgres://postgres:postgres@localhost:5433';
+const LOCAL = 'postgres://postgres:postgres@localhost:5422';
 
 describe('requireTestDatabaseUrl', () => {
   test('returns a url naming a database for testing', () => {
@@ -57,7 +57,7 @@ describe('the database harness', () => {
     const { rows } = await testDb.db.query<{ count: string }>(
       'select count(*)::text as count from schema_migrations',
     );
-    assert.ok(Number(rows[0]?.count) > 0, 'run pnpm run db:migrate');
+    assert.ok(Number(rows[0]?.count) > 0, 'run pnpm run test:db');
   });
 
   test('hands back the same handle for the whole process', async () => {

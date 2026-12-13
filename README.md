@@ -31,42 +31,15 @@ cd bookbingo
 # Install dependencies
 pnpm install
 
-# Start the web app and the Auth/Functions emulators together
-pnpm run dev:local
+# Start the web app against the staging Firebase project and database
+pnpm run dev:web:staging
 ```
 
 Open http://localhost:5173 in your browser.
 
-If you prefer separate terminals, run `pnpm run emulator:start` in one and
-`pnpm run dev:web:emulator` in another.
-
-### Local Postgres
-
-Postgres is the application database; Neon hosts staging and prod. Two local
-containers serve different jobs, and each is behind a compose profile, so a bare
-`docker compose up` starts nothing.
-
-| Service   | Port | Contents                           | Started by         |
-| --------- | ---- | ---------------------------------- | ------------------ |
-| `test_db` | 5433 | empty, built from `db/migrations/` | `pnpm run test:db` |
-| `dev_db`  | 5432 | ephemeral copy of a Neon branch    | `--profile dev up` |
-
-One-time setup, then `pnpm run test:db` brings `test_db` up on its own:
-
-```bash
-cp functions/.env.example functions/.env.local
-```
-
-Data lives in the `pgdata` named volume, so it survives `docker compose down`.
-Run `docker compose down -v` to discard it and migrate again from empty — that
-is required after editing an existing migration, because `schema_migrations`
-survives both the suite's own reset and a plain `down`. `down` needs no
-`--profile`; it works off the project, not the profile list.
-
-Every script that writes to Postgres defaults to `TEST_DATABASE_URL` and reaches
-a remote database only when passed `--database-url`:
-`pnpm run db:migrate -- --database-url 'postgres://…neon…/bookbingo'`.
-`DATABASE_URL` is the application's connection and is never a migration target.
+This needs `app/web/.env.staging`; see Environments below. There is no local
+backend — the app talks to staging Auth, staging functions and the staging
+database, so local UI work writes real staging data.
 
 ### Neon Local (experiments against prod-shaped data)
 
@@ -145,7 +118,7 @@ build step intentionally comes before typecheck because `functions/` resolves
 
 ```bash
 pnpm test                  # Unit tests, all workspaces (builds lib/ first)
-pnpm run test:db           # Postgres tests, needs Docker and functions/.env.local
+pnpm run test:db           # Postgres tests, needs Docker (same command CI runs)
 ```
 
 ### Individual commands
@@ -155,28 +128,25 @@ pnpm run typecheck         # Type-check workspace packages with tsc --noEmit
 pnpm run lint              # Lint the repo
 pnpm run format            # Format with Prettier
 pnpm run build             # Compile all packages with tsc --build
-pnpm run db:migrate        # Apply db/migrations/ to TEST_DATABASE_URL, or --database-url <url> (--dry-run lists pending)
+pnpm run test:db           # Start test_db, apply db/migrations/, run the *.db.test.ts suite
 ```
 
 ### Environments
 
-Recommended local development uses the committed emulator config:
-
-```bash
-pnpm run dev:local         # Web app + Auth/Functions emulators
-pnpm run dev:web:emulator  # Web app only, pointed at local emulators
-```
-
-Real Firebase projects use environment-specific files in `app/web/`:
+The web app always runs against a real Firebase project, chosen by mode:
 
 ```bash
 pnpm run dev:web:staging   # Staging environment
 pnpm run dev:web:prod      # Production environment
 ```
 
-Use `app/web/.env.example` as the template for `app/web/.env.staging` or
-`app/web/.env.prod`. The emulator-backed local flow does not require real
-Firebase credentials.
+Each reads `app/web/.env.<mode>`; copy `app/web/.env.example` to
+`app/web/.env.staging` or `app/web/.env.prod` and fill in real values. CI reads
+the same keys from GitHub secrets, so a local build and a CI build resolve
+config identically.
+
+`functions/` runs only when deployed. The only database a local command touches
+is `test_db`, via `pnpm run test:db`.
 
 ## Scoring System
 

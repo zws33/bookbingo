@@ -1,3 +1,4 @@
+-- migrate:up
 -- The two tag sets, replacing the single `reading_tags` set and the parallel
 -- `tbr_entry_tags`. Every invariant the application cannot be trusted to hold
 -- is expressed here:
@@ -131,3 +132,25 @@ $$;
 create trigger readings_freebie_cap
   before update of is_freebie on readings
   for each row execute function readings_clearing_freebie_respects_cap();
+
+-- migrate:down
+-- For local iteration only. A reading created after this migration has no
+-- `read_at`, so restoring `not null` would fail; the backfill to now() is
+-- what makes the down block runnable rather than correct.
+drop trigger readings_freebie_cap on readings;
+drop function readings_clearing_freebie_respects_cap();
+drop trigger reading_scoring_tags_cap_move on reading_scoring_tags;
+drop trigger reading_scoring_tags_cap on reading_scoring_tags;
+drop function reading_scoring_tags_respect_cap();
+
+drop table reading_scoring_tags;
+drop table reading_eligible_tags;
+
+drop index readings_challenge_user_read_at_idx;
+create index readings_challenge_user_read_at_idx
+  on readings (challenge_id, user_id, read_at desc, created_at desc);
+
+alter table readings drop column notes;
+update readings set read_at = now() where read_at is null;
+alter table readings alter column read_at set default now();
+alter table readings alter column read_at set not null;

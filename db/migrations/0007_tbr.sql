@@ -1,3 +1,4 @@
+-- migrate:up
 create table tbr_entries (
   -- Promotion reuses this id as the reading's, so a retry after a lost response
   -- resolves to the reading instead of a missing entry.
@@ -33,3 +34,5 @@ create table tbr_entry_tags (
 );
 
 create index tbr_entry_tags_tag_idx on tbr_entry_tags (tag_id);
+
+-- migrate:down

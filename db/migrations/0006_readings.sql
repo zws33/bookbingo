@@ -1,3 +1,4 @@
+-- migrate:up
 -- The same book read for two challenges is two rows. A reading counts toward
 -- exactly one challenge and is never shared.
 create table readings (
@@ -42,3 +43,5 @@ create table reading_tags (
 );
 
 create index reading_tags_tag_idx on reading_tags (tag_id);
+
+-- migrate:down

@@ -1,3 +1,4 @@
+-- migrate:up
 create type member_role as enum ('member', 'admin', 'owner');
 
 create type membership_status as enum ('active', 'left', 'removed');
@@ -18,3 +19,5 @@ create table memberships (
 
 -- `getChallengesByUserId` selects one user's active memberships.
 create index memberships_user_status_idx on memberships (user_id, status);
+
+-- migrate:down

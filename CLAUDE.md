@@ -24,12 +24,17 @@ Book reading bingo card tracker — a hobby project for a book club competition 
 A directory per entry point over one shared module. `pnpm run <name>` points at
 `scripts/<name>/main.ts`.
 
-- `scripts/lib/` is the public surface. Nothing in here names a script. Import it as `../lib/index.js`.
+- `scripts/lib/` is the shared surface, imported by module (`../lib/<name>.js`).
+  Nothing in here names a script. There is no barrel file.
 - A guard coupled to one script's CLI contract or environment stays in that
-  script's directory, not in `lib/`. For example, something like `resolveDatabaseTarget` should be private to
-  `migrate/` because it hardcodes `TEST_DATABASE_URL` and `--database-url`.
+  script's directory, not in `lib/`. A helper that hardcodes an environment
+  variable name or a flag is such a guard.
 - Paths resolve from `import.meta.url`, never cwd, so a script reads the same
   files whichever directory it is run from.
+- Database migrations are not a script. `db/migrations/` is dbmate's, applied to
+  `test_db` by `pnpm run test:db` — the same command CI's `test_db` job runs.
+  Nothing in `scripts/` migrates. No job applies migrations to staging or prod
+  yet.
 
 ## Git
 
