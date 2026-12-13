@@ -5,6 +5,7 @@ import { useScore } from '../hooks/useScore';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { BookList } from '../components/BookList';
 import { ScoreDisplay } from '../components/ScoreDisplay';
+import { ChevronLeftIcon } from '../components/ui/icons.js';
 
 function getFirstName(fullName: string): string {
   return fullName.split(' ')[0] ?? 'User';
@@ -53,19 +54,7 @@ export function UserBooksPage() {
           className="text-primary hover:text-on-primary-container"
           aria-label="Back to leaderboard"
         >
-          <svg
-            className="w-5 h-5"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M15 19l-7-7 7-7"
-            />
-          </svg>
+          <ChevronLeftIcon />
         </Link>
         <h2 className="font-display text-lg font-semibold text-on-surface">
           {getFirstName(profile.name)}&apos;s Books

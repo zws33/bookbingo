@@ -15,6 +15,7 @@ import { AlertDialog } from '../components/ui/AlertDialog.js';
 import { Spinner } from '../components/ui/Spinner.js';
 import { Tooltip } from '../components/ui/Tooltip.js';
 import { useToast } from '../lib/ToastContext.js';
+import { GridIcon, ListIcon } from '../components/ui/icons.js';
 
 // Dev-only. Color and radius samples are read from the CSS custom properties at
 // runtime (see useCssVars), so they cannot drift from the tokens in index.css.
@@ -496,29 +497,10 @@ export function CatalogPage() {
               onValueChange={(v) => v && setToggleValue(v)}
             >
               <ToggleGroup.Item value="cards" aria-label="Cards view">
-                <svg
-                  className="w-4 h-4"
-                  viewBox="0 0 16 16"
-                  fill="currentColor"
-                >
-                  <rect x="1" y="1" width="6" height="6" rx="1" />
-                  <rect x="9" y="1" width="6" height="6" rx="1" />
-                  <rect x="1" y="9" width="6" height="6" rx="1" />
-                  <rect x="9" y="9" width="6" height="6" rx="1" />
-                </svg>
+                <GridIcon className="w-4 h-4" />
               </ToggleGroup.Item>
               <ToggleGroup.Item value="list" aria-label="List view">
-                <svg
-                  className="w-4 h-4"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={1.5}
-                >
-                  <line x1="3" y1="4" x2="13" y2="4" />
-                  <line x1="3" y1="8" x2="13" y2="8" />
-                  <line x1="3" y1="12" x2="13" y2="12" />
-                </svg>
+                <ListIcon className="w-4 h-4" />
               </ToggleGroup.Item>
             </ToggleGroup.Root>
             <span className="text-xs text-on-surface-variant font-mono">
