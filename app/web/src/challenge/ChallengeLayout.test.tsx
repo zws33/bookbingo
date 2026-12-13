@@ -2,17 +2,21 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import { renderInChallenge } from '../testing/challenge-utils';
+import { expectNoAxeViolations } from '../testing/axe';
 import { makeSummary } from '../testing/challengeFixtures';
 import type { ChallengeStatus, MemberRole } from '../types/challenges';
 import { ChallengeLayout } from './ChallengeLayout';
 import { readLastChallengeId } from './lastChallenge';
 
+// In the app the layout renders inside `<main>`; axe checks for landmarks.
 const routes = (
-  <Routes>
-    <Route path="/c/:challengeId" element={<ChallengeLayout />}>
-      <Route index element={<div>my books</div>} />
-    </Route>
-  </Routes>
+  <main>
+    <Routes>
+      <Route path="/c/:challengeId" element={<ChallengeLayout />}>
+        <Route index element={<div>my books</div>} />
+      </Route>
+    </Routes>
+  </main>
 );
 
 function renderLayout({
@@ -64,6 +68,12 @@ describe('ChallengeLayout', () => {
       ).toBeInTheDocument();
     });
   }
+
+  it('has no axe violations', async () => {
+    renderLayout({ role: 'owner' });
+
+    await expectNoAxeViolations();
+  });
 
   it('tells a non-member the challenge was not found', () => {
     renderLayout({ member: false });

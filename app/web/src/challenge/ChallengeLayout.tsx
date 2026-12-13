@@ -2,24 +2,9 @@ import { useEffect } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useChallenges } from './ChallengeContext';
 import { writeLastChallengeId } from './lastChallenge';
-import { atLeast } from './permissions';
 import { PageStatus } from '../components/PageStatus';
 import { buttonClasses } from '../components/ui/Button.js';
-
-interface Tab {
-  to: string;
-  label: string;
-  end: boolean;
-}
-
-const TABS: Tab[] = [
-  { to: '.', label: 'My Books', end: true },
-  { to: 'reading-list', label: 'Reading List', end: false },
-  { to: 'board', label: 'Bingo Board', end: false },
-  { to: 'leaderboard', label: 'Leaderboard', end: false },
-  { to: 'library', label: 'Library', end: false },
-  { to: 'members', label: 'Members', end: false },
-];
+import { challengeHref, navGroups } from '../shell/navItems';
 
 function tabClass({ isActive }: { isActive: boolean }): string {
   return `pb-2 text-sm font-medium whitespace-nowrap ${
@@ -68,11 +53,7 @@ export function ChallengeLayout() {
   }
 
   const { challenge, membership } = active;
-  // Settings is admin-only even when the lifecycle has locked every field on
-  // it: a complete challenge still shows its cap and roster rules.
-  const tabs = atLeast(membership.role, 'admin')
-    ? [...TABS, { to: 'settings', label: 'Settings', end: false }]
-    : TABS;
+  const tabs = navGroups(membership.role).flatMap((group) => group.items);
 
   return (
     <>
@@ -84,13 +65,21 @@ export function ChallengeLayout() {
         </div>
       )}
 
-      <div className="flex gap-4 border-b border-outline-variant mb-6 overflow-x-auto">
+      <nav
+        aria-label="Challenge"
+        className="flex gap-4 border-b border-outline-variant mb-6 overflow-x-auto"
+      >
         {tabs.map((tab) => (
-          <NavLink key={tab.to} to={tab.to} end={tab.end} className={tabClass}>
+          <NavLink
+            key={tab.label}
+            to={challengeHref(challenge.id, tab)}
+            end={tab.path === ''}
+            className={tabClass}
+          >
             {tab.label}
           </NavLink>
         ))}
-      </div>
+      </nav>
 
       <Outlet />
     </>

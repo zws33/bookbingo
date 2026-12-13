@@ -20,3 +20,16 @@ export { TileBadge } from './TileBadge.js';
 export { ToastItem, ToastViewport, type ToastItemProps } from './Toast.js';
 export { ToggleGroup } from './ToggleGroup.js';
 export { Tooltip } from './Tooltip.js';
+export {
+  BookIcon,
+  GridIcon,
+  LibraryIcon,
+  ListIcon,
+  MoreIcon,
+  PlusIcon,
+  SearchIcon,
+  SettingsIcon,
+  SidebarIcon,
+  TrophyIcon,
+  UsersIcon,
+} from './icons.js';

@@ -1,0 +1,35 @@
+import { describe, it, expect } from 'vitest';
+import { challengeHref, navGroups } from './navItems';
+
+const labels = (role: Parameters<typeof navGroups>[0]) =>
+  navGroups(role).map((group) => [
+    group.label,
+    group.items.map((item) => item.label),
+  ]);
+
+describe('navGroups', () => {
+  it('gives a member the Me and Club groups', () => {
+    expect(labels('member')).toEqual([
+      ['Me', ['My Books', 'Reading List']],
+      ['Club', ['Bingo Board', 'Leaderboard', 'Library', 'Members']],
+    ]);
+  });
+
+  for (const role of ['admin', 'owner'] as const) {
+    it(`adds the Admin group for an ${role}`, () => {
+      expect(labels(role).at(-1)).toEqual(['Admin', ['Settings']]);
+    });
+  }
+});
+
+describe('challengeHref', () => {
+  const [me, club] = navGroups('member');
+
+  it('sends My Books to the challenge index', () => {
+    expect(challengeHref('ch-1', me!.items[0]!)).toBe('/c/ch-1');
+  });
+
+  it('appends the page path for the rest', () => {
+    expect(challengeHref('ch-1', club!.items[1]!)).toBe('/c/ch-1/leaderboard');
+  });
+});
