@@ -5,17 +5,17 @@ dbmate replaced the hand-rolled runner (`db/migrations/`, `pnpm run test:db`, CI
 GitHub Actions instead of a laptop, before the functions that depend on them
 deploy.
 
-## Open decisions
+## Decided
 
-1. **Version naming from `0012` on.** `dbmate new` generates
-   `YYYYMMDDHHMMSS_<name>.sql`, which sorts after `0011` both numerically and as
-   a string. Once one timestamp lands, a new `NNNN_` file sorts lower and fails
-   `--strict`. The alternative is hand-numbered files and no `dbmate new`.
-   Decide before step 1.
-2. **`pg_dump` version for `db/schema.sql`.** Generate it from `test_db`, not
-   Neon, so it stays deterministic. `pg_dump` must be at least the server major
-   (18 locally); CI either installs `postgresql-client-18` from PGDG or runs
-   `pg_dump` inside the service container. Remote runs pass `--no-dump-schema`.
+- **Versioning is dbmate's.** Every migration from `0012` on is
+  `YYYYMMDDHHMMSS_<name>.sql` from `pnpm run db:new`. `0001`-`0011` keep their
+  `NNNN_` names; no new file uses that prefix, because a `NNNN_` file added
+  after a timestamp sorts lower and fails `--strict`.
+- **`db/schema.sql` is dumped by `pg_dump` 18, from `test_db`.** Neon runs
+  PostgreSQL 18.7 and `docker-compose.yaml` pins `postgres:18-alpine`, so one
+  client major covers both. CI installs `postgresql-client-18` from PGDG.
+  Dumping from `test_db` rather than Neon keeps the file deterministic; remote
+  runs pass `--no-dump-schema`.
 
 ## Files to change
 
@@ -61,8 +61,6 @@ Never echo a database URL in a workflow step.
 - Staging and prod are still at `0009`. `0010_adopt_dbmate.sql` relaxes
   `schema_migrations.name` and `.checksum` to nullable and must sort before
   anything dbmate applies there.
-- Neon's Postgres major version is not recorded in the repo. Confirm it before
-  fixing a `pg_dump` version.
 - After step 7, prod migrations never run from a laptop, but
   `pnpm run deploy:all:prod` stays manual and must follow `migrate_prod`.
 
