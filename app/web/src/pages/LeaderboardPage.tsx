@@ -90,7 +90,7 @@ function YouBadge({ variant }: { variant: 'solid' | 'outline' }) {
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center px-2 py-0.5 text-xs font-semibold leading-none tracking-wide',
+        'inline-flex shrink-0 items-center px-2 py-0.5 text-body-xs font-semibold leading-none tracking-wide',
         variant === 'solid'
           ? 'rounded-full bg-primary text-on-primary'
           : 'rounded-sm border border-primary text-primary',

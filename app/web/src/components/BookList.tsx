@@ -178,7 +178,7 @@ export function BookList({
           <button
             type="button"
             onClick={() => setShowDeleteConfirm(true)}
-            className="text-sm text-error hover:text-error/90"
+            className="text-body-sm text-error hover:text-error/90"
             disabled={isSubmitting}
           >
             Delete this reading

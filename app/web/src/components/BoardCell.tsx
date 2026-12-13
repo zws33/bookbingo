@@ -18,7 +18,7 @@ export function BoardCell({ tileName, bookCount, onClick }: BoardCellProps) {
     >
       <span className="line-clamp-3 break-words">{tileName}</span>
       {completed && (
-        <span className="absolute top-0.5 right-1 text-xs font-semibold normal-case tracking-normal">
+        <span className="absolute top-0.5 right-1 text-body-xs font-semibold normal-case tracking-normal">
           {bookCount}
         </span>
       )}

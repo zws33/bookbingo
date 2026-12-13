@@ -184,7 +184,7 @@ export function ReadingListPage({ userId }: ReadingListPageProps) {
         {entries.length === 0 ? (
           <div className="py-12 text-center">
             <div className="mb-4 text-4xl">📖</div>
-            <h3 className="font-display text-lg font-medium text-on-surface">
+            <h3 className="font-display text-body-lg font-medium text-on-surface">
               Your reading list is empty
             </h3>
             <p className="mt-1 text-on-surface-variant">
@@ -336,17 +336,18 @@ function TBREntryCard({
       notes={entry.notes}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" className="text-sm" onClick={onEdit}>
+          <Button variant="ghost" size="sm" onClick={onEdit}>
             Edit
           </Button>
           <Button
             variant="ghost"
-            className="text-sm text-error hover:text-error/90"
+            size="sm"
+            className="text-error hover:text-error/90"
             onClick={onDelete}
           >
             Remove
           </Button>
-          <Button variant="outline" className="text-sm" onClick={onPromote}>
+          <Button variant="outline" size="sm" onClick={onPromote}>
             Mark as Read
           </Button>
         </div>

@@ -54,7 +54,7 @@ export function BookRow({
             </span>
           )}
         </div>
-        <span className="text-sm italic text-on-surface-variant truncate block">
+        <span className="text-body-sm italic text-on-surface-variant truncate block">
           {bookAuthor}
         </span>
       </div>
@@ -71,7 +71,9 @@ export function BookRow({
             );
           })}
           {overflow > 0 && (
-            <span className="text-xs text-on-surface-variant">+{overflow}</span>
+            <span className="text-body-xs text-on-surface-variant">
+              +{overflow}
+            </span>
           )}
         </div>
       )}

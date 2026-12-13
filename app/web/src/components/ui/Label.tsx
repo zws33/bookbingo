@@ -7,7 +7,7 @@ export function Label({ className, ...props }: LabelProps) {
   return (
     <label
       className={cn(
-        'block text-sm font-medium text-on-surface-variant',
+        'block text-body-sm font-medium text-on-surface-variant',
         className,
       )}
       {...props}

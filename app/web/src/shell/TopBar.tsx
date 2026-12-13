@@ -72,8 +72,8 @@ export function TopBar({
           <Link
             to={`/c/${active.challenge.id}?log=1`}
             className={buttonClasses(
-              'primary',
-              'hidden py-2 text-body-sm font-medium md:inline-flex focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+              { size: 'sm' },
+              'hidden font-medium md:inline-flex focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
             )}
           >
             <PlusIcon className="h-4 w-4" />

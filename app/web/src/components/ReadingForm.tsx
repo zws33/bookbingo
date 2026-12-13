@@ -40,10 +40,12 @@ export function ReadingForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="rounded-lg bg-surface-container px-3 py-2">
-        <p className="text-sm font-medium text-on-surface">
+        <p className="text-body-sm font-medium text-on-surface">
           {initialData.title}
         </p>
-        <p className="text-sm text-on-surface-variant">{initialData.author}</p>
+        <p className="text-body-sm text-on-surface-variant">
+          {initialData.author}
+        </p>
       </div>
 
       <FreebieToggle isFreebie={isFreebie} onChange={setIsFreebie} />
@@ -55,7 +57,7 @@ export function ReadingForm({
       />
 
       {freebieWithNoTiles && (
-        <p className="mt-1 text-xs text-error">
+        <p className="mt-1 text-body-xs text-error">
           A freebie needs at least one tile.
         </p>
       )}

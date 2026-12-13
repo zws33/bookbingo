@@ -164,7 +164,7 @@ export function ChallengeSettingsPage() {
 
   return (
     <div className="max-w-md">
-      <h2 className="font-display text-xl font-semibold text-on-surface mb-6">
+      <h2 className="font-display text-headline-sm text-on-surface mb-6">
         Challenge settings
       </h2>
 
@@ -179,7 +179,7 @@ export function ChallengeSettingsPage() {
             className="mt-1"
           />
           {!nameEditable && (
-            <p className="mt-1 text-sm text-on-surface-variant">
+            <p className="mt-1 text-body-sm text-on-surface-variant">
               A finished challenge cannot be renamed.
             </p>
           )}
@@ -197,14 +197,14 @@ export function ChallengeSettingsPage() {
             className="mt-1"
           />
           {!capEditable && (
-            <p className="mt-1 text-sm text-on-surface-variant">
+            <p className="mt-1 text-body-sm text-on-surface-variant">
               Scores already depend on the cap, so it is locked once the
               challenge starts.
             </p>
           )}
         </div>
 
-        {error && <p className="text-sm text-error">{error}</p>}
+        {error && <p className="text-body-sm text-error">{error}</p>}
 
         <Button
           type="submit"
@@ -220,7 +220,7 @@ export function ChallengeSettingsPage() {
           {transition && target && (
             <section className="mt-10 border-t border-outline-variant pt-6">
               <h3 className="font-medium text-on-surface">Lifecycle</h3>
-              <p className="mt-1 text-sm text-on-surface-variant">
+              <p className="mt-1 text-body-sm text-on-surface-variant">
                 {transition.hint}
               </p>
               <Button
@@ -236,7 +236,7 @@ export function ChallengeSettingsPage() {
 
           <section className="mt-10 border-t border-outline-variant pt-6">
             <h3 className="font-medium text-on-surface">Delete</h3>
-            <p className="mt-1 text-sm text-on-surface-variant">
+            <p className="mt-1 text-body-sm text-on-surface-variant">
               A challenge that holds any book or reading-list entry cannot be
               deleted.
             </p>

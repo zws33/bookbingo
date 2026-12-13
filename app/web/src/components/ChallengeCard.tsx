@@ -24,7 +24,7 @@ export function ChallengeCard({ summary, isActive }: ChallengeCardProps) {
       }`}
     >
       <div className="flex items-start justify-between gap-3">
-        <h3 className="font-display text-base font-semibold text-on-surface">
+        <h3 className="font-display text-body-md font-semibold text-on-surface">
           {challenge.name}
         </h3>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -32,7 +32,7 @@ export function ChallengeCard({ summary, isActive }: ChallengeCardProps) {
           <StatusChip status={challenge.status} />
         </div>
       </div>
-      <p className="mt-2 text-sm text-on-surface-variant">
+      <p className="mt-2 text-body-sm text-on-surface-variant">
         Joined {JOINED.format(membership.joinedAt)} · up to {challenge.tagCap}{' '}
         {challenge.tagCap === 1 ? 'tag' : 'tags'} per book
       </p>

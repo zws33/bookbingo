@@ -58,7 +58,7 @@ export function BingoBoard({ readings }: BingoBoardProps) {
                 <div className="font-medium text-on-surface">
                   {reading.book.title}
                 </div>
-                <div className="text-sm text-on-surface-variant">
+                <div className="text-body-sm text-on-surface-variant">
                   {reading.book.author}
                 </div>
               </li>

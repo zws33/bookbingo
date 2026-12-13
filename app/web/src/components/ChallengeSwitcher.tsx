@@ -51,7 +51,7 @@ export function ChallengeSwitcher({
             labelClassName,
           )}
         >
-          <span className="font-display text-sm font-semibold truncate">
+          <span className="font-display text-body-sm font-semibold truncate">
             {label}
           </span>
           {active && (

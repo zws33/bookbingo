@@ -4,8 +4,6 @@ import { ChallengeCard } from '../components/ChallengeCard';
 import { PageStatus } from '../components/PageStatus';
 import { buttonClasses } from '../components/ui/Button.js';
 
-const COMPACT = 'px-3 py-1.5 text-sm';
-
 export function ChallengeListPage() {
   const { challenges, active, loading, error } = useChallenges();
 
@@ -17,7 +15,7 @@ export function ChallengeListPage() {
     return (
       <div className="text-center py-12">
         <div className="text-4xl mb-4">🎲</div>
-        <h2 className="font-display text-xl font-semibold text-on-surface">
+        <h2 className="font-display text-headline-sm text-on-surface">
           No challenges yet
         </h2>
         <p className="text-on-surface-variant mt-1 mb-6">
@@ -25,10 +23,13 @@ export function ChallengeListPage() {
           running.
         </p>
         <div className="flex flex-wrap justify-center gap-3">
-          <Link to="/challenges/new" className={buttonClasses('primary')}>
+          <Link to="/challenges/new" className={buttonClasses()}>
             Create a challenge
           </Link>
-          <Link to="/challenges/join" className={buttonClasses('outline')}>
+          <Link
+            to="/challenges/join"
+            className={buttonClasses({ variant: 'outline' })}
+          >
             Join with a code
           </Link>
         </div>
@@ -39,20 +40,17 @@ export function ChallengeListPage() {
   return (
     <div>
       <div className="flex items-center justify-between gap-3 mb-4">
-        <h2 className="font-display text-xl font-semibold text-on-surface">
+        <h2 className="font-display text-headline-sm text-on-surface">
           Your challenges
         </h2>
         <div className="flex gap-2">
           <Link
             to="/challenges/join"
-            className={buttonClasses('outline', COMPACT)}
+            className={buttonClasses({ variant: 'outline', size: 'sm' })}
           >
             Join
           </Link>
-          <Link
-            to="/challenges/new"
-            className={buttonClasses('primary', COMPACT)}
-          >
+          <Link to="/challenges/new" className={buttonClasses({ size: 'sm' })}>
             Create
           </Link>
         </div>

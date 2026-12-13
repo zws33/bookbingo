@@ -71,6 +71,26 @@ export default tseslint.config(
           ],
         },
       ],
+      // Every size in Tailwind's stock scale that has an index.css equivalent
+      // is banned, so the type scale stays canonical. text-3xl/4xl are absent
+      // from the scale and still allowed — they size decorative emoji, not text.
+      // Raw sizes are also a correctness trap: tailwind-merge classifies an
+      // unknown text-* as a colour, so a stray one can evict a text-on-* token.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'Literal[value=/(^|\\s)text-(xs|sm|base|lg|xl|2xl|5xl)(\\s|$)/]',
+          message:
+            'Use the index.css type scale (text-body-xs/sm/md/lg, text-headline-sm/md/lg, text-display-lg, text-label-caps), not a raw Tailwind size.',
+        },
+        {
+          selector:
+            'TemplateElement[value.raw=/(^|\\s)text-(xs|sm|base|lg|xl|2xl|5xl)(\\s|$)/]',
+          message:
+            'Use the index.css type scale (text-body-xs/sm/md/lg, text-headline-sm/md/lg, text-display-lg, text-label-caps), not a raw Tailwind size.',
+        },
+      ],
     },
   },
   {
