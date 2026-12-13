@@ -31,14 +31,14 @@ describe('MobileNav', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Books', 'Bingo', 'Leaderboard', 'Club']);
+    ).toEqual(['Books', 'Bingo', 'Leaderboard', 'Library']);
     expect(within(nav).getByRole('button', { name: 'More' })).toBeVisible();
   });
 
-  it('sends Club to the library', () => {
+  it('sends Library to the library page', () => {
     renderNav();
 
-    expect(screen.getByRole('link', { name: 'Club' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Library' })).toHaveAttribute(
       'href',
       '/c/ch-1/library',
     );

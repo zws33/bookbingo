@@ -8,9 +8,9 @@ interface AvatarProps {
 }
 
 const sizeClasses = {
-  sm: 'w-6 h-6 text-xs',
-  md: 'w-8 h-8 text-sm',
-  lg: 'w-10 h-10 text-xs tracking-wide',
+  sm: 'w-6 h-6 text-body-xs',
+  md: 'w-8 h-8 text-body-sm',
+  lg: 'w-10 h-10 text-body-xs tracking-wide',
 };
 
 // Only the large size has room for two letters.

@@ -23,7 +23,7 @@ export function PaletteButton({
     >
       <SearchIcon />
       <span className="sr-only md:not-sr-only">Search</span>
-      <kbd className="ml-auto hidden rounded-sm border border-outline-variant px-1.5 font-sans text-xs md:inline">
+      <kbd className="ml-auto hidden rounded-sm border border-outline-variant px-1.5 font-sans text-body-xs md:inline">
         {shortcutLabel()}
       </kbd>
     </button>

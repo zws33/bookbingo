@@ -47,7 +47,7 @@ const Item = ({
   <RadixDropdownMenu.Item
     className={cn(
       'flex cursor-pointer select-none items-center gap-2 rounded-md px-3 py-2',
-      'text-sm text-on-surface outline-none',
+      'text-body-sm text-on-surface outline-none',
       'data-[highlighted]:bg-surface-container',
       'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className,
@@ -62,7 +62,7 @@ const Label = ({
 }: React.ComponentProps<typeof RadixDropdownMenu.Label>) => (
   <RadixDropdownMenu.Label
     className={cn(
-      'px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-on-surface-variant',
+      'px-3 pb-1 pt-2 text-body-xs font-semibold uppercase tracking-wide text-on-surface-variant',
       className,
     )}
     {...props}

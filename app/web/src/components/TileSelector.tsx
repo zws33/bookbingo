@@ -31,7 +31,7 @@ function TileButton({ tile, onToggle }: TileButtonProps) {
       disabled={tile.isDisabled}
       aria-pressed={tile.isSelected}
       className={cn(
-        'px-2 py-1.5 rounded-sm text-sm text-left transition-colors',
+        'px-2 py-1.5 rounded-sm text-body-sm text-left transition-colors',
         tile.isSelected
           ? 'bg-primary text-on-primary'
           : 'bg-surface-container-low text-on-surface hover:bg-surface-container-high',
@@ -97,7 +97,7 @@ export function TileSelector({
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Search tiles..."
-        className="mb-2 text-sm"
+        className="mb-2 text-body-sm"
       />
       <div className="max-h-48 overflow-y-auto border border-outline-variant rounded-lg p-2 grid grid-cols-1 sm:grid-cols-2 gap-1">
         {filteredTiles.map((tile) => (

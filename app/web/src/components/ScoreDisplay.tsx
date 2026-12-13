@@ -27,9 +27,7 @@ export function ScoreDisplay({ breakdown }: ScoreDisplayProps) {
           <div className="text-label-caps uppercase text-on-surface-variant mb-1">
             Books Read
           </div>
-          <div className="text-xl font-semibold text-on-surface">
-            {totalBooks}
-          </div>
+          <div className="text-headline-sm text-on-surface">{totalBooks}</div>
         </div>
 
         <div className="px-6 py-4">
@@ -45,7 +43,7 @@ export function ScoreDisplay({ breakdown }: ScoreDisplayProps) {
               </button>
             </Tooltip>
           </div>
-          <div className="text-xl font-semibold text-on-surface">
+          <div className="text-headline-sm text-on-surface">
             {varietyPoints}
           </div>
         </div>
@@ -63,7 +61,7 @@ export function ScoreDisplay({ breakdown }: ScoreDisplayProps) {
               </button>
             </Tooltip>
           </div>
-          <div className="text-xl font-semibold text-on-surface">
+          <div className="text-headline-sm text-on-surface">
             {volumePoints.toFixed(2)}
           </div>
         </div>

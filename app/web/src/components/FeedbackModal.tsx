@@ -72,7 +72,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
                 disabled={isSubmitting}
                 className="text-primary"
               />
-              <span className="text-sm text-on-surface-variant">
+              <span className="text-body-sm text-on-surface-variant">
                 🐛 Bug Report
               </span>
             </label>
@@ -86,7 +86,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
                 disabled={isSubmitting}
                 className="text-primary"
               />
-              <span className="text-sm text-on-surface-variant">
+              <span className="text-body-sm text-on-surface-variant">
                 ✨ Feature Request
               </span>
             </label>

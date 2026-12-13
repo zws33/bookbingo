@@ -1,26 +1,40 @@
+import { cva, type VariantProps } from 'class-variance-authority';
 import { type ComponentPropsWithRef } from 'react';
 import { cn } from '../../lib/cn.js';
 import { Spinner } from './Spinner.js';
 
-export type ButtonVariant =
-  'primary' | 'secondary' | 'ghost' | 'danger' | 'outline';
+// Size owns the type scale so call sites never pass a text-* class. A caller's
+// `text-body-sm` would otherwise be merged against the variant's `text-on-*`
+// colour and evict it, because both are `text-*` utilities.
+const button = cva('inline-flex items-center gap-2 rounded-lg', {
+  variants: {
+    variant: {
+      primary:
+        'bg-primary text-on-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed',
+      secondary:
+        'bg-surface-container-high text-on-surface hover:bg-surface-container-highest disabled:opacity-50 disabled:cursor-not-allowed',
+      ghost: 'text-on-surface-variant hover:text-on-surface',
+      danger:
+        'bg-error text-on-error hover:bg-error/90 disabled:opacity-50 disabled:cursor-not-allowed',
+      outline:
+        'border border-outline text-on-surface-variant hover:bg-surface-container hover:text-on-surface disabled:opacity-50 disabled:cursor-not-allowed',
+    },
+    size: {
+      sm: 'px-3 py-1.5 text-body-sm',
+      md: 'px-4 py-2 text-body-md',
+    },
+  },
+  defaultVariants: { variant: 'primary', size: 'md' },
+});
 
-export interface ButtonProps extends ComponentPropsWithRef<'button'> {
-  variant?: ButtonVariant;
+type ButtonVariants = VariantProps<typeof button>;
+export type ButtonVariant = NonNullable<ButtonVariants['variant']>;
+export type ButtonSize = NonNullable<ButtonVariants['size']>;
+
+export interface ButtonProps
+  extends ComponentPropsWithRef<'button'>, ButtonVariants {
   loading?: boolean;
 }
-
-const variantClasses: Record<ButtonVariant, string> = {
-  primary:
-    'bg-primary text-on-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed',
-  secondary:
-    'bg-surface-container-high text-on-surface hover:bg-surface-container-highest disabled:opacity-50 disabled:cursor-not-allowed',
-  ghost: 'text-on-surface-variant hover:text-on-surface',
-  danger:
-    'bg-error text-on-error hover:bg-error/90 disabled:opacity-50 disabled:cursor-not-allowed',
-  outline:
-    'border border-outline text-on-surface-variant hover:bg-surface-container hover:text-on-surface disabled:opacity-50 disabled:cursor-not-allowed',
-};
 
 /**
  * The same classes for an element that has to be an anchor — a `Link` that
@@ -28,18 +42,15 @@ const variantClasses: Record<ButtonVariant, string> = {
  * open-in-new-tab.
  */
 export function buttonClasses(
-  variant: ButtonVariant = 'primary',
+  variants?: ButtonVariants,
   className?: string,
 ): string {
-  return cn(
-    'inline-flex items-center gap-2 px-4 py-2 rounded-lg',
-    variantClasses[variant],
-    className,
-  );
+  return cn(button(variants), className);
 }
 
 export function Button({
-  variant = 'primary',
+  variant,
+  size,
   loading,
   className,
   disabled,
@@ -50,7 +61,7 @@ export function Button({
   return (
     <button
       ref={ref}
-      className={buttonClasses(variant, className)}
+      className={buttonClasses({ variant, size }, className)}
       disabled={disabled || loading}
       {...props}
     >

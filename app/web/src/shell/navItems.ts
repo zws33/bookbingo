@@ -46,13 +46,11 @@ const LEADERBOARD: NavItem = {
   path: 'leaderboard',
   label: 'Leaderboard',
   icon: TrophyIcon,
-  mobileLabel: 'Leaderboard',
 };
 const LIBRARY: NavItem = {
   path: 'library',
   label: 'Library',
   icon: LibraryIcon,
-  mobileLabel: 'Library',
 };
 const MEMBERS: NavItem = { path: 'members', label: 'Members', icon: UsersIcon };
 const SETTINGS: NavItem = {

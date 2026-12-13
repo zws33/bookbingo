@@ -162,14 +162,16 @@ function Swatch({ role, value }: { role: string; value: string }) {
         style={{ background: `var(--color-${role})` }}
       />
       <span className="text-label-caps uppercase text-on-surface">{role}</span>
-      <span className="text-xs text-on-surface-variant">{value || '—'}</span>
+      <span className="text-body-xs text-on-surface-variant">
+        {value || '—'}
+      </span>
     </div>
   );
 }
 
 function MonoNote({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mt-3 p-3 bg-surface-container rounded-sm text-xs text-on-surface-variant space-y-1">
+    <div className="mt-3 p-3 bg-surface-container rounded-sm text-body-xs text-on-surface-variant space-y-1">
       {children}
     </div>
   );
@@ -196,7 +198,7 @@ export function CatalogPage() {
         <h1 className="font-display text-headline-lg text-on-surface">
           UI Catalog
         </h1>
-        <p className="text-sm text-on-surface-variant mt-1">
+        <p className="text-body-sm text-on-surface-variant mt-1">
           Live design-system reference — colors and radii are read from the CSS
           tokens at runtime, so they always match{' '}
           <code className="text-on-surface">index.css</code>. Dev only.
@@ -223,7 +225,7 @@ export function CatalogPage() {
 
       {/* ── COLORS ── */}
       <Section id="colors" title="Color tokens">
-        <p className="text-sm text-on-surface-variant mb-6 max-w-2xl">
+        <p className="text-body-sm text-on-surface-variant mb-6 max-w-2xl">
           Semantic MD3-style roles. Each color pairs with its <code>on-</code>{' '}
           foreground (the accessible text/icon color to use on top of it).
           Surfaces form a warm tonal ramp used for elevation instead of shadows.
@@ -248,7 +250,7 @@ export function CatalogPage() {
 
       {/* ── TYPOGRAPHY ── */}
       <Section id="typography" title="Typography">
-        <p className="text-sm text-on-surface-variant mb-6 max-w-2xl">
+        <p className="text-body-sm text-on-surface-variant mb-6 max-w-2xl">
           Display/headline roles are{' '}
           <strong className="font-display">Noto Serif</strong> (editorial
           chrome); body and labels are <strong>Inter</strong>. Family (
@@ -290,7 +292,7 @@ export function CatalogPage() {
                   <span className="text-label-caps uppercase text-on-surface text-center leading-tight max-w-[90px]">
                     {role}
                   </span>
-                  <span className="text-xs text-on-surface-variant">
+                  <span className="text-body-xs text-on-surface-variant">
                     {radiusValues[key] ?? ''}
                   </span>
                 </div>
@@ -309,7 +311,7 @@ export function CatalogPage() {
                 <div
                   className={`w-16 h-16 bg-surface-container-lowest rounded-lg ${s}`}
                 />
-                <span className="text-xs text-on-surface-variant font-mono">
+                <span className="text-body-xs text-on-surface-variant font-mono">
                   {s}
                 </span>
               </div>
@@ -332,7 +334,7 @@ export function CatalogPage() {
               <Button variant={variant}>
                 {variant[0]!.toUpperCase() + variant.slice(1)}
               </Button>
-              <span className="text-xs text-on-surface-variant font-mono">
+              <span className="text-body-xs text-on-surface-variant font-mono">
                 {variant}
               </span>
             </div>
@@ -369,7 +371,7 @@ export function CatalogPage() {
           <div className="w-56">
             <Label className="mb-1">With error</Label>
             <Input error="Title is required" placeholder="e.g. The Overstory" />
-            <p className="mt-1 text-xs text-error">Title is required</p>
+            <p className="mt-1 text-body-xs text-error">Title is required</p>
           </div>
           <div className="w-56">
             <Label className="mb-1">Notes</Label>
@@ -419,7 +421,7 @@ export function CatalogPage() {
       <Section id="dropdown" title="DropdownMenu">
         <DropdownMenu.Root>
           <DropdownMenu.Trigger>
-            <span className="text-sm font-medium">2026 Book Bingo</span>
+            <span className="text-body-sm font-medium">2026 Book Bingo</span>
           </DropdownMenu.Trigger>
           <DropdownMenu.Content>
             <DropdownMenu.Label>Your challenges</DropdownMenu.Label>
@@ -437,13 +439,13 @@ export function CatalogPage() {
         <div className="flex flex-wrap items-end gap-6">
           <div className="flex flex-col items-center gap-2">
             <Avatar name="Zach Smith" size="sm" />
-            <span className="text-xs text-on-surface-variant font-mono">
+            <span className="text-body-xs text-on-surface-variant font-mono">
               sm
             </span>
           </div>
           <div className="flex flex-col items-center gap-2">
             <Avatar name="Zach Smith" size="md" />
-            <span className="text-xs text-on-surface-variant font-mono">
+            <span className="text-body-xs text-on-surface-variant font-mono">
               md
             </span>
           </div>
@@ -474,7 +476,7 @@ export function CatalogPage() {
             content="Bonus for repeat books, with diminishing returns."
             side="right"
           >
-            <span className="text-sm text-on-surface-variant underline decoration-dotted cursor-help">
+            <span className="text-body-sm text-on-surface-variant underline decoration-dotted cursor-help">
               inline trigger (right)
             </span>
           </Tooltip>
@@ -503,7 +505,7 @@ export function CatalogPage() {
                 <ListIcon className="w-4 h-4" />
               </ToggleGroup.Item>
             </ToggleGroup.Root>
-            <span className="text-xs text-on-surface-variant font-mono">
+            <span className="text-body-xs text-on-surface-variant font-mono">
               active: {toggleValue}
             </span>
           </div>
@@ -517,24 +519,24 @@ export function CatalogPage() {
             <Accordion.Root type="single" collapsible>
               <Accordion.Item value="item-1">
                 <Accordion.Trigger>
-                  <span className="text-sm font-medium text-on-surface">
+                  <span className="text-body-sm font-medium text-on-surface">
                     1000+ pages
                   </span>
                 </Accordion.Trigger>
                 <Accordion.Content>
-                  <div className="px-4 py-3 text-sm text-on-surface-variant">
+                  <div className="px-4 py-3 text-body-sm text-on-surface-variant">
                     The Overstory · Richard Powers
                   </div>
                 </Accordion.Content>
               </Accordion.Item>
               <Accordion.Item value="item-2">
                 <Accordion.Trigger>
-                  <span className="text-sm font-medium text-on-surface">
+                  <span className="text-body-sm font-medium text-on-surface">
                     Translated to English
                   </span>
                 </Accordion.Trigger>
                 <Accordion.Content>
-                  <div className="px-4 py-3 text-sm text-on-surface-variant">
+                  <div className="px-4 py-3 text-body-sm text-on-surface-variant">
                     Piranesi · Susanna Clarke
                   </div>
                 </Accordion.Content>

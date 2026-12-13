@@ -8,13 +8,13 @@ import { buttonClasses } from '../components/ui/Button.js';
 function NotFound() {
   return (
     <div className="text-center py-12">
-      <h2 className="font-display text-xl font-semibold text-on-surface">
+      <h2 className="font-display text-headline-sm text-on-surface">
         Challenge not found
       </h2>
       <p className="text-on-surface-variant mt-1 mb-6">
         It may have been deleted, or you may no longer be a member.
       </p>
-      <Link to="/challenges" className={buttonClasses('outline')}>
+      <Link to="/challenges" className={buttonClasses({ variant: 'outline' })}>
         Your challenges
       </Link>
     </div>
@@ -48,7 +48,7 @@ export function ChallengeLayout() {
   return (
     <>
       {challenge.status !== 'active' && (
-        <div className="mb-4 rounded-lg border border-outline-variant bg-surface-container-low px-4 py-3 text-sm text-on-surface-variant">
+        <div className="mb-4 rounded-lg border border-outline-variant bg-surface-container-low px-4 py-3 text-body-sm text-on-surface-variant">
           {challenge.status === 'draft'
             ? 'This challenge has not started. Readings open once an owner starts it.'
             : 'This challenge is finished. Its books and scores are read-only.'}

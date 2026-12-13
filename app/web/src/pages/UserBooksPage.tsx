@@ -56,7 +56,7 @@ export function UserBooksPage() {
         >
           <ChevronLeftIcon />
         </Link>
-        <h2 className="font-display text-lg font-semibold text-on-surface">
+        <h2 className="font-display text-body-lg font-semibold text-on-surface">
           {getFirstName(profile.name)}&apos;s Books
         </h2>
       </div>

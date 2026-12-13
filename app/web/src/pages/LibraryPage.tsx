@@ -30,13 +30,13 @@ export function LibraryPage() {
                   <p className="font-display font-medium text-on-surface">
                     {book.title}
                   </p>
-                  <p className="text-sm italic text-on-surface-variant mt-0.5">
+                  <p className="text-body-sm italic text-on-surface-variant mt-0.5">
                     {book.author}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 mt-1 sm:mt-0">
                   {readCount > 0 && (
-                    <span className="text-xs text-on-surface-variant whitespace-nowrap">
+                    <span className="text-body-xs text-on-surface-variant whitespace-nowrap">
                       {readCount} {readCount === 1 ? 'reader' : 'readers'}
                     </span>
                   )}
@@ -62,7 +62,7 @@ export function LibraryPage() {
                         className="mt-0.5"
                       />
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-on-surface">
+                        <p className="text-body-sm font-medium text-on-surface">
                           {name}
                         </p>
                         {tagIds.length > 0 && (

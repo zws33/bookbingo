@@ -81,10 +81,10 @@ export function CreateChallengePage() {
 
   return (
     <div className="max-w-md">
-      <h2 className="font-display text-xl font-semibold text-on-surface mb-1">
+      <h2 className="font-display text-headline-sm text-on-surface mb-1">
         Create a challenge
       </h2>
-      <p className="text-sm text-on-surface-variant mb-6">
+      <p className="text-body-sm text-on-surface-variant mb-6">
         You start as its owner. It stays in draft — invisible to scores and
         closed to readings — until you start it.
       </p>
@@ -102,7 +102,7 @@ export function CreateChallengePage() {
             autoFocus
           />
           {errors.nameError && (
-            <p className="mt-1 text-sm text-error">{errors.nameError}</p>
+            <p className="mt-1 text-body-sm text-error">{errors.nameError}</p>
           )}
         </div>
 
@@ -117,11 +117,11 @@ export function CreateChallengePage() {
             error={errors.capError}
             className="mt-1"
           />
-          <p className="mt-1 text-sm text-on-surface-variant">
+          <p className="mt-1 text-body-sm text-on-surface-variant">
             Scores depend on this, so it locks once the challenge starts.
           </p>
           {errors.capError && (
-            <p className="mt-1 text-sm text-error">{errors.capError}</p>
+            <p className="mt-1 text-body-sm text-error">{errors.capError}</p>
           )}
         </div>
 
@@ -131,7 +131,7 @@ export function CreateChallengePage() {
           </Button>
           <Link
             to="/challenges"
-            className="text-sm text-on-surface-variant hover:text-on-surface"
+            className="text-body-sm text-on-surface-variant hover:text-on-surface"
           >
             Cancel
           </Link>

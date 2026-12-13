@@ -18,7 +18,9 @@ export function FreebieToggle({
         disabled={disabled}
         className="h-4 w-4 text-primary focus:ring-primary border-outline rounded-sm"
       />
-      <span className="text-sm text-on-surface">Freebie (unlimited tiles)</span>
+      <span className="text-body-sm text-on-surface">
+        Freebie (unlimited tiles)
+      </span>
     </label>
   );
 }

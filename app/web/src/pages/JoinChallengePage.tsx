@@ -45,10 +45,10 @@ export function JoinChallengePage() {
 
   return (
     <div className="max-w-md">
-      <h2 className="font-display text-xl font-semibold text-on-surface mb-1">
+      <h2 className="font-display text-headline-sm text-on-surface mb-1">
         Join a challenge
       </h2>
-      <p className="text-sm text-on-surface-variant mb-6">
+      <p className="text-body-sm text-on-surface-variant mb-6">
         Ask an organizer for the code. Spaces and dashes are ignored.
       </p>
 
@@ -67,7 +67,7 @@ export function JoinChallengePage() {
             className="mt-1 font-mono tracking-[0.3em] uppercase"
             autoFocus
           />
-          {error && <p className="mt-1 text-sm text-error">{error}</p>}
+          {error && <p className="mt-1 text-body-sm text-error">{error}</p>}
         </div>
 
         <div className="flex items-center gap-3 pt-2">
@@ -76,7 +76,7 @@ export function JoinChallengePage() {
           </Button>
           <Link
             to="/challenges"
-            className="text-sm text-on-surface-variant hover:text-on-surface"
+            className="text-body-sm text-on-surface-variant hover:text-on-surface"
           >
             Cancel
           </Link>

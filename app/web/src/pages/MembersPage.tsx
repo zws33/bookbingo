@@ -98,16 +98,16 @@ export function MembersPage() {
     <div className="space-y-6">
       {invitable && (
         <div className="rounded-lg border border-outline-variant bg-surface-container-low px-4 py-3">
-          <p className="text-sm text-on-surface-variant">
+          <p className="text-body-sm text-on-surface-variant">
             Anyone with this code can join.
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <code className="font-mono text-lg font-semibold tracking-wider text-on-surface">
+            <code className="font-mono text-body-lg font-semibold tracking-wider text-on-surface">
               {formatJoinCode(data.joinCode)}
             </code>
             <Button
               variant="outline"
-              className="text-sm"
+              size="sm"
               onClick={() => void handleCopy(data.joinCode)}
             >
               Copy
@@ -115,7 +115,7 @@ export function MembersPage() {
             {rotatable && (
               <Button
                 variant="ghost"
-                className="text-sm"
+                size="sm"
                 loading={isRotating}
                 onClick={() => void handleRotate()}
               >
@@ -141,7 +141,7 @@ export function MembersPage() {
                 <p className="font-medium text-on-surface truncate">
                   {member.name}
                 </p>
-                <p className="text-xs text-on-surface-variant">
+                <p className="text-body-xs text-on-surface-variant">
                   Joined {JOINED.format(member.joinedAt)}
                 </p>
               </div>
@@ -151,7 +151,7 @@ export function MembersPage() {
         </ul>
 
         {manageable && (
-          <p className="px-4 py-3 text-xs text-on-surface-variant border-t border-outline-variant">
+          <p className="px-4 py-3 text-body-xs text-on-surface-variant border-t border-outline-variant">
             Role changes and removals land with the member callables.
           </p>
         )}
@@ -161,13 +161,13 @@ export function MembersPage() {
         <div>
           <Button
             variant="outline"
-            className="text-sm"
+            size="sm"
             loading={isLeaving}
             onClick={() => setIsConfirmingLeave(true)}
           >
             Leave challenge
           </Button>
-          <p className="mt-2 text-xs text-on-surface-variant">
+          <p className="mt-2 text-body-xs text-on-surface-variant">
             Your books stay on record but stop counting toward the leaderboard.
           </p>
         </div>

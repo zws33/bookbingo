@@ -73,11 +73,11 @@ export function BookCard({
                 </span>
               )}
             </h3>
-            <p className="mt-1 truncate text-sm italic text-on-surface-variant">
+            <p className="mt-1 truncate text-body-sm italic text-on-surface-variant">
               by {bookAuthor}
             </p>
             {notes && (
-              <p className="mt-1 line-clamp-2 text-sm italic text-on-surface-variant">
+              <p className="mt-1 line-clamp-2 text-body-sm italic text-on-surface-variant">
                 {notes}
               </p>
             )}

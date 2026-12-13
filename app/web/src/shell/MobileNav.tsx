@@ -6,7 +6,7 @@ import { cn } from '../lib/cn.js';
 import { challengeHref, MOBILE_PRIMARY, mobileOverflow } from './navItems';
 
 const itemClass =
-  'flex flex-1 flex-col items-center gap-0.5 px-1 pb-2 pt-2.5 text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary';
+  'flex flex-1 flex-col items-center gap-0.5 px-1 pb-2 pt-2.5 text-body-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary';
 
 export function MobileNav({ className }: { className?: string }) {
   const { active } = useChallenges();

@@ -69,6 +69,8 @@
   --text-body-md--line-height: 24px;
   --text-body-sm: 14px;
   --text-body-sm--line-height: 20px;
+  --text-body-xs: 12px;
+  --text-body-xs--line-height: 16px;
   --text-label-caps: 12px;
   --text-label-caps--line-height: 16px;
   --text-label-caps--letter-spacing: 0.08em;

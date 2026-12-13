@@ -61,7 +61,7 @@ export function BookSearch({ onBookSelected, onManualEntry }: BookSearchProps) {
       />
 
       {isSearching && (
-        <p className="py-2 text-center text-sm text-on-surface-variant">
+        <p className="py-2 text-center text-body-sm text-on-surface-variant">
           Searching...
         </p>
       )}
@@ -90,10 +90,10 @@ export function BookSearch({ onBookSelected, onManualEntry }: BookSearchProps) {
                   <div className="h-11 w-8 shrink-0 rounded-sm bg-surface-container-high" />
                 )}
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-on-surface">
+                  <p className="truncate text-body-sm font-medium text-on-surface">
                     {r.title}
                   </p>
-                  <p className="truncate text-xs text-on-surface-variant">
+                  <p className="truncate text-body-xs text-on-surface-variant">
                     {r.author}
                     {r.publishedDate ? ` · ${r.publishedDate}` : ''}
                   </p>
@@ -105,7 +105,7 @@ export function BookSearch({ onBookSelected, onManualEntry }: BookSearchProps) {
       )}
 
       {isSelecting && (
-        <p className="py-2 text-center text-sm text-on-surface-variant">
+        <p className="py-2 text-center text-body-sm text-on-surface-variant">
           Loading book details...
         </p>
       )}
@@ -115,7 +115,7 @@ export function BookSearch({ onBookSelected, onManualEntry }: BookSearchProps) {
         normalizeSearchQuery(query).length >= MIN_QUERY_LENGTH &&
         !searchError &&
         results.length === 0 && (
-          <p className="py-2 text-center text-sm text-on-surface-variant">
+          <p className="py-2 text-center text-body-sm text-on-surface-variant">
             No results found.
           </p>
         )}
@@ -125,7 +125,7 @@ export function BookSearch({ onBookSelected, onManualEntry }: BookSearchProps) {
           type="button"
           onClick={handleManualEntry}
           disabled={isSelecting}
-          className="text-sm text-primary hover:text-on-primary-container disabled:opacity-50"
+          className="text-body-sm text-primary hover:text-on-primary-container disabled:opacity-50"
         >
           Enter manually instead
         </button>

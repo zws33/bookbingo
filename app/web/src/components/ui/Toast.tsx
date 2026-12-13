@@ -33,7 +33,7 @@ export function ToastItem({
       )}
     >
       <RadixToast.Title asChild>
-        <span className="text-sm font-medium">{message}</span>
+        <span className="text-body-sm font-medium">{message}</span>
       </RadixToast.Title>
       <RadixToast.Close
         className="ml-auto text-white/80 hover:text-white"
