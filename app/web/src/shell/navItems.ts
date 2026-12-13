@@ -46,6 +46,7 @@ const LEADERBOARD: NavItem = {
   path: 'leaderboard',
   label: 'Leaderboard',
   icon: TrophyIcon,
+  mobileLabel: 'Scores',
 };
 const LIBRARY: NavItem = {
   path: 'library',
