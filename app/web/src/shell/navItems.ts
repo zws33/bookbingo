@@ -75,3 +75,29 @@ export function challengeHref(challengeId: string, item: NavItem): string {
     ? `/c/${challengeId}`
     : `/c/${challengeId}/${item.path}`;
 }
+
+const TITLES: Record<string, string> = {
+  '/challenges': 'Your challenges',
+  '/challenges/new': 'New challenge',
+  '/challenges/join': 'Join a challenge',
+  '/catalog': 'Catalog',
+};
+
+/** The breadcrumb's last crumb, from the path alone. */
+export function pageTitle(pathname: string): string | undefined {
+  const fixed = TITLES[pathname.replace(/\/$/, '')];
+  if (fixed) {
+    return fixed;
+  }
+  const match = /^\/c\/[^/]+\/?([^/]*)/.exec(pathname);
+  if (!match) {
+    return undefined;
+  }
+  const segment = match[1] ?? '';
+  if (segment === 'users') {
+    return 'Reader';
+  }
+  return navGroups('owner')
+    .flatMap((group) => group.items)
+    .find((item) => item.path === segment)?.label;
+}
