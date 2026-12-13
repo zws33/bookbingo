@@ -31,7 +31,7 @@ describe('MobileNav', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Books', 'Bingo', 'Leaderboard', 'Library']);
+    ).toEqual(['Books', 'Bingo', 'Scores', 'Library']);
     expect(within(nav).getByRole('button', { name: 'More' })).toBeVisible();
   });
 
