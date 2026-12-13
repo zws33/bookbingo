@@ -16,6 +16,7 @@ import { createManualBook } from '../lib/createManualBook';
 import type { Book } from '../types/schemas';
 import { ReadingForm } from 'src/components/ReadingForm.js';
 import { useScore } from 'src/hooks/useScore.js';
+import { PlusIcon } from '../components/ui/icons.js';
 
 interface MyBooksPageProps {
   userId: string;
@@ -139,19 +140,7 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
               className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-on-primary shadow-lg transition-colors hover:bg-primary/90 focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:outline-none"
               aria-label="Add book"
             >
-              <svg
-                className="h-8 w-8"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 4v16m8-8H4"
-                />
-              </svg>
+              <PlusIcon className="h-8 w-8" />
             </button>
           </div>
         )}

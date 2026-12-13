@@ -1,5 +1,6 @@
 import { Toast as RadixToast } from 'radix-ui';
 import { cn } from '../../lib/cn.js';
+import { CloseIcon } from './icons.js';
 
 export const TOAST_EXIT_DURATION_MS = 200;
 
@@ -38,19 +39,7 @@ export function ToastItem({
         className="ml-auto text-white/80 hover:text-white"
         aria-label="Close notification"
       >
-        <svg
-          className="w-4 h-4"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M6 18L18 6M6 6l12 12"
-          />
-        </svg>
+        <CloseIcon className="w-4 h-4" />
       </RadixToast.Close>
     </RadixToast.Root>
   );

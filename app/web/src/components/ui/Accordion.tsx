@@ -1,6 +1,6 @@
 import { Accordion as RadixAccordion } from 'radix-ui';
 import { cn } from '../../lib/cn.js';
-import { ChevronIcon } from './ChevronIcon.js';
+import { ChevronIcon } from './icons.js';
 
 const Root = ({
   className,
