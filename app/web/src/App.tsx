@@ -23,6 +23,9 @@ import { LibraryPage } from './pages/LibraryPage';
 import { StagingBanner } from './components/StagingBanner';
 import { FeedbackModal } from './components/FeedbackModal';
 import { AccountMenu } from './components/AccountMenu';
+import { CommandPalette } from './shell/CommandPalette';
+import { PaletteButton } from './shell/PaletteButton';
+import { usePaletteShortcut } from './shell/shortcut';
 import { Avatar, Button } from './components/ui/index.js';
 import { log } from '@bookbingo/lib-util';
 import { useEffect, useState, useCallback } from 'react';
@@ -102,6 +105,13 @@ function App() {
   };
 
   const handleCloseFeedback = useCallback(() => setIsFeedbackOpen(false), []);
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const togglePalette = useCallback(
+    () => setIsPaletteOpen((open) => !open),
+    [],
+  );
+  const closePalette = useCallback(() => setIsPaletteOpen(false), []);
+  usePaletteShortcut(togglePalette);
 
   useEffect(() => {
     if (user) {
@@ -147,6 +157,7 @@ function App() {
             </div>
             {user && (
               <div className="flex items-center gap-3 shrink-0">
+                <PaletteButton onClick={() => setIsPaletteOpen(true)} />
                 <div className="hidden sm:flex items-center gap-3">
                   {import.meta.env.DEV && (
                     <NavLink
@@ -227,6 +238,9 @@ function App() {
           )}
         </main>
         <FeedbackModal isOpen={isFeedbackOpen} onClose={handleCloseFeedback} />
+        {user && (
+          <CommandPalette isOpen={isPaletteOpen} onClose={closePalette} />
+        )}
       </div>
     </ChallengeProvider>
   );
