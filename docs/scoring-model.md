@@ -72,6 +72,73 @@ Consequences of the invariants, not preferences. Reject a challenge whose values
 - The tags a freebie may claim are uncapped. Reaching `k = N` in a single reading is a legal move and is rewarded as one.
 - `N` is the challenge's vocabulary size, passed into the scoring call. Never read from `TILES`.
 
+## Tag-plan optimizer
+
+Members choose up to `tag_cap` tags per reading from the tags that reading could
+plausibly claim. Because coverage and balance both pay, tagging greedily per
+book leaves points on the table. `functions/src/domain/` holds two planners over
+the `TagPlanner` type in `tagPlan.ts`, neither wired to a caller yet:
+`optimizeTagPlan` (two-phase greedy plus a repair pass) and
+`optimizeTagPlanExactly` (min-cost flow). Against an exhaustive oracle over 30k
+instances per regime, the heuristic is short on 0.08% of wide-pool and 0.66% of
+sparse instances, worst gap 0.25 of a point; the flow planner is short on none.
+
+With `tagsCount = N`, `tagCap = C`, candidate sets `A_r`, chosen `x_r`, counts
+`cᵢ`, coverage `k`:
+
+1. **Marginal value** of the j-th book in a tag is `μ(1) = 1` and
+   `μ(j) = ρ(j)` for `j ≥ 2`, strictly decreasing because
+   `μ(2) = y ≤ y_max = 0.75 < 1`.
+2. **Every slot is filled.** Both branches of adding a tag are strictly
+   positive, so `|x_r| = min(C, |A_r|)` exactly and `|x_f| = |A_f|` for the
+   freebie. The book budget is a constant once the freebie is chosen; the only
+   decision is _which_ tags.
+3. **Balance is a consequence of `μ`'s concavity, never a term.** At fixed `k`
+   and budget, counts differing by at most 1 maximize the sum. Any unevenness
+   measure would break I1.
+4. **"Fewest books wins" is the whole of phase 2.** `μ` decreases in `c` for
+   every `y`, so phase 2 never evaluates `y`, the ramp, or the engine. Count `0`
+   sorts first, which is why coverage outranks any repeat.
+5. **Greedy alone does not maximize `k`.** `A₁ = {a}`, `A₂ = {a,b}`, `C = 1`: a
+   greedy taking `a` for reading 2 strands reading 1 at `k = 1` where `k = 2` is
+   reachable. Phase 1 is therefore a matching, not a greedy.
+6. **Freebie bound.** Removing one book costs at most `μ(1) = 1`, so
+   `S_f ≤ S₀ + (|A_f| − min(C,|A_f|))`. This prunes the freebie search.
+7. **Maximum coverage is optimal at a fixed book budget, and only there.** The
+   budget is set by which reading takes the freebie, so a narrower exemption can
+   reach one more tag with fewer books and still score less. `N = 7`, `C = 1`,
+   pools `{t2} {t2,t3,t4} {t4} {t0,t6} {t5}`: exempting the 3-tag pool gives 7
+   books at `k = 5` for 6.30, exempting `{t0,t6}` gives 6 books at `k = 6` for
+   6.00. A budget solver may assume coverage-first, `searchFreebies` may order
+   candidates only by score, and no test may assert that a plan's coverage is
+   the widest any plan reaches.
+8. **The repair pass stalls on plateaus.** It takes only strictly improving
+   moves, and the optimum can sit across a run of neutral ones. `N = 4`,
+   `C = 1`, pools `{t3,t5,t6} {t6,t7} {t3} {t7} {t3,t7}`: reaching 6.25 needs
+   `t7→t6` then `t3→t7`, each worth exactly zero. Accepting neutral moves
+   roughly halves the gap without closing it, which is why the exact planner is
+   min-cost flow rather than a better local search.
+
+Constraints on changing this code:
+
+- `repeatValue` in `shiftedHarmonic.ts` is the one definition of `ρ(j)` and the
+  engine's inner loop reads it. **Preserve its operation order** as
+  `(coverageRamp(k, tagsCount) * shift) / (j - 2 + shift)`: the calibration case
+  `rho(2) is exactly y, at every coverage` asserts strict float equality.
+- The oracle test is where accuracy is established. Never assert the heuristic
+  exact on any tier — at `N ≤ 6`, `R ≤ 4`, `pool ≤ 5` its gap rate is 0.08%, so
+  that assertion is a flake. Keep the suite under ~2s; `pnpm test` runs it.
+- The flow planner costs `O(R·C·(R+T)²)` per solve, with `searchFreebies` adding
+  up to a factor of `R`: 2.8ms at `R = 25`, 98ms at `R = 100`, 479ms at
+  `R = 200`, 6.1s at `R = 400`, against the heuristic's 1.3ms, 6.6ms, 12ms,
+  58ms. `R` is one member's readings in one challenge, not the challenge's, so
+  the operating point is `R ≈ 20–60` and the exact planner is the better
+  default.
+- Both planners turn on the order of the `candidates` map. Reordering readings
+  changes the heuristic's score on 266 of 300 sparse instances, spread up to
+  0.75. Sort on a stable key before calling if two members with equal candidate
+  sets must get equal advice.
+
 ## Verification
 
 - I1 — brute force over random states crossed with three move types: a repeat, a new tag, and a multi-tag book at `tag_cap`. The smallest score change across 5,000 trials at `N = 25` is asserted positive.
