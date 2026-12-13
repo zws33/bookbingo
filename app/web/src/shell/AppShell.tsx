@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import type { AuthUser } from '../lib/auth';
 import { cn } from '../lib/cn.js';
 import { CommandPalette } from './CommandPalette';
+import { MobileNav } from './MobileNav';
 import { Sidebar } from './Sidebar';
 import { readSidebarCollapsed, writeSidebarCollapsed } from './sidebarState';
 import { usePaletteShortcut } from './shortcut';
@@ -58,11 +59,12 @@ export function AppShell({
         <main
           id="main"
           tabIndex={-1}
-          className="flex-1 px-4 pb-10 pt-6 focus:outline-none md:px-8"
+          className="flex-1 px-4 pb-24 pt-6 focus:outline-none md:px-8 md:pb-10"
         >
           <div className="mx-auto max-w-5xl">{children}</div>
         </main>
       </div>
+      <MobileNav className="fixed inset-x-0 bottom-0 z-30 md:hidden" />
       <CommandPalette isOpen={paletteOpen} onClose={closePalette} />
     </div>
   );
