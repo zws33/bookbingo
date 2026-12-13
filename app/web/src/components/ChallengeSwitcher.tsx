@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useChallenges } from '../challenge/ChallengeContext';
 import { cn } from '../lib/cn.js';
 import { Avatar } from './ui/Avatar.js';
-import { ChevronIcon } from './ui/ChevronIcon.js';
+import { ChevronIcon } from './ui/icons.js';
 import { DropdownMenu } from './ui/DropdownMenu.js';
 import { RoleBadge } from './ui/RoleBadge.js';
 import { StatusChip } from './ui/StatusChip.js';
