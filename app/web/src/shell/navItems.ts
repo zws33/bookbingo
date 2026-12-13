@@ -52,7 +52,7 @@ const LIBRARY: NavItem = {
   path: 'library',
   label: 'Library',
   icon: LibraryIcon,
-  mobileLabel: 'Club',
+  mobileLabel: 'Library',
 };
 const MEMBERS: NavItem = { path: 'members', label: 'Members', icon: UsersIcon };
 const SETTINGS: NavItem = {
