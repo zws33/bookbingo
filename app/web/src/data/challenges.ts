@@ -4,6 +4,7 @@ import type {
   ChallengeDetail,
   ChallengeStatus,
   ChallengeSummary,
+  ScoringEngine,
 } from '../types/challenges';
 import {
   CreateChallengeResponseSchema,
@@ -24,9 +25,15 @@ export const getMyChallenges = createCallable<
   { challenges: ChallengeSummary[] }
 >('getMyChallenges', GetMyChallengesResponseSchema);
 
-/** The caller becomes the sole owner, and the join code is returned once. */
+/**
+ * The caller becomes the sole owner, and the join code is returned once.
+ *
+ * `scoringEngine` is optional and is written after the challenge, outside its
+ * transaction: a failure there leaves a draft challenge scored with the
+ * default engine, which the owner can still change.
+ */
 export const createChallenge = createCallable<
-  { name: string; tagCap: number },
+  { name: string; tagCap: number; scoringEngine?: ScoringEngine },
   { challengeId: string; joinCode: string }
 >('createChallenge', CreateChallengeResponseSchema);
 
@@ -68,6 +75,12 @@ export const setChallengeStatus = createCallable<
   { challengeId: string; status: ChallengeStatus },
   undefined
 >('setChallengeStatus', VoidResponseSchema);
+
+/** Draft-only, like the tag cap: scores depend on the engine once play starts. */
+export const setChallengeScoringEngine = createCallable<
+  { challengeId: string; engine: ScoringEngine },
+  undefined
+>('setChallengeScoringEngine', VoidResponseSchema);
 
 /**
  * Refused while any reading or TBR entry still references the challenge —

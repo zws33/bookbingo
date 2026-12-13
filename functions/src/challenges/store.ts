@@ -9,7 +9,7 @@ import { dbErrors } from '../db/errors.js';
 import { getPool } from '../db/pool.js';
 import { inTransaction, type Db } from '../db/transaction.js';
 import { generateJoinCode } from './joinCode.js';
-import { canTransition } from './permissions.js';
+import { canActivate, canTransition } from './permissions.js';
 import type {
   ChallengeStatus,
   MemberRole,
@@ -80,6 +80,10 @@ export interface ChallengeRepository {
    * transaction that writes, so of two owners racing to complete an `active`
    * challenge the second gets a `conflict` rather than silently reopening it.
    * Returns the status it moved from, which the caller logs.
+   *
+   * Activation also counts `tags` under that lock and applies `canActivate`:
+   * the vocabulary and the cap freeze at `active`, so this is the last point
+   * at which an unplayable challenge can be refused.
    */
   setStatus(
     challengeId: string,
@@ -186,6 +190,9 @@ const BLOCKED =
 
 const STATUS_RACED =
   'That challenge status changed while you were working. Reload and try again.';
+
+const VOCABULARY_RACED =
+  'That challenge’s tags or tag cap changed while you were working. Reload and try again.';
 
 const LAST_OWNER =
   'The last owner cannot leave. Promote another owner first, then leave.';
@@ -340,8 +347,11 @@ export function challengeRepository(
     async setStatus(challengeId, status) {
       try {
         return await inTransaction(db, async (client) => {
-          const { rows } = await client.query<{ status: ChallengeStatus }>(
-            'select status from challenges where id = $1 for update',
+          const { rows } = await client.query<{
+            status: ChallengeStatus;
+            tag_cap: number;
+          }>(
+            'select status, tag_cap from challenges where id = $1 for update',
             [challengeId],
           );
           const row = rows[0];
@@ -353,6 +363,24 @@ export function challengeRepository(
             throw new DomainError('conflict', STATUS_RACED, {
               status: row.status,
             });
+          }
+
+          if (status === 'active') {
+            // The lock is on `challenges`, not on `tags`, so a `setTags`
+            // committing alongside this is counted either before or after —
+            // both legal, because `setTags` itself refuses a vocabulary below
+            // the floor. It is the stale caller this rejects.
+            const { rows: counted } = await client.query<{ count: number }>(
+              'select count(*)::int as count from tags where challenge_id = $1',
+              [challengeId],
+            );
+            const tagCount = counted[0]?.count ?? 0;
+            if (!canActivate(tagCount, row.tag_cap)) {
+              throw new DomainError('conflict', VOCABULARY_RACED, {
+                tagCount,
+                tagCap: row.tag_cap,
+              });
+            }
           }
 
           await client.query(

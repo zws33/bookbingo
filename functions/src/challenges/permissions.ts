@@ -1,3 +1,4 @@
+import { MIN_TAGS_PER_CHALLENGE } from '../common/limits.js';
 import type { ChallengeStatus, MemberRole } from './schema.js';
 
 export const PERMISSIONS = [
@@ -169,4 +170,17 @@ export function canTransition(
   to: ChallengeStatus,
 ): boolean {
   return NEXT_STATUS[from] === to;
+}
+
+/**
+ * Whether a `draft` challenge is playable. Activation is the point of no
+ * return for both inputs — `tagCap` and the vocabulary freeze with it — so
+ * they are checked here rather than left to produce a challenge that scores 0
+ * for everyone.
+ *
+ * `tagCap <= tagCount` because a cap above the vocabulary is a cap no reading
+ * can reach.
+ */
+export function canActivate(tagCount: number, tagCap: number): boolean {
+  return tagCount >= MIN_TAGS_PER_CHALLENGE && tagCap <= tagCount;
 }

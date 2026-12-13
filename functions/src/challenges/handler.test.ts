@@ -11,6 +11,9 @@ import {
   type Membership,
 } from './store.js';
 import type { MemberRole, MembershipStatus } from './schema.js';
+import type { Engine } from '../domain/scoringEngines.js';
+import type { ScoringConfigRepository } from '../scoring/store.js';
+import type { Tag, TagRepository } from '../tags/store.js';
 
 const AUTH = { uid: 'user-1', token: {}, rawToken: 'test' };
 
@@ -75,8 +78,41 @@ function fakeRepo(
   };
 }
 
-const handlers = (overrides: Partial<ChallengeRepository> = {}) =>
-  challengeHandlers(fakeRepo(overrides));
+function fakeTagRepo(overrides: Partial<TagRepository> = {}): TagRepository {
+  const unexpected = (name: string) => () =>
+    Promise.reject(new Error(`unexpected ${name} call`));
+  return {
+    listByChallenge: unexpected('listByChallenge'),
+    create: unexpected('create'),
+    replaceAll: unexpected('replaceAll'),
+    update: unexpected('update'),
+    remove: unexpected('remove'),
+    ...overrides,
+  };
+}
+
+function fakeScoringConfigRepo(
+  overrides: Partial<ScoringConfigRepository> = {},
+): ScoringConfigRepository {
+  const unexpected = (name: string) => () =>
+    Promise.reject(new Error(`unexpected ${name} call`));
+  return {
+    getEngine: unexpected('getEngine'),
+    setEngine: unexpected('setEngine'),
+    ...overrides,
+  };
+}
+
+const handlers = (
+  overrides: Partial<ChallengeRepository> = {},
+  tags: Partial<TagRepository> = {},
+  scoringConfig: Partial<ScoringConfigRepository> = {},
+) =>
+  challengeHandlers(
+    fakeRepo(overrides),
+    fakeTagRepo(tags),
+    fakeScoringConfigRepo(scoringConfig),
+  );
 
 function makeRequest(
   auth: typeof AUTH | undefined,
@@ -129,6 +165,16 @@ function makeMember(
 
 const membershipOf = (membership: Membership | undefined) => () =>
   Promise.resolve(membership);
+
+const vocabulary = (size: number): Tag[] =>
+  Array.from({ length: size }, (_unused, index) => ({
+    id: `tag-${index + 1}`,
+    label: `Tag ${index + 1}`,
+  }));
+
+const engineOf = (engine: Engine = 'SHIFTED_HARMONIC') => ({
+  getEngine: () => Promise.resolve(engine),
+});
 
 const membershipsOf =
   (byUser: Record<string, Membership | undefined>) =>
@@ -203,6 +249,150 @@ describe('challengeHandlers.create', () => {
       ['user-1', { name: 'Summer Reading', tagCap: 3 }],
     ]);
   });
+
+  test('rejects an engine this deployment does not implement', async () => {
+    await assert.rejects(
+      handlers().create(
+        makeRequest(AUTH, { name: 'A', tagCap: 3, scoringEngine: 'HARMONIC' }),
+      ),
+      /scoringEngine/,
+    );
+  });
+
+  test('writes no scoring config when no engine is named', async () => {
+    // The fake rejects `setEngine`, so an unconditional write fails here.
+    const result = await handlers({
+      create: () =>
+        Promise.resolve({ challengeId: CHALLENGE_ID, joinCode: 'ABCD23' }),
+    }).create(makeRequest(AUTH, { name: 'Summer Reading', tagCap: 3 }));
+
+    assert.equal(result.challengeId, CHALLENGE_ID);
+  });
+
+  test('writes the named engine against the challenge it just created', async () => {
+    const calls: unknown[] = [];
+    await handlers(
+      {
+        create: () =>
+          Promise.resolve({ challengeId: CHALLENGE_ID, joinCode: 'ABCD23' }),
+      },
+      {},
+      {
+        setEngine: (challengeId, engine) => {
+          calls.push([challengeId, engine]);
+          return Promise.resolve();
+        },
+      },
+    ).create(
+      makeRequest(AUTH, {
+        name: 'Summer Reading',
+        tagCap: 3,
+        scoringEngine: 'SHIFTED_HARMONIC',
+      }),
+    );
+
+    assert.deepEqual(calls, [[CHALLENGE_ID, 'SHIFTED_HARMONIC']]);
+  });
+
+  test('still returns the challenge when the engine write fails', async () => {
+    const result = await handlers(
+      {
+        create: () =>
+          Promise.resolve({ challengeId: CHALLENGE_ID, joinCode: 'ABCD23' }),
+      },
+      {},
+      { setEngine: () => Promise.reject(new Error('connection lost')) },
+    ).create(
+      makeRequest(AUTH, {
+        name: 'Summer Reading',
+        tagCap: 3,
+        scoringEngine: 'SHIFTED_HARMONIC',
+      }),
+    );
+
+    assert.deepEqual(result, {
+      challengeId: CHALLENGE_ID,
+      joinCode: 'ABCD23',
+    });
+  });
+});
+
+describe('challengeHandlers.setScoringEngine', () => {
+  const change = { challengeId: CHALLENGE_ID, engine: 'SHIFTED_HARMONIC' };
+
+  test('requires a signed-in caller', async () => {
+    await assert.rejects(
+      handlers().setScoringEngine(makeRequest(undefined, change)),
+      /Must be signed in to change the scoring engine\./,
+    );
+  });
+
+  test('rejects an engine this deployment does not implement', async () => {
+    await assert.rejects(
+      handlers().setScoringEngine(
+        makeRequest(AUTH, { challengeId: CHALLENGE_ID, engine: 'HARMONIC' }),
+      ),
+      /engine/,
+    );
+  });
+
+  test('tells a non-member the challenge does not exist', async () => {
+    await rejectsWith('not-found', CHALLENGE_GONE, () =>
+      handlers({ getMembership: membershipOf(undefined) }).setScoringEngine(
+        makeRequest(AUTH, change),
+      ),
+    );
+  });
+
+  test('refuses a member, naming the permission it wanted', async () => {
+    const error = await rejectsWith('forbidden', DENIED, () =>
+      handlers({
+        getMembership: membershipOf(makeMembership('member')),
+      }).setScoringEngine(makeRequest(AUTH, change)),
+    );
+
+    assert.deepEqual(error.details, {
+      permission: 'config.edit',
+      role: 'member',
+    });
+  });
+
+  for (const status of ['active', 'complete'] as const) {
+    test(`refuses an ${status} challenge, because scores depend on the engine`, async () => {
+      const error = await rejectsWith(
+        'conflict',
+        'The scoring engine cannot change once the challenge has started, because scores already depend on it.',
+        () =>
+          handlers({
+            getMembership: membershipOf(makeMembership('admin')),
+            get: () => Promise.resolve(makeChallenge({ status })),
+          }).setScoringEngine(makeRequest(AUTH, change)),
+      );
+
+      assert.equal(error.details.status, status);
+    });
+  }
+
+  for (const role of ['owner', 'admin'] as const) {
+    test(`an ${role} sets the engine on a draft challenge`, async () => {
+      const calls: unknown[] = [];
+      await handlers(
+        {
+          getMembership: membershipOf(makeMembership(role)),
+          get: () => Promise.resolve(makeChallenge({ status: 'draft' })),
+        },
+        {},
+        {
+          setEngine: (challengeId, engine) => {
+            calls.push([challengeId, engine]);
+            return Promise.resolve();
+          },
+        },
+      ).setScoringEngine(makeRequest(AUTH, change));
+
+      assert.deepEqual(calls, [[CHALLENGE_ID, 'SHIFTED_HARMONIC']]);
+    });
+  }
 });
 
 describe('challengeHandlers.get', () => {
@@ -232,17 +422,22 @@ describe('challengeHandlers.get', () => {
   }
 
   for (const role of ['owner', 'admin', 'member'] as const) {
-    test(`a ${role} reads the challenge, its roster and the join code`, async () => {
-      const result = await handlers({
-        getMembership: membershipOf(makeMembership(role)),
-        get: () => Promise.resolve(makeChallenge()),
-        listMembers: () => Promise.resolve([makeMember(role)]),
-        getJoinCode: () => Promise.resolve(JOIN_CODE),
-      }).get(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
+    test(`a ${role} reads the challenge, its roster, the join code and the engine`, async () => {
+      const result = await handlers(
+        {
+          getMembership: membershipOf(makeMembership(role)),
+          get: () => Promise.resolve(makeChallenge()),
+          listMembers: () => Promise.resolve([makeMember(role)]),
+          getJoinCode: () => Promise.resolve(JOIN_CODE),
+        },
+        {},
+        engineOf(),
+      ).get(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
 
       assert.equal(result.challenge.id, CHALLENGE_ID);
       assert.equal(result.challenge.createdAt, '2026-01-01T00:00:00.000Z');
       assert.equal(result.joinCode, JOIN_CODE);
+      assert.equal(result.scoringEngine, 'SHIFTED_HARMONIC');
       assert.deepEqual(result.members, [
         {
           userId: 'user-1',
@@ -257,17 +452,21 @@ describe('challengeHandlers.get', () => {
   }
 
   test('leaves left and removed members out of the roster', async () => {
-    const result = await handlers({
-      getMembership: membershipOf(makeMembership('member')),
-      get: () => Promise.resolve(makeChallenge()),
-      getJoinCode: () => Promise.resolve(JOIN_CODE),
-      listMembers: () =>
-        Promise.resolve([
-          makeMember('member'),
-          makeMember('member', 'left', 'user-2'),
-          makeMember('admin', 'removed', 'user-3'),
-        ]),
-    }).get(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
+    const result = await handlers(
+      {
+        getMembership: membershipOf(makeMembership('member')),
+        get: () => Promise.resolve(makeChallenge()),
+        getJoinCode: () => Promise.resolve(JOIN_CODE),
+        listMembers: () =>
+          Promise.resolve([
+            makeMember('member'),
+            makeMember('member', 'left', 'user-2'),
+            makeMember('admin', 'removed', 'user-3'),
+          ]),
+      },
+      {},
+      engineOf(),
+    ).get(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
 
     assert.deepEqual(
       result.members.map((member) => member.userId),
@@ -280,12 +479,16 @@ describe('challengeHandlers.get', () => {
       'corrupt',
       'Challenge has no join_codes row.',
       () =>
-        handlers({
-          getMembership: membershipOf(makeMembership('owner')),
-          get: () => Promise.resolve(makeChallenge()),
-          listMembers: () => Promise.resolve([makeMember('owner')]),
-          getJoinCode: () => Promise.resolve(undefined),
-        }).get(makeRequest(AUTH, { challengeId: CHALLENGE_ID })),
+        handlers(
+          {
+            getMembership: membershipOf(makeMembership('owner')),
+            get: () => Promise.resolve(makeChallenge()),
+            listMembers: () => Promise.resolve([makeMember('owner')]),
+            getJoinCode: () => Promise.resolve(undefined),
+          },
+          {},
+          engineOf(),
+        ).get(makeRequest(AUTH, { challengeId: CHALLENGE_ID })),
     );
 
     assert.ok(!error.message.includes(CHALLENGE_ID));
@@ -980,18 +1183,85 @@ describe('challengeHandlers.setStatus', () => {
   ] as const) {
     test(`an owner moves ${from} to ${to}`, async () => {
       const calls: unknown[] = [];
-      await handlers({
-        getMembership: membershipOf(makeMembership('owner')),
-        get: () => Promise.resolve(makeChallenge({ status: from })),
-        setStatus: (challengeId, status) => {
-          calls.push([challengeId, status]);
-          return Promise.resolve(from);
+      await handlers(
+        {
+          getMembership: membershipOf(makeMembership('owner')),
+          get: () => Promise.resolve(makeChallenge({ status: from })),
+          setStatus: (challengeId, status) => {
+            calls.push([challengeId, status]);
+            return Promise.resolve(from);
+          },
         },
-      }).setStatus(makeRequest(AUTH, transition(to)));
+        { listByChallenge: () => Promise.resolve(vocabulary(3)) },
+      ).setStatus(makeRequest(AUTH, transition(to)));
 
       assert.deepEqual(calls, [[CHALLENGE_ID, to]]);
     });
   }
+
+  test('does not count the vocabulary when finishing a challenge', async () => {
+    await handlers({
+      getMembership: membershipOf(makeMembership('owner')),
+      get: () => Promise.resolve(makeChallenge({ status: 'active' })),
+      setStatus: () => Promise.resolve('active'),
+    }).setStatus(makeRequest(AUTH, transition('complete')));
+  });
+
+  for (const tagCount of [0, 1] as const) {
+    test(`refuses to start a challenge holding ${tagCount} tags`, async () => {
+      const error = await rejectsWith(
+        'conflict',
+        `A challenge needs at least 2 tags before it can start. This one has ${tagCount}.`,
+        () =>
+          handlers(
+            {
+              getMembership: membershipOf(makeMembership('owner')),
+              get: () =>
+                Promise.resolve(makeChallenge({ status: 'draft', tagCap: 1 })),
+            },
+            { listByChallenge: () => Promise.resolve(vocabulary(tagCount)) },
+          ).setStatus(makeRequest(AUTH, transition('active'))),
+      );
+
+      assert.deepEqual(error.details, { tagCount, tagCap: 1 });
+    });
+  }
+
+  test('refuses to start a challenge whose cap exceeds its vocabulary', async () => {
+    const error = await rejectsWith(
+      'conflict',
+      'Tags per book is 4, but the vocabulary holds only 3 tags. Lower the cap or add tags.',
+      () =>
+        handlers(
+          {
+            getMembership: membershipOf(makeMembership('owner')),
+            get: () =>
+              Promise.resolve(makeChallenge({ status: 'draft', tagCap: 4 })),
+          },
+          { listByChallenge: () => Promise.resolve(vocabulary(3)) },
+        ).setStatus(makeRequest(AUTH, transition('active'))),
+    );
+
+    assert.deepEqual(error.details, { tagCount: 3, tagCap: 4 });
+  });
+
+  test('starts a challenge whose cap equals its vocabulary', async () => {
+    const calls: unknown[] = [];
+    await handlers(
+      {
+        getMembership: membershipOf(makeMembership('owner')),
+        get: () =>
+          Promise.resolve(makeChallenge({ status: 'draft', tagCap: 2 })),
+        setStatus: (challengeId, status) => {
+          calls.push([challengeId, status]);
+          return Promise.resolve('draft');
+        },
+      },
+      { listByChallenge: () => Promise.resolve(vocabulary(2)) },
+    ).setStatus(makeRequest(AUTH, transition('active')));
+
+    assert.deepEqual(calls, [[CHALLENGE_ID, 'active']]);
+  });
 });
 
 describe('challengeHandlers.remove', () => {

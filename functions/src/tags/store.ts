@@ -2,7 +2,7 @@ import { DomainError } from '../common/errors.js';
 import type { ConstraintMessages } from '../common/pgErrors.js';
 import { dbErrors } from '../db/errors.js';
 import { getPool } from '../db/pool.js';
-import type { Db } from '../db/transaction.js';
+import { inTransaction, type Db } from '../db/transaction.js';
 
 /** The challenge's tag vocabulary. `label` is what the client shows as a tile name. */
 export interface Tag {
@@ -13,6 +13,13 @@ export interface Tag {
 export interface TagRepository {
   listByChallenge(challengeId: string): Promise<Tag[]>;
   create(challengeId: string, label: string): Promise<string>;
+  /**
+   * Replaces the whole vocabulary in one transaction and returns what the
+   * challenge now holds. Every surviving label gets a new `tags.id`, so this
+   * is only safe where no history references a tag: the caller gates it on
+   * `draft`, and the `on delete restrict` keys refuse it otherwise.
+   */
+  replaceAll(challengeId: string, labels: readonly string[]): Promise<Tag[]>;
   /**
    * `challengeId` scopes the write as well as authorizing it: a tag id from
    * another challenge resolves to no row rather than being edited.
@@ -79,6 +86,34 @@ export function tagRepository(db: Db = getPool()): TagRepository {
         return id;
       } catch (error) {
         throw mapError('create', error, {
+          malformedId: 'That challenge no longer exists.',
+        });
+      }
+    },
+
+    async replaceAll(challengeId, labels) {
+      try {
+        return await inTransaction(db, async (client) => {
+          await client.query('delete from tags where challenge_id = $1', [
+            challengeId,
+          ]);
+
+          // `unnest` over one array parameter rather than a generated
+          // placeholder list, so the statement text is the same whatever the
+          // vocabulary size.
+          const { rows } = await client.query<Tag>(
+            `with inserted as (
+               insert into tags (challenge_id, label)
+               select $1, label from unnest($2::text[]) as label
+               returning id, label
+             )
+             select id, label from inserted order by label, id`,
+            [challengeId, labels],
+          );
+          return rows;
+        });
+      } catch (error) {
+        throw mapError('replaceAll', error, {
           malformedId: 'That challenge no longer exists.',
         });
       }

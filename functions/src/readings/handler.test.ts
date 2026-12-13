@@ -101,6 +101,7 @@ function fakeTagRepo(onList?: () => void): TagRepository {
       return Promise.resolve(VOCABULARY);
     },
     create: unexpected('create'),
+    replaceAll: unexpected('replaceAll'),
     update: unexpected('update'),
     remove: unexpected('remove'),
   };
@@ -114,6 +115,7 @@ function countingConfigRepo(engine: Engine = 'SHIFTED_HARMONIC') {
       calls.push(challengeId);
       return Promise.resolve(engine);
     },
+    setEngine: unexpected('setEngine'),
   };
   return { repo, calls };
 }

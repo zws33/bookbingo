@@ -1,7 +1,11 @@
-import { useState, type SubmitEvent } from 'react';
+import { useEffect, useState, type SubmitEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useActiveChallenge } from '../challenge/ChallengeContext';
+import {
+  MAX_NAME_LENGTH,
+  validateLabels,
+} from '../challenge/challengeValidation';
 import {
   canChangeStatus,
   canEditConfig,
@@ -10,18 +14,22 @@ import {
 } from '../challenge/permissions';
 import {
   deleteChallenge,
+  getChallenge,
+  setChallengeScoringEngine,
   setChallengeStatus,
   updateChallengeConfig,
 } from '../data/challenges';
+import { listTags, setTags } from '../data/tags';
 import { queryKeys } from '../lib/queryClient';
 import { useToast } from '../lib/ToastContext';
+import { DraftSetupPanel } from '../components/DraftSetupPanel';
+import { ScoringEngineSelect } from '../components/ScoringEngineSelect';
+import { TagVocabularyEditor } from '../components/TagVocabularyEditor';
 import { AlertDialog } from '../components/ui/AlertDialog.js';
 import { Button } from '../components/ui/Button.js';
 import { Input } from '../components/ui/Input.js';
 import { Label } from '../components/ui/Label.js';
-import type { ChallengeStatus } from '../types/challenges';
-
-const MAX_NAME_LENGTH = 100;
+import type { ChallengeStatus, ScoringEngine } from '../types/challenges';
 
 interface Transition {
   label: string;
@@ -36,18 +44,14 @@ interface Transition {
  * written: a step the lifecycle does not offer has no copy and renders
  * nothing. Each step is one-way, so each is confirmed and each says what it
  * costs.
+ *
+ * `active` has no entry: starting a challenge is the last step of
+ * `DraftSetupPanel`, which also knows whether the vocabulary allows it.
  */
 const TRANSITIONS: Record<ChallengeStatus, Transition | undefined> = {
   // Nothing transitions into draft.
   draft: undefined,
-  active: {
-    label: 'Start challenge',
-    title: 'Start this challenge?',
-    hint: 'Nobody can log a book until the challenge starts.',
-    message:
-      'Books can be logged from then on, and the tags-per-book cap locks because scores depend on it. There is no going back to draft.',
-    success: 'Challenge started.',
-  },
+  active: undefined,
   complete: {
     label: 'Finish challenge',
     title: 'Finish this challenge?',
@@ -57,6 +61,12 @@ const TRANSITIONS: Record<ChallengeStatus, Transition | undefined> = {
     success: 'Challenge finished.',
   },
 };
+
+const VOCABULARY_LOCKED =
+  'Scores already depend on the tag set, so it is locked once the challenge starts.';
+
+const ENGINE_LOCKED =
+  'Scores already depend on the engine, so it is locked once the challenge starts.';
 
 export function ChallengeSettingsPage() {
   const { challenge, membership } = useActiveChallenge();
@@ -73,6 +83,10 @@ export function ChallengeSettingsPage() {
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [labels, setLabels] = useState<string[] | undefined>();
+  const [isSavingTags, setIsSavingTags] = useState(false);
+  const [engine, setEngine] = useState<ScoringEngine | undefined>();
+  const [isSavingEngine, setIsSavingEngine] = useState(false);
 
   const nameEditable = canRename(membership.role, challenge.status);
   const capEditable = canEditConfig(membership.role, challenge.status);
@@ -82,6 +96,38 @@ export function ChallengeSettingsPage() {
 
   const nameChanged = nameEditable && name.trim() !== challenge.name;
   const capChanged = capEditable && Number(tagCap) !== challenge.tagCap;
+
+  const tags = useQuery({
+    queryKey: queryKeys.tags(challenge.id),
+    queryFn: () => listTags({ challengeId: challenge.id }),
+  });
+
+  const detail = useQuery({
+    queryKey: queryKeys.challenge(challenge.id),
+    queryFn: () => getChallenge(challenge.id),
+  });
+
+  const savedLabels = tags.data?.tags.map((tag) => tag.label);
+  const savedEngine = detail.data?.scoringEngine;
+
+  // The editors are seeded from the server once loaded, then owned locally so
+  // a refetch cannot overwrite what is being typed.
+  useEffect(() => {
+    if (savedLabels) setLabels((current) => current ?? savedLabels);
+  }, [savedLabels]);
+
+  useEffect(() => {
+    if (savedEngine) setEngine((current) => current ?? savedEngine);
+  }, [savedEngine]);
+
+  const tagsChanged =
+    labels !== undefined &&
+    savedLabels !== undefined &&
+    (labels.length !== savedLabels.length ||
+      labels.some((label, index) => label !== savedLabels[index]));
+
+  const engineChanged =
+    engine !== undefined && savedEngine !== undefined && engine !== savedEngine;
 
   const handleSubmit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -118,6 +164,60 @@ export function ChallengeSettingsPage() {
       );
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleSaveTags = async () => {
+    if (labels === undefined) return;
+    const trimmed = labels.map((label) => label.trim());
+    const problem = validateLabels(trimmed);
+    if (problem) {
+      showError(problem);
+      return;
+    }
+
+    setIsSavingTags(true);
+    try {
+      await setTags({ challengeId: challenge.id, labels: trimmed });
+      // The board reads the same rows under a different key, so both go.
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.tags(challenge.id),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.boardConfig(challenge.id),
+        }),
+      ]);
+      setLabels(undefined);
+      showSuccess('Tags saved.');
+    } catch (saveError) {
+      showError(
+        saveError instanceof Error
+          ? saveError.message
+          : 'Could not save the tags.',
+      );
+    } finally {
+      setIsSavingTags(false);
+    }
+  };
+
+  const handleSaveEngine = async () => {
+    if (engine === undefined) return;
+    setIsSavingEngine(true);
+    try {
+      await setChallengeScoringEngine({ challengeId: challenge.id, engine });
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.challenge(challenge.id),
+      });
+      showSuccess('Scoring engine saved.');
+    } catch (saveError) {
+      showError(
+        saveError instanceof Error
+          ? saveError.message
+          : 'Could not save the scoring engine.',
+      );
+    } finally {
+      setIsSavingEngine(false);
     }
   };
 
@@ -168,6 +268,12 @@ export function ChallengeSettingsPage() {
         Challenge settings
       </h2>
 
+      {challenge.status === 'draft' && (
+        <div className="mb-8">
+          <DraftSetupPanel challenge={challenge} role={membership.role} />
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
           <Label htmlFor="settings-name">Name</Label>
@@ -214,6 +320,60 @@ export function ChallengeSettingsPage() {
           Save changes
         </Button>
       </form>
+
+      <section className="mt-10 border-t border-outline-variant pt-6">
+        <ScoringEngineSelect
+          id="settings-engine"
+          value={engine ?? savedEngine ?? 'SHIFTED_HARMONIC'}
+          onChange={setEngine}
+          disabled={detail.isPending}
+          {...(capEditable ? {} : { lockedReason: ENGINE_LOCKED })}
+        />
+        {capEditable && (
+          <Button
+            variant="outline"
+            className="mt-3"
+            loading={isSavingEngine}
+            disabled={!engineChanged}
+            onClick={() => void handleSaveEngine()}
+          >
+            Save scoring
+          </Button>
+        )}
+      </section>
+
+      <div className="mt-10 border-t border-outline-variant pt-6">
+        <TagVocabularyEditor
+          labels={labels ?? savedLabels ?? []}
+          onChange={setLabels}
+          loading={tags.isPending}
+          {...(capEditable ? {} : { lockedReason: VOCABULARY_LOCKED })}
+        />
+        {tags.error && (
+          <p className="mt-2 text-sm text-error">Could not load the tags.</p>
+        )}
+        {capEditable && (
+          <div className="mt-3 flex items-center gap-3">
+            <Button
+              variant="outline"
+              loading={isSavingTags}
+              disabled={!tagsChanged}
+              onClick={() => void handleSaveTags()}
+            >
+              Save tags
+            </Button>
+            {tagsChanged && (
+              <Button
+                variant="ghost"
+                className="text-sm"
+                onClick={() => setLabels(undefined)}
+              >
+                Discard
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
 
       {ownsLifecycle && (
         <>

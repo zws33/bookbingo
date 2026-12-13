@@ -1,4 +1,5 @@
 import z from 'zod/v4';
+import { Engines } from '../domain/scoringEngines.js';
 import { JOIN_CODE_PATTERN, normalizeJoinCode } from './joinCode.js';
 
 export const CHALLENGE_STATUSES = ['draft', 'active', 'complete'] as const;
@@ -34,9 +35,25 @@ const MemberRef = ChallengeRef.extend({
   userId: z.string().trim().min(1),
 });
 
+/**
+ * Built from the engine registry, so a name this deployment does not implement
+ * is refused at the boundary rather than by the column's check constraint.
+ */
+export const EngineSchema = z.enum(Engines);
+
+/**
+ * `scoringEngine` is optional: an absent `challenge_scoring_config` row scores
+ * with `DEFAULT_ENGINE`, so a caller that does not care sends nothing rather
+ * than naming the default and pinning it.
+ */
 export const CreateChallengeRequestSchema = z.object({
   name: ChallengeName,
   tagCap: TagCap,
+  scoringEngine: EngineSchema.optional(),
+});
+
+export const SetScoringEngineRequestSchema = ChallengeRef.extend({
+  engine: EngineSchema,
 });
 
 /**
