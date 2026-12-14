@@ -32,8 +32,7 @@ apply them to a remote; nothing runs by hand against one.
   uses the `NNNN_` prefix of `0001`-`0011`: added after a timestamp it sorts
   lower and fails `--strict`.
 - `0001`-`0010` have empty `-- migrate:down` sections, so Neon's point-in-time
-  restore is the only rollback. Write a real `down` only while a migration is
-  still unmerged.
+  restore is the only rollback.
 - Expand/contract for a breaking change: add the column, ship the code, drop the
   old column in a later PR.
 - Start risky DDL with `set lock_timeout = '5s';`.
