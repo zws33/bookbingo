@@ -22,12 +22,18 @@ Book reading bingo card tracker — a hobby project for a book club competition 
 ## Database Migrations
 
 `db/migrations/` is dbmate's. `pnpm run db:new` creates one; `pnpm run test:db`
-applies them to `test_db`. No job applies them to staging or prod yet, and
-nothing runs by hand against a remote.
+applies them to `test_db`. The `Migrate staging` and `Migrate prod` workflows
+apply them to a remote; nothing runs by hand against one.
 
 - Never edit, rename or delete a merged migration. Fix forward with a new one.
-- `0001`-`0010` have empty `-- migrate:down` sections, so there is no rollback
-  path. Write a real one only while a migration is still unmerged.
+  CI's `migrations_immutable` job enforces this, because dbmate records only
+  `version` and an edit would otherwise diverge silently.
+- Every migration from `0012` on is `YYYYMMDDHHMMSS_<name>.sql`. No new file
+  uses the `NNNN_` prefix of `0001`-`0011`: added after a timestamp it sorts
+  lower and fails `--strict`.
+- `0001`-`0010` have empty `-- migrate:down` sections, so Neon's point-in-time
+  restore is the only rollback. Write a real `down` only while a migration is
+  still unmerged.
 - Expand/contract for a breaking change: add the column, ship the code, drop the
   old column in a later PR.
 - Start risky DDL with `set lock_timeout = '5s';`.
@@ -40,6 +46,24 @@ nothing runs by hand against a remote.
   PgBouncer in transaction mode and cannot hold `--migration-lock`.
 - dbmate requires TLS unless the URL carries `sslmode=disable`, which only the
   local and CI test URLs do.
+
+## CI & Deploys
+
+`ci.yml` tests only. Migrations and deploys are `workflow_dispatch`, one
+workflow per environment: `Migrate staging`, `Migrate prod`, `Deploy staging`,
+`Deploy prod`. Nothing deploys or migrates on push, and no script deploys from a
+laptop.
+
+- `Deploy <env>` must follow `Migrate <env>`. Nothing enforces the order.
+- No workflow checks that CI passed on the dispatched commit. The environments'
+  branch policies admit only `main`, which takes merged PRs.
+- Every value a deploy needs is an environment variable, so a workflow body
+  names no environment. `production` adds a required reviewer.
+- Each environment has its own WIF provider and service account. A job that
+  omits `environment:` cannot reach Google, and needs `id-token: write`.
+- Firebase web config is variables, not secrets: it ships in the client bundle.
+  Names carry no environment suffix.
+- Never echo a database URL in a workflow step.
 
 ## scripts/ Architecture
 
