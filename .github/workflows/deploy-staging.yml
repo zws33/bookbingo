@@ -1,0 +1,82 @@
+name: Deploy staging
+
+# Dispatch only. Migrations are dispatched too, so the order a merge needs —
+# migrate, then ship the code that reads the new schema — is chosen by hand.
+on:
+  workflow_dispatch:
+
+# Never cancelled: a cancelled functions deploy leaves an indeterminate subset
+# of functions updated.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy_functions_staging:
+    # Declaring the environment is what holds a dispatch to `main`: its branch
+    # policy, not the trigger, restricts which ref can deploy. Every value below
+    # comes from the environment, so this file names no environment itself.
+    environment: staging
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.FIREBASE_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+      # firebase.json predeploy builds functions/ and its lib/ references.
+      # No --force: an unexpected function deletion must fail the job.
+      - run: >-
+          pnpm exec firebase deploy --only functions
+          --project ${{ vars.FIREBASE_PROJECT_ID }} --non-interactive
+
+  deploy_staging:
+    # After functions: the bundle this ships calls them.
+    needs: deploy_functions_staging
+    environment: staging
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Firebase web config is public — it ships inside the bundle this builds —
+      # so it is held as variables, not secrets, and reads back in the log.
+      - run: pnpm --filter @bookbingo/web build:staging
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.FIREBASE_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+      - run: >-
+          pnpm exec firebase deploy --only hosting
+          --project ${{ vars.FIREBASE_PROJECT_ID }} --non-interactive
+      - name: Summarize the deploy
+        run: |
+          echo "### Staging deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "<https://${{ vars.FIREBASE_PROJECT_ID }}.web.app>" >> "$GITHUB_STEP_SUMMARY"
