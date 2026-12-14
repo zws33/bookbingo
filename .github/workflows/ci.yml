@@ -12,6 +12,24 @@ on:
   workflow_dispatch:
 
 jobs:
+  migrations_immutable:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Reject changes to merged migrations
+        run: |
+          changed=$(git diff --name-only --diff-filter=MRD \
+            ${{ github.event.pull_request.base.sha }}...HEAD -- db/migrations/)
+          if [ -n "$changed" ]; then
+            echo "dbmate records only the version, so an edited migration diverges silently." >&2
+            echo "Fix forward with a new migration. Changed:" >&2
+            echo "$changed" >&2
+            exit 1
+          fi
+
   verify:
     runs-on: ubuntu-latest
     steps:
