@@ -43,9 +43,11 @@ function scoreTone(isLeader: boolean): string {
 }
 
 function Header({
+  challengeName,
   readerCount,
   leadingScore,
 }: {
+  challengeName: string;
   readerCount: number;
   leadingScore: number | undefined;
 }) {
@@ -56,12 +58,8 @@ function Header({
           Season standings
         </p>
         <h1 className="mt-2 font-display text-headline-lg text-on-surface">
-          Club Leaderboard
+          {challengeName}{' '}
         </h1>
-        <p className="mt-3 text-body-md text-on-surface-variant">
-          Standings reflect our balanced scoring system, weighing total books
-          read alongside completed Bingo lines and genre variety points.
-        </p>
       </div>
 
       <dl className="mt-6 grid grid-cols-2 divide-x divide-outline-variant rounded-lg border border-outline-variant bg-surface-container-lowest md:mt-0 md:shrink-0">
@@ -251,7 +249,11 @@ export function LeaderboardPage({ userId }: LeaderboardPageProps) {
 
   return (
     <div className="space-y-8">
-      <Header readerCount={rows.length} leadingScore={rows[0]?.score} />
+      <Header
+        challengeName={challenge.name}
+        readerCount={rows.length}
+        leadingScore={rows[0]?.score}
+      />
 
       {ranked.length === 0 ? (
         <div className="rounded-lg border border-outline-variant bg-surface-container-lowest py-12 text-center text-on-surface-variant">
