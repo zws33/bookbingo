@@ -1,73 +1,71 @@
 # Plan: run remote migrations from CI
 
-dbmate replaced the hand-rolled runner (`db/migrations/`, `pnpm run test:db`, CI's
-`test_db` job). What remains is applying migrations to staging and prod from
-GitHub Actions instead of a laptop, before the functions that depend on them
-deploy.
+Apply migrations to staging and prod from GitHub Actions instead of a laptop.
+Staging and prod are at `0009`; `main` is at `0011`.
 
-## Open decisions
+## Decided
 
-1. **Version naming from `0012` on.** `dbmate new` generates
-   `YYYYMMDDHHMMSS_<name>.sql`, which sorts after `0011` both numerically and as
-   a string. Once one timestamp lands, a new `NNNN_` file sorts lower and fails
-   `--strict`. The alternative is hand-numbered files and no `dbmate new`.
-   Decide before step 1.
-2. **`pg_dump` version for `db/schema.sql`.** Generate it from `test_db`, not
-   Neon, so it stays deterministic. `pg_dump` must be at least the server major
-   (18 locally); CI either installs `postgresql-client-18` from PGDG or runs
-   `pg_dump` inside the service container. Remote runs pass `--no-dump-schema`.
-
-## Files to change
-
-- `.github/workflows/ci.yml` — immutability check, schema-drift check,
-  `migrate_staging`
-- a new prod workflow (`workflow_dispatch`)
-- `db/schema.sql` — new, committed
-
-## Ordered steps
-
-1. Add a PR check that fails when a migration file changes:
-   `git diff --name-only --diff-filter=MRD origin/main...HEAD -- db/migrations/`
-   must be empty.
-2. Add a schema-drift check: after migrating, dump and
-   `git diff --exit-code db/schema.sql`.
-3. Create GitHub environment `staging`, restricted to `main`, with secret
-   `MIGRATION_DATABASE_URL` (Neon staging, direct host).
-4. Add job `migrate_staging`: `needs: [verify, test, test_db]`, the same `if:` as
-   `deploy_functions_staging`, `environment: staging`,
-   `concurrency: { group: neon-staging, cancel-in-progress: false }`, running
-   `pnpm exec dbmate -e MIGRATION_DATABASE_URL --no-dump-schema --migration-lock migrate --strict`.
-   Make `deploy_functions_staging` depend on it.
-5. Confirm Neon point-in-time restore on the prod project and note its retention
-   window.
-6. Create GitHub environment `production`: required reviewer, restricted to
-   `main`, same secret pointing at Neon prod's direct host.
-7. Add a `migrate_prod` workflow with `concurrency: neon-prod`, running
-   `dbmate status` before the same `migrate` command. Run it for `0011` first —
-   that is the step that adopts dbmate on prod.
+- **Versioning is dbmate's.** Every migration from `0012` on is
+  `YYYYMMDDHHMMSS_<name>.sql` from `pnpm run db:new`. `0001`-`0011` keep their
+  `NNNN_` names; no new file uses that prefix, because a `NNNN_` file added
+  after a timestamp sorts lower and fails `--strict`.
+- **`db/schema.sql` is dumped by `pg_dump` 18, from `test_db`.** Neon runs
+  PostgreSQL 18.7 and `docker-compose.yaml` pins `postgres:18-alpine`. Remote
+  runs pass `--no-dump-schema`.
+- **Migrations and staging deploys are `workflow_dispatch` only.** A push must
+  never apply DDL; an absent trigger cannot misfire the way an `if:` guard can.
+  Deploys moved to dispatch too, so migrate-then-deploy ordering is chosen by
+  hand.
+- **Nothing checks that CI passed on the dispatched commit.** Cross-workflow
+  `needs:` does not exist. The environments' branch policies admit only `main`,
+  which takes merged PRs.
+- **Firebase web config is held as environment variables, not secrets.** It
+  ships inside the client bundle, so it is not confidential, and a variable
+  reads back in the log. Names carry no `_STAGING` suffix, so one workflow body
+  serves both environments.
+- **Prod needs its own WIF provider and service account** in `bookbingo-3fdb1`.
+  Reusing staging's makes a staging-scoped token a path to prod.
 
 Never echo a database URL in a workflow step.
 
-## Validation
+## Done
 
-- A throwaway PR editing `0002_books.sql` fails; one adding a new file passes.
-- A no-op migration (`select 1;`) merged to main writes its `schema_migrations`
-  row on staging before functions deploy.
-- `dbmate status` against prod, from the workflow, shows nothing pending, and
-  prod functions pass a smoke check.
+- Environments `staging` (main only) and `production` (main only, required
+  reviewer, `prevent_self_review: false`) hold `MIGRATION_DATABASE_URL` for
+  Neon's direct host. The `-pooler` endpoint cannot hold `--migration-lock`.
+- Neon point-in-time restore is confirmed on prod — the only rollback path,
+  since `0001`-`0010` have empty `-- migrate:down` sections.
+- Nine `staging` environment variables replace the repo-level `_STAGING` ones.
+- WIF attribute condition requires repository, `refs/heads/main`, and an
+  `environment` claim.
+- `migrate-staging.yml`, `migrate-prod.yml`, `deploy-staging.yml` written;
+  `ci.yml` reduced to `verify`, `test`, `test_db`.
+
+## Remaining steps
+
+1. Merge. `workflow_dispatch` needs the file on the default branch.
+2. Dispatch **Migrate staging**. Applies `0010` then `0011`, rehearsing prod on
+   a database that can be restored.
+3. Verify: `status --strict` shows `0011`; log a reading with tags, which
+   exercises `0011`'s triggers on `readings` and `reading_scoring_tags`.
+4. Dispatch **Migrate prod**, approve the gate, verify the same way.
+5. Delete the seven repo-level `_STAGING` entries and `ENABLE_STAGING_DEPLOY`
+   once a dispatched deploy succeeds.
+6. Add a PR check that fails when a merged migration changes:
+   `git diff --name-only --diff-filter=MRD origin/main...HEAD -- db/migrations/`
+   must be empty. Needs `fetch-depth: 0`. This replaces the content comparison
+   the retired runner did with `checksum`, which dbmate does not.
 
 ## Risks
 
-- Staging and prod are still at `0009`. `0010_adopt_dbmate.sql` relaxes
-  `schema_migrations.name` and `.checksum` to nullable and must sort before
-  anything dbmate applies there.
-- Neon's Postgres major version is not recorded in the repo. Confirm it before
-  fixing a `pg_dump` version.
-- After step 7, prod migrations never run from a laptop, but
-  `pnpm run deploy:all:prod` stays manual and must follow `migrate_prod`.
+- Staging drifts behind `main` silently; no indicator shows a deploy is owed.
+  Expand/contract is what keeps a merge from breaking staging.
+- `pnpm run deploy:all:prod` stays manual and must follow `migrate_prod`.
 
-## Out of scope
+## Follow-ups
 
-- Moving the prod app deploy into CI.
+- `db/schema.sql` and its drift check. Deferred: a regenerate-or-fail step on
+  every migration PR, for a reviewer benefit of one.
+- A restricted `bookbingo_app` role, replacing the Neon owner role at runtime.
+- Prod deploys in CI, once prod WIF exists.
 - Per-PR Neon branches for migration rehearsal.
-- Separate Neon migration and app roles.

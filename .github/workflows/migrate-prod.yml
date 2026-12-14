@@ -1,0 +1,36 @@
+name: Migrate prod
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: neon-prod
+  cancel-in-progress: false
+
+jobs:
+  migrate_prod:
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: List applied and pending migrations
+        run: pnpm exec dbmate -e MIGRATION_DATABASE_URL status --strict
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+
+      - name: Apply pending migrations
+        run: >-
+          pnpm exec dbmate -e MIGRATION_DATABASE_URL --no-dump-schema
+          --migration-lock --migration-application-name migrate --strict
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
