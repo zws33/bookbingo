@@ -13,6 +13,7 @@ import {
   CreateTagRequestSchema,
   DeleteTagRequestSchema,
   ListTagsRequestSchema,
+  SetTagsRequestSchema,
   UpdateTagRequestSchema,
 } from './schema.js';
 
@@ -88,6 +89,42 @@ export function tagHandlers(
 
       logEvent('tag.create', { uid, outcome: 'ok', challengeId, tagId });
       return { tagId };
+    },
+
+    /**
+     * Replaces the whole vocabulary, which is how a new challenge is filled
+     * from a preset. Every surviving label gets a new id, so this is gated on
+     * `configEdit` like the one-at-a-time writes and reaches only a `draft`
+     * challenge — where rule 34 guarantees no reading or TBR entry can be
+     * pointing at a tag it replaces.
+     */
+    async setTags(request: CallableRequest<unknown>): Promise<{ tags: Tag[] }> {
+      const { uid } = requireAuth(request, 'set the tags');
+      const { challengeId, labels } = parseRequest(
+        SetTagsRequestSchema,
+        request.data,
+      );
+
+      await authorizeWrite(challengeId, uid, 'tag.write');
+
+      let tags: Tag[];
+      try {
+        tags = await tagsRepo.replaceAll(challengeId, labels);
+      } catch (error) {
+        reportWriteFailure(error, 'tag.replace', {
+          uid,
+          challengeId,
+          count: labels.length,
+        });
+      }
+
+      logEvent('tag.replace', {
+        uid,
+        outcome: 'ok',
+        challengeId,
+        count: tags.length,
+      });
+      return { tags };
     },
 
     /**
