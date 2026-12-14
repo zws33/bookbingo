@@ -1,8 +1,5 @@
 name: Migrate staging
 
-# Dispatch only, like migrate-prod. Staging migrations are not yet wired into
-# the push-triggered deploy, so a merge that adds a migration needs this run
-# before deploy_functions_staging ships code that reads the new schema.
 on:
   workflow_dispatch:
 
@@ -12,8 +9,6 @@ concurrency:
 
 jobs:
   migrate_staging:
-    # The staging environment's branch policy admits only `main`. No reviewer is
-    # required, so this applies as soon as it is dispatched.
     environment: staging
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -33,9 +28,6 @@ jobs:
         env:
           MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
 
-      # The secret holds Neon's direct host, not `-pooler`: PgBouncer in
-      # transaction mode cannot hold the session-scoped lock --migration-lock
-      # takes.
       - name: Apply pending migrations
         run: >-
           pnpm exec dbmate -e MIGRATION_DATABASE_URL --no-dump-schema

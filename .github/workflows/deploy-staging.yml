@@ -1,21 +1,14 @@
 name: Deploy staging
 
-# Dispatch only. Migrations are dispatched too, so the order a merge needs —
-# migrate, then ship the code that reads the new schema — is chosen by hand.
 on:
   workflow_dispatch:
 
-# Never cancelled: a cancelled functions deploy leaves an indeterminate subset
-# of functions updated.
 concurrency:
   group: deploy-staging
   cancel-in-progress: false
 
 jobs:
   deploy_functions_staging:
-    # Declaring the environment is what holds a dispatch to `main`: its branch
-    # policy, not the trigger, restricts which ref can deploy. Every value below
-    # comes from the environment, so this file names no environment itself.
     environment: staging
     runs-on: ubuntu-latest
     permissions:
@@ -34,14 +27,11 @@ jobs:
           project_id: ${{ vars.FIREBASE_PROJECT_ID }}
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
-      # firebase.json predeploy builds functions/ and its lib/ references.
-      # No --force: an unexpected function deletion must fail the job.
       - run: >-
           pnpm exec firebase deploy --only functions
           --project ${{ vars.FIREBASE_PROJECT_ID }} --non-interactive
 
   deploy_staging:
-    # After functions: the bundle this ships calls them.
     needs: deploy_functions_staging
     environment: staging
     runs-on: ubuntu-latest
@@ -56,8 +46,6 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Firebase web config is public — it ships inside the bundle this builds —
-      # so it is held as variables, not secrets, and reads back in the log.
       - run: pnpm --filter @bookbingo/web build:staging
         env:
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}

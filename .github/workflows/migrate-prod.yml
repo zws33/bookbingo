@@ -1,20 +1,14 @@
 name: Migrate prod
 
-# No automatic trigger: a push must never apply DDL to prod. An `if:` guard in
-# ci.yml would be one typo from inverting; the absence of a trigger is not.
 on:
   workflow_dispatch:
 
-# Never cancelled. Cancelling mid-DDL rolls back the open transaction but leaves
-# the advisory lock to time out, so the next run waits on an ambiguous state.
 concurrency:
   group: neon-prod
   cancel-in-progress: false
 
 jobs:
   migrate_prod:
-    # Nothing here checks that CI passed on this commit. The production
-    # environment's branch policy admits only `main`, which takes merged PRs.
     environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -29,17 +23,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      # --strict here fails when a recorded version has no file, which means a
-      # migration was applied out of band or deleted after it shipped.
       - name: List applied and pending migrations
         run: pnpm exec dbmate -e MIGRATION_DATABASE_URL status --strict
         env:
           MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
 
-      # The secret holds Neon's direct host, not `-pooler`: PgBouncer in
-      # transaction mode cannot hold the session-scoped lock --migration-lock
-      # takes. --strict here fails on an out-of-order apply, which is how the
-      # timestamp versioning survives a stray lower-sorting file.
       - name: Apply pending migrations
         run: >-
           pnpm exec dbmate -e MIGRATION_DATABASE_URL --no-dump-schema
