@@ -64,4 +64,13 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm run db:dump
+      - name: Reject schema drift
+        run: |
+          if ! git diff --quiet db/schema.sql; then
+            echo "db/schema.sql does not match db/migrations/." >&2
+            echo "Run pnpm run db:dump and commit the result." >&2
+            git diff db/schema.sql >&2
+            exit 1
+          fi
       - run: pnpm run test:db

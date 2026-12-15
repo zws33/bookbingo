@@ -23,6 +23,7 @@
     "dev:web:staging": "pnpm --filter @bookbingo/web dev:staging",
     "dev:web:prod": "pnpm --filter @bookbingo/web dev:prod",
     "db:new": "dbmate new",
+    "db:dump": "node --import tsx scripts/db-dump/main.ts",
     "verify": "pnpm run format:check && pnpm run lint && pnpm run build && pnpm run typecheck"
   },
   "keywords": [],
