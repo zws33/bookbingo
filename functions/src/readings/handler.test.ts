@@ -101,6 +101,7 @@ function fakeTagRepo(onList?: () => void): TagRepository {
       return Promise.resolve(VOCABULARY);
     },
     create: unexpected('create'),
+    replaceAll: unexpected('replaceAll'),
     update: unexpected('update'),
     remove: unexpected('remove'),
   };

@@ -191,6 +191,13 @@ export const createTag = onCall(
   dbBacked,
   callable((request) => api().tags.create(request), 'Failed to add the tag.'),
 );
+export const setTags = onCall(
+  dbBacked,
+  callable(
+    (request) => api().tags.setTags(request),
+    'Failed to save the challenge tags.',
+  ),
+);
 export const updateTag = onCall(
   dbBacked,
   callable(

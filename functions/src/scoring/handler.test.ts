@@ -72,6 +72,7 @@ function fakeTagRepo(tags: Tag[] = VOCABULARY): TagRepository {
   return {
     listByChallenge: () => Promise.resolve(tags),
     create: unexpected('create'),
+    replaceAll: unexpected('replaceAll'),
     update: unexpected('update'),
     remove: unexpected('remove'),
   };

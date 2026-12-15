@@ -33,6 +33,7 @@ function fakeTagRepo(overrides: Partial<TagRepository> = {}): TagRepository {
   return {
     listByChallenge: unexpected('listByChallenge'),
     create: unexpected('create'),
+    replaceAll: unexpected('replaceAll'),
     update: unexpected('update'),
     remove: unexpected('remove'),
     ...overrides,
@@ -150,6 +151,13 @@ const METHODS = [
     data: { challengeId: CHALLENGE_ID, label: 'Mystery' },
     call: (h: ReturnType<typeof handlers>, r: CallableRequest<unknown>) =>
       h.create(r),
+  },
+  {
+    name: 'setTags',
+    action: 'set the tags',
+    data: { challengeId: CHALLENGE_ID, labels: ['Mystery', 'Debut'] },
+    call: (h: ReturnType<typeof handlers>, r: CallableRequest<unknown>) =>
+      h.setTags(r),
   },
   {
     name: 'update',
@@ -338,6 +346,81 @@ describe('tagHandlers.create', () => {
         ).create(
           makeRequest(AUTH, { challengeId: CHALLENGE_ID, label: 'Mystery' }),
         ),
+    );
+  });
+});
+
+describe('tagHandlers.setTags', () => {
+  const request = (labels: unknown) =>
+    makeRequest(AUTH, { challengeId: CHALLENGE_ID, labels });
+
+  test('rejects a vocabulary of one tag', async () => {
+    await assert.rejects(
+      handlers().setTags(request(['Mystery'])),
+      /A challenge needs at least 2 tags\./,
+    );
+  });
+
+  test('rejects a vocabulary past the cap', async () => {
+    await assert.rejects(
+      handlers().setTags(
+        request(Array.from({ length: 201 }, (_u, i) => `Tag ${i}`)),
+      ),
+      /A challenge holds at most 200 tags\./,
+    );
+  });
+
+  test('names the label that repeats, rather than the constraint', async () => {
+    await assert.rejects(
+      handlers().setTags(request(['Mystery', 'Debut', 'MYSTERY'])),
+      /"MYSTERY" is listed twice/,
+    );
+  });
+
+  test('rejects a blank label', async () => {
+    await assert.rejects(
+      handlers().setTags(request(['Mystery', '   '])),
+      /Too small: expected string to have >=1 characters/,
+    );
+  });
+
+  for (const role of ['owner', 'admin'] as const) {
+    test(`an ${role} replaces the vocabulary and reads back what it holds`, async () => {
+      const calls: unknown[] = [];
+      const result = await handlers(
+        {
+          replaceAll: (challengeId, labels) => {
+            calls.push([challengeId, labels]);
+            return Promise.resolve([
+              { id: 'tag-1', label: 'Debut' },
+              { id: 'tag-2', label: 'Mystery' },
+            ]);
+          },
+        },
+        asRole(role),
+      ).setTags(request(['  Mystery  ', 'Debut']));
+
+      assert.deepEqual(calls, [[CHALLENGE_ID, ['Mystery', 'Debut']]]);
+      assert.deepEqual(result, {
+        tags: [
+          { id: 'tag-1', label: 'Debut' },
+          { id: 'tag-2', label: 'Mystery' },
+        ],
+      });
+    });
+  }
+
+  test('forwards a tag still carrying history as a conflict', async () => {
+    const message =
+      'That tag cannot be deleted while readings are logged against it.';
+    await rejectsWith('conflict', message, () =>
+      handlers(
+        {
+          replaceAll: () =>
+            Promise.reject(new DomainError('conflict', message)),
+        },
+        asRole('admin'),
+      ).setTags(request(['Mystery', 'Debut'])),
     );
   });
 });
