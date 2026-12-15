@@ -1,99 +1,59 @@
 # Unified reading model — implementation plan
 
-Delivers `docs/reading-model-intent.md` against `functions/`, using `prototype/reading-api/` as the reference implementation. Delete this file when the work ships; `prototype/` goes with it.
+Delivers `docs/reading-model-intent.md` against `functions/`. Delete this file when the work ships; `prototype/reading-api/` goes with it.
 
-Status: `0011_reading_tag_sets.sql` is applied to `test_db`; steps 2-13 are
-outstanding. The optimizer it feeds is in `functions/src/domain/` and still
-unwired — see `docs/scoring-model.md` for the facts its search depends on.
-`prototype/reading-api/` is untracked and local to one machine.
+Status: steps 1-2 done against `test_db`. The optimizer in `functions/src/domain/` is still unwired — see `docs/scoring-model.md` for what its search depends on.
 
-Shipped as a stack of PRs, one per step or adjacent pair. Branches are
-`reading-model/NN-<name>`.
-
-Writing a migration and applying it are separate steps here, and the ordered
-steps below are the writing order. Nothing migrates or deploys on push:
-`Migrate <env>` and `Deploy <env>` are `workflow_dispatch`, so main can carry
-every merged PR while production still runs the old code. The application
-order is in **Deploy sequence**.
+Writing a migration and applying it are separate here. The ordered steps are the writing order; `Migrate <env>` and `Deploy <env>` are `workflow_dispatch`, so `main` can carry every merged PR while production runs the old code. Application order is in **Deploy sequence**.
 
 ## Objective
 
-Collapse `readings` and `tbr_entries` into one entity carrying two tag sets — eligible and scoring, scoring ⊆ eligible — and wire the tag-plan optimizer to it. No status column: `commitment` is derived from the two sets on read.
-
-Nothing ports from the prototype's `src/domain/`: those four files are the same code as `functions/src/domain/` modulo import paths. `optimizerFlow.ts` exists only on our side and stays the default planner — at `R ≈ 20–60` it costs tens of milliseconds and is exact.
+Collapse `readings` and `tbr_entries` into one entity whose tags carry a scoring flag, and wire the tag-plan optimizer to it. No status column: `commitment` is derived on read from how many of a reading's tags score.
 
 ## Decisions
 
-1. **The tag cap moves into the database.** Once each tag edit is its own request, a handler-side count is racy. The trigger takes `for update` on the `readings` row, which is what actually serializes two concurrent adds; a bare count under MVCC does not.
-2. **`read_at` becomes nullable, keeps its meaning.** A library entry has no read date. Ordering becomes `read_at desc nulls last`, so claims stay newest-first and library entries sort last. Not a scoring input, before or after.
-3. **`notes` moves to `readings`.** Dropping it would delete what a member typed.
-4. **The backfill assumes clean data rather than gating on a pre-flight.** Verified against staging and prod on 2026-12-15: no duplicate readings for one book, no TBR entry colliding with a reading for the same book, no non-freebie reading over its challenge's `tag_cap`. The migration carries no pre-flight query. If any of those is ever false the backfill aborts and rolls back whole — a failed migration, not damaged data.
-5. **The V2 suffixes come off in the same cut.** These callables break anyway.
-6. **The backfill is written first and applied last.** Its file is step 2, so no code is written against tables whose shape nothing has exercised. It is applied immediately before the deploy that reads them — `reading_eligible_tags` and `reading_scoring_tags` stay empty until it runs, and a deploy ahead of it would show members an empty library and a zero score.
-7. **`readings_one_per_book` is its own migration, applied after that deploy.** It is the one part of the work the already-deployed code can violate, and an unmapped constraint is a 500 rather than a message. Applying it only once the code that maps it is live removes the window entirely, which splitting the file is what buys.
-8. **Every backfill statement is re-runnable.** `tbr.create` and `reading.create` keep writing the old tables until step 11 ships, so rows can appear between the migration and the deploy. The guards make a second run a no-op, so it can be run again to sweep that window. `reading_tags` → `reading_scoring_tags` guards with `where not exists` rather than `on conflict`: `reading_scoring_tags_cap` is a `before insert` trigger, so it counts before a conflict is resolved and would reject rows that were about to be discarded as duplicates.
+1. **One table, not two.** `reading_tags.is_scoring` replaces the `reading_eligible_tags`/`reading_scoring_tags` pair `0011` created. Scoring tags are a subset of eligible tags by construction — the same row — so the rule needs no composite foreign key, no carried `challenge_id`, and no enforcement. Two tables also forced a delete-then-insert for every selection change, where one table is an `update`.
+2. **The tag cap lives in the database.** Each tag edit is its own request, so a handler-side count is racy. The trigger takes `for update` on the `readings` row, which is what serializes two concurrent selections; a bare count under MVCC does not.
+3. **`read_at` is nullable and keeps its meaning.** A library entry has no read date. Ordering is `read_at desc nulls last`, so claims stay newest-first and library entries sort last. Not a scoring input.
+4. **A reading with no scoring tags is legal.** It is a candidate, which is what a TBR entry already was. `toScoringInputs` filters it out; nothing in the schema treats it specially.
+5. **The backfill assumes clean data.** Verified against staging and prod on 2026-12-15: no duplicate readings for one book, no TBR entry colliding with a reading for the same book, no non-freebie reading over its challenge's `tag_cap`. No pre-flight query. If any becomes false the backfill aborts and rolls back whole — a failed migration, not damaged data.
+6. **The backfill is written early and applied late.** Applied immediately before the deploy that reads the new shape, because `tbr_entries` rows are not readings until it runs.
+7. **`readings_one_per_book` is its own migration, applied after that deploy.** It is the one constraint already-deployed code can violate, and an unmapped constraint reaches a member as a 500.
+8. **The V2 suffixes come off in the same cut.** These callables break anyway.
 
 ## Files to change
 
-| Path                                               | Change                                        |
-| -------------------------------------------------- | --------------------------------------------- |
-| `db/migrations/<ts>_backfill_reading_tag_sets.sql` | Backfill only, re-runnable                    |
-| `db/migrations/<ts>_readings_one_per_book.sql`     | The unique constraint, applied after deploy   |
-| `db/migrations/<ts>_drop_tbr.sql`                  | Drops, after the backfill is verified in prod |
-| `functions/src/readings/store.ts`                  | `tagIds` → two sets; `update` → eight methods |
-| `functions/src/readings/present.ts`                | `commitment`, `tagBudget`, both tag sets      |
-| `functions/src/readings/handler.ts`                | Per-tag-set operations, freebie move          |
-| `functions/src/readings/validate.ts`               | Cap check leaves; distinct check stays        |
-| `functions/src/workspace/`                         | New: the private member view                  |
-| `functions/src/optimizer/`                         | New: `recommend` and `applyPlan`              |
-| `functions/src/scoring/present.ts`                 | `toScoringInputs` filters unscored readings   |
-| `functions/src/library/handler.ts`                 | Project scoring tags only                     |
-| `functions/src/common/limits.ts`                   | One limit, not two                            |
-| `functions/src/index.ts`                           | Retire 5 TBR callables, add ~11               |
-| `functions/src/tbr/`                               | Deleted at step 11                            |
-| `app/web/src/data/{readings,tbr,library,score}.ts` | Client contract                               |
+| Path                                                | Change                                   |
+| --------------------------------------------------- | ---------------------------------------- |
+| `db/migrations/20261215223539_*.sql`                | Done: `is_scoring`, triggers, drops      |
+| `db/migrations/<ts>_backfill_tbr_into_readings.sql` | TBR move, re-runnable                    |
+| `db/migrations/<ts>_readings_one_per_book.sql`      | Unique constraint, applied after deploy  |
+| `db/migrations/<ts>_drop_tbr.sql`                   | Drops `tbr_entry_tags`, `tbr_entries`    |
+| `functions/src/readings/store.ts`                   | Two tag fields, eight methods            |
+| `functions/src/readings/present.ts`                 | `commitment`, `tagBudget`, both tag sets |
+| `functions/src/readings/handler.ts`                 | Per-tag-set operations, freebie move     |
+| `functions/src/readings/validate.ts`                | Cap check leaves; distinct check stays   |
+| `functions/src/workspace/`                          | New: the private member view             |
+| `functions/src/optimizer/`                          | New: `recommend` and `applyPlan`         |
+| `functions/src/scoring/present.ts`                  | Filter readings with no scoring tags     |
+| `functions/src/library/handler.ts`                  | Project scoring tags only                |
+| `functions/src/index.ts`                            | Retire 5 TBR callables, add ~11          |
+| `functions/src/tbr/`                                | Deleted at step 6                        |
+| `app/web/src/data/{readings,tbr,library,score}.ts`  | Client contract                          |
+
+`common/limits.ts` keeps `MAX_READINGS_PER_USER` at 500; `MAX_TBR_PER_USER` goes with `tbr/`.
 
 ## Migration SQL
 
-All three new files are `YYYYMMDDHHMMSS_<name>.sql`, created by `pnpm run
-db:new <name>`, which assigns the timestamp. No new file uses the `NNNN_`
-prefix of `0001`-`0011`: added after `20261214194734_app_role.sql` it sorts
-lower and fails `--strict`.
+New files are `YYYYMMDDHHMMSS_<name>.sql` from `pnpm run db:new <name>`, which assigns the timestamp. No `NNNN_` prefix: added after a timestamp it sorts lower and fails `--strict`. Each starts `set lock_timeout = '5s'`.
 
-### 0011_reading_tag_sets.sql
+`20261215223539_reading_tags_scoring_flag.sql` is written — read it rather than a copy here.
 
-Applied. Read `db/migrations/0011_reading_tag_sets.sql`; it is merged and
-must not be edited.
+### backfill_tbr_into_readings
 
-### backfill_reading_tag_sets
-
-`lock_timeout` because the scoring-tag insert takes `for update` on every
-reading through the cap trigger. Every statement is guarded so a second run is
-a no-op — decision 8.
+Three statements, each a no-op on a second run. No trigger fires: `is_scoring` is false on every row it writes, and both cap triggers carry `when (new.is_scoring)`.
 
 ```sql
-set lock_timeout = '5s';
-
--- Every tag a reading claims today is both eligible and scoring: the claim is
--- the evidence the member judged it eligible.
-insert into reading_eligible_tags (reading_id, challenge_id, tag_id)
-select reading_id, challenge_id, tag_id from reading_tags
-    on conflict (reading_id, tag_id) do nothing;
-
--- `where not exists`, not `on conflict`: `reading_scoring_tags_cap` is a
--- `before insert` trigger, so on a re-run it would count and reject a reading
--- already at `tag_cap` before the conflict discarded the row.
-insert into reading_scoring_tags (reading_id, challenge_id, tag_id)
-select rt.reading_id, rt.challenge_id, rt.tag_id
-  from reading_tags rt
- where not exists (
-   select 1 from reading_scoring_tags s
-    where s.reading_id = rt.reading_id and s.tag_id = rt.tag_id
- );
-
--- A TBR entry becomes a reading with no scoring tags: a candidate, which is
--- what it already was. The entry's id carries over, as `tbr.promote` already
--- does, so a client holding one still resolves it.
 insert into readings (id, challenge_id, user_id, book_id, notes, read_at, created_at, updated_at)
 select e.id, e.challenge_id, e.user_id, e.book_id, e.notes, null, e.added_at, e.updated_at
   from tbr_entries e
@@ -104,12 +64,8 @@ select e.id, e.challenge_id, e.user_id, e.book_id, e.notes, null, e.added_at, e.
       and r.book_id = e.book_id
  );
 
--- Planned tags become eligible, never scoring. Joining on the book rather than
--- the id covers both cases in one statement: for a moved entry the reading id
--- equals the entry id, and for one whose book was already logged the tags land
--- on the reading that survived.
-insert into reading_eligible_tags (reading_id, challenge_id, tag_id)
-select r.id, t.challenge_id, t.tag_id
+insert into reading_tags (reading_id, tag_id, challenge_id, is_scoring)
+select r.id, t.tag_id, t.challenge_id, false
   from tbr_entry_tags t
   join tbr_entries e on e.id = t.tbr_entry_id
   join readings r
@@ -118,10 +74,6 @@ select r.id, t.challenge_id, t.tag_id
    and r.book_id = e.book_id
     on conflict (reading_id, tag_id) do nothing;
 
--- Notes from a collided entry, where the surviving reading had none. Decision
--- 4 records that no pair carries two. `r.notes is null` is also what makes
--- this idempotent; on a re-run a pair created in the write window keeps the
--- reading's notes and discards the entry's, which is the one lossy case.
 update readings r
    set notes = e.notes
   from tbr_entries e
@@ -133,66 +85,54 @@ update readings r
    and r.notes is null;
 ```
 
+The entry's id carries over, as `tbr.promote` already does, so a client holding one still resolves it. The tag join is on the book rather than the id, which covers both a moved entry and one whose book was already logged. On a re-run the notes statement keeps the reading's notes and discards the entry's — the one lossy case.
+
+`-- migrate:down` is empty: nothing distinguishes a row this wrote from one the application wrote afterwards.
+
 ### readings_one_per_book
 
-Its own file, applied only after the deploy that maps it — decision 7. The TBR
-move has to have landed first, so it cannot go earlier than the backfill
-either.
-
 ```sql
-set lock_timeout = '5s';
-
 alter table readings
   add constraint readings_one_per_book unique (challenge_id, user_id, book_id);
 ```
 
 ### drop_tbr
 
-Separate and applied only once the backfill is verified against prod data: these drops are not recoverable from the schema.
-
-```sql
-set lock_timeout = '5s';
-
-drop table tbr_entry_tags;
-drop table tbr_entries;
-drop table reading_tags;
-```
+`drop table tbr_entry_tags;` then `drop table tbr_entries;`. `reading_tags` survives — it is the permanent table.
 
 ## Ordered steps
 
-1. **0011.** Done — applied to `test_db`. The new tables are still unreferenced.
-2. **`backfill_reading_tag_sets`.** Written first, applied last — decision 6. Nothing is written against tables whose shape no migration has exercised, and `test:db` proves the statements and the trigger interaction in decision 8 before any code depends on them.
-3. **`store.ts`.** `Reading.tagIds` → `eligibleTagIds` + `scoringTagIds`. `SELECT_READINGS` cannot add a second left join — two joins to two tag tables multiply rows; use subquery aggregates. Add `addEligibleTag`, `removeEligibleTag`, `replaceEligibleTags`, `addScoringTag`, `removeScoringTag`, `replaceScoringTags`, `moveFreebie`, `applyPlan`; drop `update`. `remove` grows to three ordered deletes: scoring, eligible, reading.
-4. **`WRITE_ERRORS`.** Map `reading_scoring_tags_reading_id_challenge_id_tag_id_fkey` (not eligible), `reading_scoring_tags_cap`, `readings_freebie_cap`, `readings_one_per_book`. The triggers set `constraint` explicitly so `common/pgErrors.ts` needs no change in shape. `*.db.test.ts` is where each is proved reachable.
-5. **`applyPlan` statement order.** Clear the member's scoring rows, clear the freebie, set the new freebie, then insert scoring tags — last. Clearing the freebie after an insert trips the cap trigger on whatever the previous plan had over cap. The same order satisfies `readings_one_freebie_idx`. Iterate the plan's readings in a consistent order: the cap trigger takes `for update` per reading, so two concurrent `applyPlan` calls deadlock otherwise.
-6. **`present.ts`.** `commitment` from the two set sizes; `tagBudget` as `isFreebie ? eligible.length : min(tagCap, eligible.length)`. Both are derived per read and stored nowhere.
-7. **`handler.ts`.** One handler per store method. Each keeps `requireWritableChallenge` (`reading.write.own` + `statusAllows('readingWrite')`), `requireEditableReading` (rank comparison, rule 18 — the prototype has no admin path and proves nothing here), and its `logEvent`/`reportWriteFailure` pair. `create` takes only `bookId`. `validateReadingTags` loses the cap branch.
-8. **`scoring/present.ts`.** `toScoringInputs` filters `scoringTagIds.length > 0`. A reading with no scoring tags is not a book the score counts. This changes `totalBooks` for any existing reading that has no tags — confirm there are none in prod before shipping it.
-9. **`library/handler.ts` and `readings.leaderboard`.** Project scoring tags only. `LibraryReader.tagIds` currently carries whatever a reading holds; under two sets that would publish a member's private deliberation.
-10. **`workspace/` and `optimizer/`.** The prototype's `workspace.ts` is a service layer with no counterpart here: it splits into `workspace/handler.ts` (both tag sets, freebie, score) and `optimizer/handler.ts` (`recommend`, writing nothing; `applyPlan`). Inject the planner, defaulting to `optimizeTagPlanExactly`. `recommend` reads the chosen freebie back out of the plan — the planner signals it by assigning exactly one reading more than `tagCap`.
-11. **`index.ts` and the client.** Retire the five TBR callables, drop the V2 suffixes, add the new ones. Delete `functions/src/tbr/` and `app/web/src/data/tbr.ts`.
-12. **`readings_one_per_book`.** Written here, applied after the deploy — decision 7. Step 4 has already mapped it, so by the time it exists the live code reports it as a `DomainError`.
-13. **`drop_tbr`**, once the backfill is verified in prod.
+1. **0011.** Applied, then superseded by step 2.
+2. **`reading_tags_scoring_flag`.** Done. `is_scoring`, the two cap triggers, the freebie function rewritten, `0011`'s tables and function dropped.
+3. **The tag-shape cut.** One PR, because `Reading.tagIds` cannot be renamed in isolation: `present.ts`, `handler.ts`, `scoring/present.ts`, `library/handler.ts` and the client's zod schemas all read it, and a server that stops sending `tagIds` fails the client's parse even though both compile. Contents:
+   - **`store.ts`.** `tagIds` → `eligibleTagIds` + `scoringTagIds`, both from one left join with a second `filter (where t.is_scoring)` aggregate. Add `addEligibleTag`, `removeEligibleTag`, `replaceEligibleTags`, `addScoringTag`, `removeScoringTag`, `replaceScoringTags`, `moveFreebie`, `applyPlan`; drop `update`. Each returns the updated `Reading`, read in the same transaction. Scope on `challenge_id` + `reading_id`: ownership and rank stay in `requireEditableReading`. `create` keeps `isFreebie` and writes its tags with `is_scoring = false`. `remove` deletes `reading_tags` then `readings`.
+   - **`WRITE_ERRORS`.** Map `reading_tags_cap`, `readings_freebie_cap`, `readings_one_per_book`. `removeEligibleTag` passes its own message for `reading_tags` violations through `mapError`'s `overrides`.
+   - **`present.ts`.** `commitment` from how many tags score; `tagBudget` as `isFreebie ? eligible.length : min(tagCap, eligible.length)`. Derived per read, stored nowhere.
+   - **`handler.ts`.** One handler per store method, each keeping `requireWritableChallenge`, `requireEditableReading` (rule 18) and its `logEvent`/`reportWriteFailure` pair. `validateReadingTags` loses the cap branch.
+   - **`scoring/present.ts` and `library/handler.ts`.** Filter readings with no scoring tags out of `toScoringInputs`; project scoring tags only into `LibraryReader` and `readings.leaderboard`. Confirm no untagged readings exist in prod first — `totalBooks` changes for them.
+   - **The client.** `app/web/src/data/readings.ts`, `types/schemas.ts`, `testing/fixtures.ts`.
+4. **`backfill_tbr_into_readings`.**
+5. **`workspace/` and `optimizer/`.** `workspace/handler.ts` (both tag sets, freebie, score) and `optimizer/handler.ts` (`recommend`, writing nothing; `applyPlan`). Inject the planner, defaulting to `optimizeTagPlanExactly`. `recommend` reads the chosen freebie out of the plan — the planner signals it by assigning one reading more than `tagCap`.
+6. **`index.ts` and the TBR retirement.** Retire the five TBR callables, drop the V2 suffixes, add the new ones. Delete `functions/src/tbr/`, `app/web/src/data/tbr.ts` and `MAX_TBR_PER_USER`.
+7. **`readings_one_per_book`**, written here, applied after the deploy.
+8. **`drop_tbr`**, once the backfill is verified in prod.
 
 ## Deploy sequence
 
-Steps 2-13 all merge to `main` without changing anything a member sees. The
-order that matters is the dispatch order, per environment, staging before prod:
+Steps 3-8 merge to `main` without changing what a member sees. The order that matters is the dispatch order, staging before prod:
 
-1. **`Migrate <env>`** — applies `backfill_reading_tag_sets`. The old code is still live and does not read the new tables, so nothing changes.
-2. **`Deploy <env>`** — ships steps 3-11 together. This is the cut: reads move to the two tag sets, the TBR callables go, the V2 suffixes go.
-3. **`Migrate <env>`** — applies `readings_one_per_book`, now that the code mapping it is live.
-4. **`Migrate <env>`** — applies `drop_tbr`, once the data is verified.
+1. **`Migrate <env>`** — the scoring flag and the TBR backfill.
+2. **`Deploy <env>`** — steps 4-6 together. This is the cut.
+3. **`Migrate <env>`** — `readings_one_per_book`, now that the code mapping it is live.
+4. **`Migrate <env>`** — `drop_tbr`, once the data is verified.
 
-The write window is between 1 and 2: `tbr.create` and `reading.create` are
-still serving the old tables. Re-run the backfill at the top of 3 to sweep it —
-decision 8 is what makes that safe. Keep the gap short.
+The write window is between 1 and 2: `tbr.create` still serves `tbr_entries`. Re-run the backfill at the top of 3. Keep the gap short.
 
 ## Validation
 
-- `pnpm run test:db` after steps 1, 2, 4, 12 and 13 — it is the only thing that exercises a constraint or a trigger.
-- Run `backfill_reading_tag_sets` twice against `test_db` and assert the second run changes nothing and raises nothing. This is the decision 8 trigger interaction, and the deploy sequence depends on it.
-- A db test per invariant, each asserting the mapped `DomainError` and not just a throw: scoring a non-eligible tag; dropping an eligible tag under a scoring one; a cap-exceeding add; clearing the freebie off an over-cap reading; two readings for one book; a tag from another challenge.
-- Concurrency: two overlapping transactions each adding a scoring tag at `cap - 1`, asserting one commits and one is rejected. This is the test that justifies the trigger over a handler check — without `for update` it fails.
+- `pnpm run test:db` after steps 2, 3, 4, 7 and 8 — the only thing that exercises a trigger. An edited migration needs `docker compose down -v` first.
+- Run `backfill_tbr_into_readings` twice and assert the second run changes nothing.
+- A db test per invariant, asserting the mapped `DomainError` and not just a throw: selecting a tag past the cap; the same on a freebie reading, which succeeds; clearing the freebie off an over-cap reading; two readings for one book; a tag from another challenge.
+- Concurrency: two overlapping transactions each selecting a tag at `cap - 1`, asserting one commits and one is rejected. Without `for update` it fails.
 - Handler tests use the existing fake-repository pattern, whose methods reject unless overridden.
 - `pnpm run format`, then `pnpm run verify`.
