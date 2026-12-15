@@ -41,6 +41,13 @@ apply them to a remote; nothing runs by hand against one.
 - The target is always explicit: `-u` for the local test database,
   `-e MIGRATION_DATABASE_URL` for a remote. `DATABASE_URL` is never a migration
   target, and no script runs bare `dbmate` or wraps `up`, `drop` or `load`.
+- `DATABASE_URL` connects as `bookbingo_app`:
+  `select`/`insert`/`update`/`delete` on `public`, no DDL, no `truncate`, no
+  `schema_migrations`. `MIGRATION_DATABASE_URL` connects as Neon's owner role.
+- `20261214194734_app_role.sql` set default privileges for tables only, so a new
+  table is covered automatically and a new sequence, view or function is not —
+  grant on those in the migration that creates them.
+  `functions/src/db/privileges.db.test.ts` checks the table case.
 - A remote migration uses Neon's direct host. The `-pooler` endpoint is
   PgBouncer in transaction mode and cannot hold `--migration-lock`.
 - dbmate requires TLS unless the URL carries `sslmode=disable`, which only the
