@@ -131,6 +131,7 @@ The write window is between 1 and 2: `tbr.create` still serves `tbr_entries`. Re
 ## Validation
 
 - `pnpm run test:db` after steps 2, 3, 4, 7 and 8 — the only thing that exercises a trigger. An edited migration needs `docker compose down -v` first.
+- `pnpm run db:dump` with every migration, committed in the same change. CI's `test_db` job dumps and fails on any diff against `db/schema.sql` (#204), so a migration without its dump is a red build, not a stale file.
 - Run `backfill_tbr_into_readings` twice and assert the second run changes nothing.
 - A db test per invariant, asserting the mapped `DomainError` and not just a throw: selecting a tag past the cap; the same on a freebie reading, which succeeds; clearing the freebie off an over-cap reading; two readings for one book; a tag from another challenge.
 - Concurrency: two overlapping transactions each selecting a tag at `cap - 1`, asserting one commits and one is rejected. Without `for update` it fails.
