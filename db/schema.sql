@@ -59,10 +59,10 @@ CREATE TYPE public.membership_status AS ENUM (
 ALTER TYPE public.membership_status OWNER TO postgres;
 
 --
--- Name: reading_scoring_tags_respect_cap(); Type: FUNCTION; Schema: public; Owner: postgres
+-- Name: reading_tags_respect_cap(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
-CREATE FUNCTION public.reading_scoring_tags_respect_cap() RETURNS trigger
+CREATE FUNCTION public.reading_tags_respect_cap() RETURNS trigger
     LANGUAGE plpgsql
     SET search_path TO 'pg_catalog', 'public'
     AS $$
@@ -70,8 +70,8 @@ declare
   cap integer;
   held integer;
 begin
-  -- Null for a freebie reading: that null is the exemption. A missing reading
-  -- is unreachable here, the eligible-tags foreign key having already resolved.
+  -- `for update` serializes concurrent selections; without it both see
+  -- `held = cap - 1` under read committed and both succeed.
   select c.tag_cap into cap
     from readings r
     join challenges c on c.id = r.challenge_id
@@ -83,11 +83,12 @@ begin
   end if;
 
   select count(*) into held
-    from reading_scoring_tags where reading_id = new.reading_id;
+    from reading_tags
+   where reading_id = new.reading_id and is_scoring;
 
   if held >= cap then
     raise exception 'scoring tags exceed the challenge tag cap'
-      using errcode = '23514', constraint = 'reading_scoring_tags_cap';
+      using errcode = '23514', constraint = 'reading_tags_cap';
   end if;
 
   return new;
@@ -95,7 +96,7 @@ end;
 $$;
 
 
-ALTER FUNCTION public.reading_scoring_tags_respect_cap() OWNER TO postgres;
+ALTER FUNCTION public.reading_tags_respect_cap() OWNER TO postgres;
 
 --
 -- Name: readings_clearing_freebie_respects_cap(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -107,7 +108,8 @@ CREATE FUNCTION public.readings_clearing_freebie_respects_cap() RETURNS trigger
     AS $$
 begin
   if old.is_freebie and not new.is_freebie
-     and (select count(*) from reading_scoring_tags where reading_id = old.id)
+     and (select count(*) from reading_tags
+           where reading_id = old.id and is_scoring)
          > (select tag_cap from challenges where id = old.challenge_id)
   then
     raise exception 'reading is over the tag cap without its freebie'
@@ -223,41 +225,14 @@ CREATE TABLE public.memberships (
 ALTER TABLE public.memberships OWNER TO postgres;
 
 --
--- Name: reading_eligible_tags; Type: TABLE; Schema: public; Owner: postgres
---
-
-CREATE TABLE public.reading_eligible_tags (
-    reading_id uuid NOT NULL,
-    tag_id uuid NOT NULL,
-    challenge_id uuid NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-
-ALTER TABLE public.reading_eligible_tags OWNER TO postgres;
-
---
--- Name: reading_scoring_tags; Type: TABLE; Schema: public; Owner: postgres
---
-
-CREATE TABLE public.reading_scoring_tags (
-    reading_id uuid NOT NULL,
-    tag_id uuid NOT NULL,
-    challenge_id uuid NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-
-ALTER TABLE public.reading_scoring_tags OWNER TO postgres;
-
---
 -- Name: reading_tags; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.reading_tags (
     reading_id uuid NOT NULL,
     tag_id uuid NOT NULL,
-    challenge_id uuid NOT NULL
+    challenge_id uuid NOT NULL,
+    is_scoring boolean DEFAULT false NOT NULL
 );
 
 
@@ -420,30 +395,6 @@ ALTER TABLE ONLY public.memberships
 
 
 --
--- Name: reading_eligible_tags reading_eligible_tags_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.reading_eligible_tags
-    ADD CONSTRAINT reading_eligible_tags_pkey PRIMARY KEY (reading_id, tag_id);
-
-
---
--- Name: reading_eligible_tags reading_eligible_tags_reading_id_challenge_id_tag_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.reading_eligible_tags
-    ADD CONSTRAINT reading_eligible_tags_reading_id_challenge_id_tag_id_key UNIQUE (reading_id, challenge_id, tag_id);
-
-
---
--- Name: reading_scoring_tags reading_scoring_tags_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.reading_scoring_tags
-    ADD CONSTRAINT reading_scoring_tags_pkey PRIMARY KEY (reading_id, tag_id);
-
-
---
 -- Name: reading_tags reading_tags_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -531,20 +482,6 @@ CREATE INDEX memberships_user_status_idx ON public.memberships USING btree (user
 
 
 --
--- Name: reading_eligible_tags_tag_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX reading_eligible_tags_tag_idx ON public.reading_eligible_tags USING btree (tag_id);
-
-
---
--- Name: reading_scoring_tags_tag_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX reading_scoring_tags_tag_idx ON public.reading_scoring_tags USING btree (tag_id);
-
-
---
 -- Name: reading_tags_tag_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -601,17 +538,17 @@ CREATE INDEX tbr_entry_tags_tag_idx ON public.tbr_entry_tags USING btree (tag_id
 
 
 --
--- Name: reading_scoring_tags reading_scoring_tags_cap; Type: TRIGGER; Schema: public; Owner: postgres
+-- Name: reading_tags reading_tags_cap; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
-CREATE TRIGGER reading_scoring_tags_cap BEFORE INSERT ON public.reading_scoring_tags FOR EACH ROW EXECUTE FUNCTION public.reading_scoring_tags_respect_cap();
+CREATE TRIGGER reading_tags_cap BEFORE INSERT ON public.reading_tags FOR EACH ROW WHEN (new.is_scoring) EXECUTE FUNCTION public.reading_tags_respect_cap();
 
 
 --
--- Name: reading_scoring_tags reading_scoring_tags_cap_move; Type: TRIGGER; Schema: public; Owner: postgres
+-- Name: reading_tags reading_tags_cap_select; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
-CREATE TRIGGER reading_scoring_tags_cap_move BEFORE UPDATE OF reading_id ON public.reading_scoring_tags FOR EACH ROW WHEN ((new.reading_id IS DISTINCT FROM old.reading_id)) EXECUTE FUNCTION public.reading_scoring_tags_respect_cap();
+CREATE TRIGGER reading_tags_cap_select BEFORE UPDATE OF is_scoring ON public.reading_tags FOR EACH ROW WHEN ((new.is_scoring AND (NOT old.is_scoring))) EXECUTE FUNCTION public.reading_tags_respect_cap();
 
 
 --
@@ -683,30 +620,6 @@ ALTER TABLE ONLY public.memberships
 
 ALTER TABLE ONLY public.memberships
     ADD CONSTRAINT memberships_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE RESTRICT;
-
-
---
--- Name: reading_eligible_tags reading_eligible_tags_reading_id_challenge_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.reading_eligible_tags
-    ADD CONSTRAINT reading_eligible_tags_reading_id_challenge_id_fkey FOREIGN KEY (reading_id, challenge_id) REFERENCES public.readings(id, challenge_id) ON DELETE RESTRICT;
-
-
---
--- Name: reading_eligible_tags reading_eligible_tags_tag_id_challenge_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.reading_eligible_tags
-    ADD CONSTRAINT reading_eligible_tags_tag_id_challenge_id_fkey FOREIGN KEY (tag_id, challenge_id) REFERENCES public.tags(id, challenge_id) ON DELETE RESTRICT;
-
-
---
--- Name: reading_scoring_tags reading_scoring_tags_reading_id_challenge_id_tag_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.reading_scoring_tags
-    ADD CONSTRAINT reading_scoring_tags_reading_id_challenge_id_tag_id_fkey FOREIGN KEY (reading_id, challenge_id, tag_id) REFERENCES public.reading_eligible_tags(reading_id, challenge_id, tag_id) ON DELETE RESTRICT;
 
 
 --
@@ -828,20 +741,6 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.join_codes TO bookbingo_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.memberships TO bookbingo_app;
-
-
---
--- Name: TABLE reading_eligible_tags; Type: ACL; Schema: public; Owner: postgres
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.reading_eligible_tags TO bookbingo_app;
-
-
---
--- Name: TABLE reading_scoring_tags; Type: ACL; Schema: public; Owner: postgres
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.reading_scoring_tags TO bookbingo_app;
 
 
 --
