@@ -122,7 +122,7 @@ alter table readings
 Steps 3-8 merge to `main` without changing what a member sees. The order that matters is the dispatch order, staging before prod:
 
 1. **`Migrate <env>`** — the scoring flag and the TBR backfill.
-2. **`Deploy <env>`** — steps 4-6 together. This is the cut.
+2. **`Deploy <env>`** — steps 3, 5 and 6 together. This is the cut.
 3. **`Migrate <env>`** — `readings_one_per_book`, now that the code mapping it is live.
 4. **`Migrate <env>`** — `drop_tbr`, once the data is verified.
 
