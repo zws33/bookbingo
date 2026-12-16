@@ -2,7 +2,7 @@
 
 Delivers `docs/reading-model-intent.md` against `functions/`. Delete this file when the work ships; `prototype/reading-api/` goes with it.
 
-Status: steps 1-6 done. Steps 7-8 remain, both migrations written here and applied after the deploy.
+Status: steps 1-7 done. Step 8 remains, and must not merge before the backfill is verified in prod: `Migrate <env>` applies every pending migration, so merging `drop_tbr` early means the next dispatch drops the tables in the same run that adds the constraint.
 
 Writing a migration and applying it are separate here. The ordered steps are the writing order; `Migrate <env>` and `Deploy <env>` are `workflow_dispatch`, so `main` can carry every merged PR while production runs the old code. Application order is in **Deploy sequence**.
 
@@ -120,7 +120,7 @@ alter table readings
    - **The gate.** `requireWritableChallenge` moved from `readings/handler.ts` to `challenges/access.ts`, so both modules answer a frozen challenge identically.
    - **Ownership.** A plan covers the caller's own readings only; an id outside them is `not-found`. `store.applyPlan` scopes its tag writes on the reading, not the user, so this is the check that keeps one member out of another's selections.
 6. **`index.ts` and the TBR retirement.** Done. The five TBR callables are gone with `functions/src/tbr/` and `MAX_TBR_PER_USER`, and every surviving callable lost its `V2` suffix. On the client: `data/tbr.ts`, `hooks/useTBR.ts` and `pages/ReadingListPage.tsx` deleted, the nav entry removed, and `/c/:id/reading-list` redirects to the member's books so a bookmark does not 404. The workspace UI that replaces the page is its own change.
-7. **`readings_one_per_book`**, written here, applied after the deploy.
+7. **`readings_one_per_book`.** Done, as `20261216194648_readings_one_per_book.sql`. Applied after the deploy, and after a re-run of the backfill: the constraint is only satisfiable once a TBR entry and a reading for the same book are one row.
 8. **`drop_tbr`**, once the backfill is verified in prod.
 
 ## Deploy sequence
@@ -130,7 +130,7 @@ Steps 3-8 merge to `main` without changing what a member sees. The order that ma
 1. **`Migrate <env>`** — the scoring flag and the TBR backfill.
 2. **`Deploy <env>`** — steps 3, 5 and 6 together. This is the cut.
 3. **`Migrate <env>`** — `readings_one_per_book`, now that the code mapping it is live.
-4. **`Migrate <env>`** — `drop_tbr`, once the data is verified.
+4. **`Migrate <env>`** — `drop_tbr`, once the data is verified. It stays unmerged until then: a dispatch applies every pending migration, so an early merge would drop the tables in the same run as 3.
 
 **Dispatch 1 and 2 back to back.** The window between them is not merely stale, it is broken, because the backfill lands before the code that replaces the callables reading it:
 
