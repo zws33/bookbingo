@@ -1,22 +1,26 @@
 import { useState, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { useActiveChallenge } from '../challenge/ChallengeContext';
 import { statusAllows } from '../challenge/permissions';
-import { useReadings } from '../hooks/useReadings';
+import { useWorkspace } from '../hooks/useWorkspace';
 import { useInvalidateReadings } from '../hooks/useInvalidateReadings';
 import { useToast } from '../lib/ToastContext';
 import { createReading } from '../data/readings';
+import { recommendTagPlan } from '../data/optimizer';
+import { queryKeys } from '../lib/queryClient';
 import { BookList } from '../components/BookList';
+import { ReadingEditor } from '../components/ReadingEditor';
+import { TagPlanPreview } from '../components/TagPlanPreview';
 import { BookSearch } from '../components/BookSearch';
 import { ScoreDisplay } from '../components/ScoreDisplay';
-import { Dialog } from '../components/ui/index.js';
+import { Button, Dialog } from '../components/ui/index.js';
 import { BookForm, type BookFormData } from '../components/BookForm';
 import { log } from '@bookbingo/lib-util';
 import { createManualBook } from '../lib/createManualBook';
-import type { Book } from '../types/schemas';
+import type { Book, Reading, TagPlan, Workspace } from '../types/schemas';
 import { ReadingForm } from 'src/components/ReadingForm.js';
-import { useScore } from 'src/hooks/useScore.js';
-import { PlusIcon } from '../components/ui/icons.js';
+import { PlusIcon, SparklesIcon } from '../components/ui/icons.js';
 
 interface MyBooksPageProps {
   userId: string;
@@ -41,18 +45,37 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
       ? { kind: 'search' }
       : null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [editing, setEditing] = useState<Reading | null>(null);
+  const [plan, setPlan] = useState<TagPlan | null>(null);
+  const [isPlanning, setPlanning] = useState(false);
   const { showSuccess, showError } = useToast();
-  const {
-    readings,
-    loading: readingsLoading,
-    error: readingsError,
-  } = useReadings(challenge.id, userId);
-  const {
-    score,
-    loading: scoreLoading,
-    error: scoreError,
-  } = useScore(challenge.id, userId);
+  const { workspace, loading, error } = useWorkspace(challenge.id);
   const invalidate = useInvalidateReadings(challenge.id, userId);
+  const queryClient = useQueryClient();
+
+  const readings = workspace?.readings ?? [];
+  const freebieHolder = readings.find((reading) => reading.isFreebie);
+
+  const handleSuggest = async () => {
+    setPlanning(true);
+    try {
+      setPlan(await recommendTagPlan({ challengeId: challenge.id }));
+    } catch (err) {
+      showError('Could not work out a plan');
+      log.error('recommend tag plan', err);
+    } finally {
+      setPlanning(false);
+    }
+  };
+
+  // applyTagPlan answers with the workspace it produced, so the page shows the
+  // applied plan without a second round trip. The readings and score keys the
+  // rest of the app reads are still stale, hence the invalidate.
+  const handlePlanApplied = async (next: Workspace) => {
+    queryClient.setQueryData(queryKeys.workspace(challenge.id), next);
+    setPlan(null);
+    await invalidate();
+  };
 
   // The search callable returns the whole book, so the form renders at once.
   const handleBookSelected = useCallback((book: Book) => {
@@ -124,14 +147,36 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
   return (
     <>
       <div className="space-y-6">
-        {!scoreLoading && !scoreError && <ScoreDisplay breakdown={score} />}
+        <header>
+          <p className="text-label-caps uppercase text-primary">
+            Private workspace
+          </p>
+          <h1 className="mt-2 font-display text-headline-lg text-on-surface">
+            My Books
+          </h1>
+        </header>
+        {workspace && (
+          <ScoreDisplay
+            breakdown={workspace.score}
+            action={
+              canAddBooks && readings.length > 0 ? (
+                <Button onClick={handleSuggest} disabled={isPlanning}>
+                  <SparklesIcon className="mr-1.5 h-4 w-4" />
+                  {isPlanning ? 'Working...' : 'Suggest tiles'}
+                </Button>
+              ) : null
+            }
+          />
+        )}
         <BookList
           challengeId={challenge.id}
           userId={userId}
           readings={readings}
-          loading={readingsLoading}
-          error={readingsError}
+          loading={loading}
+          error={error}
           readOnly={!canAddBooks}
+          showCommitment
+          onEdit={canAddBooks ? setEditing : undefined}
         />
         {canAddBooks && (
           <div className="fixed right-4 bottom-20 md:hidden">
@@ -179,6 +224,31 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
           />
         )}
       </Dialog>
+      {editing && workspace && (
+        <ReadingEditor
+          challengeId={challenge.id}
+          reading={editing}
+          tags={workspace.tags}
+          tagCap={workspace.tagCap}
+          freebieHolder={
+            freebieHolder && freebieHolder.id !== editing.id
+              ? { id: freebieHolder.id, title: freebieHolder.book.title }
+              : undefined
+          }
+          onClose={() => setEditing(null)}
+          onSaved={invalidate}
+        />
+      )}
+      {plan && workspace && (
+        <TagPlanPreview
+          challengeId={challenge.id}
+          plan={plan}
+          readings={readings}
+          tags={workspace.tags}
+          onApplied={handlePlanApplied}
+          onClose={() => setPlan(null)}
+        />
+      )}
     </>
   );
 }

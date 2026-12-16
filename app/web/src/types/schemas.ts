@@ -107,6 +107,40 @@ export const ListReadingsResponseSchema = z.object({
   readings: z.array(ReadingSchema),
 });
 
+/**
+ * The member's own collection: both tag sets per reading, the vocabulary to
+ * choose from, the cap a selection answers to, and what the selection scores.
+ * Private — `listReadings` stays the view of someone else's books.
+ */
+export const WorkspaceSchema = z.object({
+  challengeId: z.string().min(1),
+  tagCap: z.number().int().positive(),
+  tags: z.array(TileSchema),
+  freebieReadingId: z.string().min(1).nullable(),
+  readings: z.array(ReadingSchema),
+  score: ScoreSchema,
+});
+export type Workspace = z.infer<typeof WorkspaceSchema>;
+
+export const TagPlanEntrySchema = z.object({
+  readingId: z.string().min(1),
+  scoringTagIds: z.array(z.string()),
+});
+export type TagPlanEntry = z.infer<typeof TagPlanEntrySchema>;
+
+/**
+ * A recommendation, written nowhere until `applyTagPlan`. `score` is what the
+ * plan would reach and `currentScore` what the selection reaches now, read in
+ * the same call so the comparison cannot straddle an edit.
+ */
+export const TagPlanSchema = z.object({
+  entries: z.array(TagPlanEntrySchema),
+  freebieReadingId: z.string().min(1).nullable(),
+  score: ScoreSchema,
+  currentScore: ScoreSchema,
+});
+export type TagPlan = z.infer<typeof TagPlanSchema>;
+
 export const LibraryReaderSchema = z.object({
   userId: z.string().min(1),
   name: z.string(),

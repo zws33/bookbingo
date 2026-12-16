@@ -1,4 +1,6 @@
 import { useTileCatalog } from '../hooks/useTileCatalog';
+import type { CommitmentChip } from '../lib/commitment';
+import { CommitmentBadge } from './CommitmentBadge';
 
 interface BookRowProps {
   bookTitle: string;
@@ -6,6 +8,7 @@ interface BookRowProps {
   tiles: string[];
   thumbnailUrl: string | null;
   isFreebie?: boolean;
+  status?: CommitmentChip | undefined;
   onClick?: () => void;
   readOnly?: boolean;
 }
@@ -18,6 +21,7 @@ export function BookRow({
   tiles,
   thumbnailUrl = null,
   isFreebie = false,
+  status,
   onClick,
   readOnly,
 }: BookRowProps) {
@@ -58,6 +62,11 @@ export function BookRow({
           {bookAuthor}
         </span>
       </div>
+      {status && (
+        <div className="shrink-0">
+          <CommitmentBadge chip={status} />
+        </div>
+      )}
       {tiles.length > 0 && (
         <div className="flex items-center gap-1 shrink-0">
           {visibleTiles.map((tile) => {

@@ -24,6 +24,11 @@ export function useInvalidateReadings(challengeId: string, userId: string) {
       queryClient.invalidateQueries({
         queryKey: queryKeys.score(challengeId, userId),
       }),
+      // The member's own page reads the workspace, which carries the same
+      // readings and score in one response.
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.workspace(challengeId),
+      }),
     ]);
   }, [queryClient, challengeId, userId]);
 }

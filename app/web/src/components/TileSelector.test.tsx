@@ -26,9 +26,9 @@ const tileButton = (name: string) => screen.getByRole('button', { name });
 function renderTileSelector(overrides: Partial<TileSelectorProps> = {}) {
   const onChange = vi.fn();
   const props: TileSelectorProps = {
+    label: 'Could count for',
     selectedTiles: [],
     onChange,
-    isFreebie: false,
     ...overrides,
   };
   const user = userEvent.setup();
@@ -39,16 +39,17 @@ function renderTileSelector(overrides: Partial<TileSelectorProps> = {}) {
 // Controlled: a real parent that owns selectedTiles, mirroring how BookForm uses
 // TileSelector. Use this to assert the UI *updates* after interaction.
 function renderControlledTileSelector(
-  overrides: { initialSelected?: string[]; isFreebie?: boolean } = {},
+  overrides: { initialSelected?: string[]; cap?: number } = {},
 ) {
-  const { initialSelected = [], isFreebie = false } = overrides;
+  const { initialSelected = [], cap = MAX_TILES_PER_BOOK } = overrides;
   function Harness() {
     const [selected, setSelected] = useState(initialSelected);
     return (
       <TileSelector
+        label="Counting"
         selectedTiles={selected}
         onChange={setSelected}
-        isFreebie={isFreebie}
+        cap={cap}
       />
     );
   }
@@ -122,46 +123,63 @@ describe('TileSelector', () => {
     });
   });
 
-  describe('the three-tile limit (non-freebie)', () => {
+  describe('the cap', () => {
     const atLimit = {
+      cap: MAX_TILES_PER_BOOK,
       selectedTiles: [TILE.reread.id, TILE.series.id, TILE.long.id],
     };
 
-    it('shows the remaining allowance in the label', () => {
-      renderTileSelector();
+    it('shows the count and the reason it gives for refusing more', () => {
+      renderTileSelector({
+        ...atLimit,
+        countLabel: `3 of ${MAX_TILES_PER_BOOK} counting`,
+        capReason: 'Deselect one first.',
+      });
 
       expect(
-        screen.getByText(`Tiles (up to ${MAX_TILES_PER_BOOK})`),
+        screen.getByText(`3 of ${MAX_TILES_PER_BOOK} counting`),
       ).toBeInTheDocument();
+      expect(screen.getByText('Deselect one first.')).toBeInTheDocument();
     });
 
-    it('disables an unselected tile once three are selected', () => {
+    it('disables an unselected tile once the cap is reached', () => {
       renderTileSelector(atLimit);
 
       expect(tileButton(TILE.short.name)).toBeDisabled();
     });
 
-    it('keeps already-selected tiles enabled at the limit so they can be deselected', () => {
+    it('keeps already-selected tiles enabled at the cap so they can be deselected', () => {
       renderTileSelector(atLimit);
 
       expect(tileButton(TILE.reread.name)).toBeEnabled();
     });
   });
 
-  describe('freebie mode', () => {
-    it('labels the selection as unlimited', () => {
-      renderTileSelector({ isFreebie: true });
-
-      expect(screen.getByText(/unlimited/i)).toBeInTheDocument();
-    });
-
-    it('keeps every tile enabled beyond three selections', () => {
+  // The eligible set has no cap: a member's private notes are not rationed.
+  describe('uncapped', () => {
+    it('keeps every tile enabled past the per-book limit', () => {
       renderTileSelector({
-        isFreebie: true,
         selectedTiles: [TILE.reread.id, TILE.series.id, TILE.long.id],
       });
 
       expect(tileButton(TILE.short.name)).toBeEnabled();
+    });
+  });
+
+  describe('a restricted option list', () => {
+    it('offers only the tiles it is given', () => {
+      renderTileSelector({ options: [TILE.series, TILE.reread] });
+
+      expect(screen.getAllByRole('button')).toHaveLength(2);
+      expect(
+        screen.queryByRole('button', { name: TILE.short.name }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('says so when there is nothing to offer', () => {
+      renderTileSelector({ options: [] });
+
+      expect(screen.getByText(/no tiles to choose from/i)).toBeInTheDocument();
     });
   });
 
@@ -179,7 +197,7 @@ describe('TileSelector', () => {
       ).toBeInTheDocument();
     });
 
-    it('disables the remaining tiles once the limit is reached by clicking', async () => {
+    it('disables the remaining tiles once the cap is reached by clicking', async () => {
       const { user } = renderControlledTileSelector();
 
       await user.click(tileButton(TILE.reread.name));
