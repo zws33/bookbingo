@@ -411,6 +411,14 @@ ALTER TABLE ONLY public.readings
 
 
 --
+-- Name: readings readings_one_per_book; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.readings
+    ADD CONSTRAINT readings_one_per_book UNIQUE (challenge_id, user_id, book_id);
+
+
+--
 -- Name: readings readings_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 

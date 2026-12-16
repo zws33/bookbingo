@@ -75,6 +75,43 @@ describe('readingRepository', () => {
       assert.equal(reading?.updatedAt, undefined);
     });
 
+    test('refuses a second reading for the same book', async () => {
+      const { userId, challengeId, bookId } = await challenge();
+      await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [],
+        isFreebie: false,
+      });
+
+      await assert.rejects(
+        repository().create(challengeId, userId, {
+          bookId,
+          eligibleTagIds: [],
+          isFreebie: false,
+        }),
+        rejectsWith('conflict'),
+      );
+    });
+
+    test('allows the same book for another member of the challenge', async () => {
+      const { pool, challengeId, bookId, userId } = await challenge();
+      const other = await seedUser(pool, { name: 'Grace' });
+      await seedMembership(pool, { challengeId, userId: other });
+      await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [],
+        isFreebie: false,
+      });
+
+      await repository().create(challengeId, other, {
+        bookId,
+        eligibleTagIds: [],
+        isFreebie: false,
+      });
+
+      assert.equal((await repository().list(challengeId, other)).length, 1);
+    });
+
     test('stores a freebie with no tags', async () => {
       const { userId, challengeId, bookId } = await challenge();
 
