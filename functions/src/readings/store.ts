@@ -510,13 +510,40 @@ export function readingRepository(db: Db = getPool()): ReadingRepository {
      * sees a reading the previous plan left over cap. Readings are visited in
      * id order because the cap trigger takes `for update` on each.
      */
+    /**
+     * Two triggers bracket the freebie, and a swap has to satisfy both:
+     * `readings_freebie_cap` refuses to clear the flag while the reading is
+     * over the cap, and `reading_tags_cap` refuses a scoring tag on a reading
+     * that is over the cap without it. So the tags of the book losing the
+     * freebie come down first, and the tags of the book gaining it go on last.
+     */
     async applyPlan(challengeId, userId, plan, freebieReadingId) {
       try {
         await inTransaction(db, async (client) => {
+          const ordered = [...plan].sort((a, b) =>
+            a.readingId < b.readingId ? -1 : a.readingId > b.readingId ? 1 : 0,
+          );
+          const incoming = ordered.filter(
+            (entry) => entry.readingId === freebieReadingId,
+          );
+          const rest = ordered.filter(
+            (entry) => entry.readingId !== freebieReadingId,
+          );
+
+          // The outgoing freebie still holds its flag here, so bringing it
+          // back under the cap is allowed.
+          for (const { readingId, scoringTagIds } of rest) {
+            await touch(client, challengeId, readingId);
+            await setScoring(client, challengeId, readingId, scoringTagIds);
+          }
+
+          // A freebie that is staying put is left alone: clearing it would
+          // trip the cap trigger on a book the plan keeps over the cap.
           await client.query(
             `update readings set is_freebie = false, updated_at = now()
-              where challenge_id = $1 and user_id = $2 and is_freebie`,
-            [challengeId, userId],
+              where challenge_id = $1 and user_id = $2 and is_freebie
+                and ($3::uuid is null or id <> $3)`,
+            [challengeId, userId, freebieReadingId],
           );
 
           if (freebieReadingId != null) {
@@ -528,10 +555,8 @@ export function readingRepository(db: Db = getPool()): ReadingRepository {
             if (rowCount === 0) throw new DomainError('not-found', GONE);
           }
 
-          const ordered = [...plan].sort((a, b) =>
-            a.readingId < b.readingId ? -1 : a.readingId > b.readingId ? 1 : 0,
-          );
-          for (const { readingId, scoringTagIds } of ordered) {
+          // Last, so the exemption is in place before the tags that need it.
+          for (const { readingId, scoringTagIds } of incoming) {
             await touch(client, challengeId, readingId);
             await setScoring(client, challengeId, readingId, scoringTagIds);
           }

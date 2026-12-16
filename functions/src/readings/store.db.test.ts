@@ -1011,6 +1011,62 @@ describe('readingRepository', () => {
       );
     });
 
+    // The book losing the freebie is over the cap until the plan brings it
+    // down, and the book gaining it goes over once it has the flag. Clearing
+    // the flag first trips `readings_freebie_cap` before either write lands.
+    test('swaps the freebie between two books that are both over the cap', async () => {
+      const { userId, challengeId, tags, first, second } = await collection();
+      const [one, two] = tags as [string, string];
+      await repository().applyPlan(
+        challengeId,
+        userId,
+        [{ readingId: first, scoringTagIds: [one, two] }],
+        first,
+      );
+
+      await repository().applyPlan(
+        challengeId,
+        userId,
+        [
+          { readingId: first, scoringTagIds: [one] },
+          { readingId: second, scoringTagIds: [one, two] },
+        ],
+        second,
+      );
+
+      const loser = await repository().get(challengeId, first);
+      const winner = await repository().get(challengeId, second);
+      assert.equal(loser?.isFreebie, false);
+      assert.deepEqual(loser?.scoringTagIds, [one]);
+      assert.equal(winner?.isFreebie, true);
+      assert.deepEqual(winner?.scoringTagIds.sort(), [one, two].sort());
+    });
+
+    test('keeps a freebie that stays put and is still over the cap', async () => {
+      const { userId, challengeId, tags, first, second } = await collection();
+      const [one, two] = tags as [string, string];
+      await repository().applyPlan(
+        challengeId,
+        userId,
+        [{ readingId: first, scoringTagIds: [one, two] }],
+        first,
+      );
+
+      await repository().applyPlan(
+        challengeId,
+        userId,
+        [
+          { readingId: first, scoringTagIds: [one, two] },
+          { readingId: second, scoringTagIds: [one] },
+        ],
+        first,
+      );
+
+      const held = await repository().get(challengeId, first);
+      assert.equal(held?.isFreebie, true);
+      assert.deepEqual(held?.scoringTagIds.sort(), [one, two].sort());
+    });
+
     test('clears a selection the plan leaves out of a reading it names', async () => {
       const { userId, challengeId, tags, first } = await collection();
       const [one] = tags as [string, string];
