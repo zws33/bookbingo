@@ -43,6 +43,7 @@ export interface LeaderboardRow {
   name: string;
   photoURL: string | null;
   score: number;
+  /** Scoring readings only, so it agrees with `score.totalBooks` on `list`. */
   bookCount: number;
 }
 
@@ -255,12 +256,13 @@ export function readingHandlers(
         .filter((member) => member.status === 'active')
         .map((member) => {
           const readings = byUser.get(member.userId) ?? [];
+          const breakdown = calculateScore(toScoringInputs(readings));
           return {
             userId: member.userId,
             name: member.name,
             photoURL: member.photoURL,
-            score: calculateScore(toScoringInputs(readings)).score,
-            bookCount: readings.length,
+            score: breakdown.score,
+            bookCount: breakdown.totalBooks,
           };
         })
         .sort((a, b) => b.score - a.score);

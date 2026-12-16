@@ -500,6 +500,41 @@ describe('readingHandlers.leaderboard', () => {
     );
   });
 
+  test('leaves a reading with nothing selected out of bookCount', async () => {
+    const rows = await handlers(
+      {
+        listByChallenge: () =>
+          Promise.resolve(
+            new Map([
+              [
+                AUTH.uid,
+                [
+                  makeReading({
+                    eligibleTagIds: ['tag-1'],
+                    scoringTagIds: ['tag-1'],
+                  }),
+                  makeReading({
+                    id: 'r2',
+                    eligibleTagIds: ['tag-2'],
+                    scoringTagIds: [],
+                  }),
+                ],
+              ],
+            ]),
+          ),
+      },
+      {
+        getMembership: membershipOf(makeMembership('member')),
+        listMembers: () => Promise.resolve([makeMember('member')]),
+      },
+    ).leaderboard(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
+
+    assert.deepEqual(
+      rows.map((row) => row.bookCount),
+      [1],
+    );
+  });
+
   test('includes a member with no readings at zero', async () => {
     const rows = await handlers(
       { listByChallenge: () => Promise.resolve(new Map()) },
