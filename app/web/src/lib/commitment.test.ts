@@ -3,16 +3,23 @@ import { makeReading, TILE } from '../testing/fixtures';
 import { commitmentChip, commitmentHint } from './commitment';
 
 describe('commitmentChip', () => {
-  // `commitment` reports `candidate` for both of the first two cases, which is
-  // why the chip reads the tag sets instead.
-  it('separates an empty library entry from a book with no claim', () => {
-    const queued = commitmentChip(
+  // Completion outranks the tag sets: an unread book cannot claim a tile, so
+  // reporting how many it counts for would be a number that never applies.
+  it('reads planned before anything the tag sets say', () => {
+    const chip = commitmentChip(
       makeReading({
-        eligibleTagIds: [],
-        scoringTagIds: [],
-        commitment: 'candidate',
+        readAt: undefined,
+        eligibleTagIds: [TILE.series.id, TILE.long.id],
+        scoringTagIds: [TILE.series.id],
+        tagBudget: 2,
       }),
     );
+
+    expect(chip).toEqual({ label: 'Planned', tone: 'planned' });
+  });
+
+  it('separates a read book with no claim from a planned one', () => {
+    const planned = commitmentChip(makeReading({ readAt: undefined }));
     const candidate = commitmentChip(
       makeReading({
         eligibleTagIds: [TILE.series.id],
@@ -21,9 +28,8 @@ describe('commitmentChip', () => {
       }),
     );
 
-    expect(queued.label).toBe('Want to read');
+    expect(planned.label).toBe('Planned');
     expect(candidate.label).toBe('Not counting yet');
-    expect(queued.label).not.toBe(candidate.label);
   });
 
   it('counts a selection against its budget', () => {
@@ -74,8 +80,11 @@ describe('commitmentChip', () => {
 
 describe('commitmentHint', () => {
   it('explains an empty state and stays quiet otherwise', () => {
+    expect(commitmentHint(makeReading({ readAt: undefined }))).toMatch(
+      /mark as read/i,
+    );
     expect(commitmentHint(makeReading({ eligibleTagIds: [] }))).toMatch(
-      /library/i,
+      /no tiles picked/i,
     );
     expect(commitmentHint(makeReading({ scoringTagIds: [] }))).toMatch(
       /no counting tiles/i,

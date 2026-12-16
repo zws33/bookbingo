@@ -47,6 +47,12 @@ export interface ReadingRepository {
     userId: string,
     fields: ReadingFields,
   ): Promise<string>;
+  /** Marks a reading read as of now, or returns it to the planned state. */
+  setCompletion(
+    challengeId: string,
+    readingId: string,
+    completed: boolean,
+  ): Promise<Reading>;
   addEligibleTag(
     challengeId: string,
     readingId: string,
@@ -331,8 +337,10 @@ export function readingRepository(db: Db = getPool()): ReadingRepository {
       try {
         return await inTransaction(db, async (client) => {
           const { rows } = await client.query<{ id: string }>(
+            // A new book is planned: logging one does not assert it was read.
+            // `setCompletion` is the only writer of `read_at`.
             `insert into readings (challenge_id, user_id, book_id, is_freebie, read_at)
-             values ($1, $2, $3, $4, now()) returning id`,
+             values ($1, $2, $3, $4, null) returning id`,
             [challengeId, userId, bookId, isFreebie],
           );
           const readingId = rows[0]?.id;
@@ -356,6 +364,18 @@ export function readingRepository(db: Db = getPool()): ReadingRepository {
           malformedId: 'You are not a member of that challenge.',
         });
       }
+    },
+
+    setCompletion(challengeId, readingId, completed) {
+      return writeTags('setCompletion', challengeId, readingId, (client) =>
+        client
+          .query(
+            `update readings set read_at = case when $3 then now() else null end
+              where challenge_id = $1 and id = $2`,
+            [challengeId, readingId, completed],
+          )
+          .then(() => undefined),
+      );
     },
 
     addEligibleTag(challengeId, readingId, tagId) {

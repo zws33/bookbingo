@@ -70,7 +70,11 @@ describe('readingRepository', () => {
         'creation records eligibility only; nothing is selected yet',
       );
       assert.equal(reading?.isFreebie, false);
-      assert.ok(reading?.readAt instanceof Date);
+      assert.equal(
+        reading?.readAt,
+        undefined,
+        'a new book is planned; marking it read is a separate act',
+      );
       assert.ok(reading?.createdAt instanceof Date);
       assert.equal(reading?.updatedAt, undefined);
     });
@@ -244,7 +248,7 @@ describe('readingRepository', () => {
   });
 
   describe('list', () => {
-    test('returns one member’s readings, newest first', async () => {
+    test('returns one member’s readings, most recently read first', async () => {
       const { pool, userId, challengeId, bookId } = await challenge();
       const older = await seedBook(pool);
       await pool.query(
@@ -252,16 +256,61 @@ describe('readingRepository', () => {
          values ($1, $2, $3, now() - interval '2 days')`,
         [challengeId, userId, older],
       );
-      await repository().create(challengeId, userId, {
-        bookId,
-        eligibleTagIds: [],
-        isFreebie: false,
-      });
+      await pool.query(
+        `insert into readings (challenge_id, user_id, book_id, read_at)
+         values ($1, $2, $3, now())`,
+        [challengeId, userId, bookId],
+      );
 
       assert.deepEqual(
         (await repository().list(challengeId, userId)).map((r) => r.bookId),
         [bookId, older],
       );
+    });
+
+    // `read_at desc nulls last`: what the member has read leads the list and
+    // what they have only planned trails it.
+    test('puts planned readings after the ones that have been read', async () => {
+      const { pool, userId, challengeId, bookId } = await challenge();
+      const read = await seedBook(pool);
+      await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [],
+        isFreebie: false,
+      });
+      await pool.query(
+        `insert into readings (challenge_id, user_id, book_id, read_at)
+         values ($1, $2, $3, now() - interval '2 days')`,
+        [challengeId, userId, read],
+      );
+
+      assert.deepEqual(
+        (await repository().list(challengeId, userId)).map((r) => r.bookId),
+        [read, bookId],
+      );
+    });
+
+    test('marks a reading read and returns it to planned', async () => {
+      const { userId, challengeId, bookId } = await challenge();
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [],
+        isFreebie: false,
+      });
+
+      const read = await repository().setCompletion(
+        challengeId,
+        readingId,
+        true,
+      );
+      assert.ok(read.readAt instanceof Date);
+
+      const planned = await repository().setCompletion(
+        challengeId,
+        readingId,
+        false,
+      );
+      assert.equal(planned.readAt, undefined);
     });
 
     test('excludes another member’s readings', async () => {

@@ -16,6 +16,7 @@ vi.mock('../data/readings', () => ({
   replaceScoringTags: vi.fn(),
   moveFreebie: vi.fn(),
   deleteReading: vi.fn(),
+  setReadingCompletion: vi.fn(),
 }));
 
 import {
@@ -23,11 +24,13 @@ import {
   moveFreebie,
   replaceEligibleTags,
   replaceScoringTags,
+  setReadingCompletion,
 } from '../data/readings';
 
 const eligibleMock = vi.mocked(replaceEligibleTags);
 const scoringMock = vi.mocked(replaceScoringTags);
 const freebieMock = vi.mocked(moveFreebie);
+const completionMock = vi.mocked(setReadingCompletion);
 const deleteMock = vi.mocked(deleteReading);
 
 // Call order across the three writes is the contract a trigger enforces, so the
@@ -40,6 +43,7 @@ beforeEach(() => {
     ['eligible', eligibleMock],
     ['scoring', scoringMock],
     ['freebie', freebieMock],
+    ['completion', completionMock],
   ] as const) {
     mock.mockReset();
     mock.mockImplementation((async () => {
@@ -202,6 +206,67 @@ describe('ReadingEditor saving', () => {
     );
     expect(onClose).not.toHaveBeenCalled();
     expect(onSaved).not.toHaveBeenCalled();
+  });
+});
+
+describe('ReadingEditor completion', () => {
+  const readCheckbox = () =>
+    screen.getByRole('checkbox', { name: /i have read this book/i });
+
+  it('hides the counting set on a planned book', () => {
+    renderEditor({ readAt: undefined, scoringTagIds: [] });
+
+    expect(readCheckbox()).not.toBeChecked();
+    expect(screen.queryByText(/counting for score/i)).toBeNull();
+  });
+
+  it('offers the counting set once the book is marked read', async () => {
+    const { user } = renderEditor({ readAt: undefined, scoringTagIds: [] });
+
+    await user.click(readCheckbox());
+
+    expect(screen.getByText(/counting for score/i)).toBeInTheDocument();
+  });
+
+  // The server refuses a claim on an unread book, so reading it is recorded
+  // first; giving a claim up is recorded before un-reading it.
+  it('marks the book read before writing tags', async () => {
+    const { user } = renderEditor({ readAt: undefined, scoringTagIds: [] });
+
+    await user.click(readCheckbox());
+    await user.click(tile(TILE.series.name, 'counting'));
+    await user.click(save());
+
+    await waitFor(() => expect(calls).toEqual(['completion', 'scoring']));
+    expect(completionMock).toHaveBeenCalledWith({
+      challengeId: 'ch-1',
+      readingId: 'reading-1',
+      completed: true,
+    });
+  });
+
+  it('clears the claim before marking the book unread', async () => {
+    const { user } = renderEditor();
+
+    await user.click(readCheckbox());
+    await user.click(save());
+
+    await waitFor(() => expect(calls).toEqual(['scoring', 'completion']));
+    expect(completionMock).toHaveBeenCalledWith({
+      challengeId: 'ch-1',
+      readingId: 'reading-1',
+      completed: false,
+    });
+  });
+
+  it('says which tiles stopped counting when the book goes back to planned', async () => {
+    const { user } = renderEditor();
+
+    await user.click(readCheckbox());
+
+    expect(
+      screen.getByText(`${TILE.series.name} stopped counting.`),
+    ).toBeInTheDocument();
   });
 });
 

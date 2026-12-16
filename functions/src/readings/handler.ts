@@ -22,6 +22,7 @@ import { DomainError } from '../common/errors.js';
 import { logEvent, logFailure, reportWriteFailure } from '../observability.js';
 import {
   isClaimed,
+  isCompleted,
   toPublicReadingDTO,
   toReadingDTO,
   type PublicReadingDTO,
@@ -36,6 +37,7 @@ import {
   MoveFreebieRequestSchema,
   ReadingTagRequestSchema,
   ReplaceReadingTagsRequestSchema,
+  SetCompletionRequestSchema,
 } from './schema.js';
 import { toScoringInputs, type ScoreDTO } from '../scoring/present.js';
 import { scoreCalculator } from '../scoring/scoreCalculator.js';
@@ -44,6 +46,18 @@ import type { TagRepository } from '../tags/store.js';
 import { validateDistinctTags } from './validate.js';
 
 const READING_GONE = 'That reading no longer exists.';
+
+const NOT_READ = 'Mark this book as read before choosing what it counts for.';
+
+const STILL_COUNTING =
+  'This book still counts toward your score. Clear its counting tiles before marking it unread.';
+
+/** Only a book the member has read may claim a tile. */
+function requireCompleted(reading: Reading): void {
+  if (!isCompleted(reading)) {
+    throw new DomainError('conflict', NOT_READ);
+  }
+}
 
 export interface LeaderboardRow {
   userId: string;
@@ -100,6 +114,7 @@ export function readingHandlers(
     operation: string,
     schema: ZodType<T>,
     write: (data: T, challenge: Challenge) => Promise<Reading>,
+    guard?: (existing: Reading) => void,
   ): Promise<ReadingDTO> {
     const { uid } = requireAuth(request, 'change a reading');
     const data = parseRequest(schema, request.data);
@@ -114,6 +129,7 @@ export function readingHandlers(
       data.readingId,
       membership,
     );
+    guard?.(existing);
 
     let reading: Reading;
     try {
@@ -338,6 +354,7 @@ export function readingHandlers(
         ReadingTagRequestSchema,
         ({ challengeId, readingId, tagId }) =>
           readingsRepo.addScoringTag(challengeId, readingId, tagId),
+        requireCompleted,
       );
     },
 
@@ -363,6 +380,39 @@ export function readingHandlers(
             readingId,
             tagIds,
           );
+        },
+        // An empty selection is always allowed: it is how a member clears a
+        // claim, including to mark the book unread again.
+        (existing) => {
+          const { tagIds } = parseRequest(
+            ReplaceReadingTagsRequestSchema,
+            request.data,
+          );
+          if (tagIds.length > 0) requireCompleted(existing);
+        },
+      );
+    },
+
+    /**
+     * Marks a book read, or returns it to the planned state. Scoring answers
+     * to this, so a reading that still counts refuses to go back: the member
+     * clears its tiles first, rather than having the claim dropped for them.
+     */
+    setCompletion(request: CallableRequest<unknown>): Promise<ReadingDTO> {
+      return editTags(
+        request,
+        'setCompletion',
+        SetCompletionRequestSchema,
+        ({ challengeId, readingId, completed }) =>
+          readingsRepo.setCompletion(challengeId, readingId, completed),
+        (existing) => {
+          const { completed } = parseRequest(
+            SetCompletionRequestSchema,
+            request.data,
+          );
+          if (!completed && existing.scoringTagIds.length > 0) {
+            throw new DomainError('conflict', STILL_COUNTING);
+          }
         },
       );
     },

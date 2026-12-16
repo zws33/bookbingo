@@ -2,7 +2,8 @@ import { cn } from '../lib/cn.js';
 import type { CommitmentChip } from '../lib/commitment';
 
 const TONE_CLASSES: Record<CommitmentChip['tone'], string> = {
-  queued: 'border-outline-variant text-on-surface-variant',
+  planned:
+    'border-outline-variant bg-surface-container text-on-surface-variant',
   idle: 'border-outline-variant text-on-surface-variant',
   partial: 'border-primary/40 text-primary',
   full: 'border-primary bg-primary text-on-primary',

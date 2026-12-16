@@ -6,7 +6,9 @@ import {
   moveFreebie,
   replaceEligibleTags,
   replaceScoringTags,
+  setReadingCompletion,
 } from '../data/readings';
+import { isCompleted } from '../lib/commitment';
 import { errorCode } from '../lib/errorCode.js';
 import { useToast } from '../lib/ToastContext';
 import type { Reading } from '../types/schemas';
@@ -47,6 +49,7 @@ export function ReadingEditor({
   const [eligible, setEligible] = useState<string[]>(reading.eligibleTagIds);
   const [counting, setCounting] = useState<string[]>(reading.scoringTagIds);
   const [isFreebie, setIsFreebie] = useState(reading.isFreebie);
+  const [completed, setCompleted] = useState(isCompleted(reading));
   const [dropped, setDropped] = useState<string[]>([]);
   const [failure, setFailure] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -79,10 +82,30 @@ export function ReadingEditor({
     }
   };
 
+  // Marking unread would strand a claim the server refuses to keep, so the
+  // selection goes first and the member sees what they gave up.
+  const handleCompletionChange = (next: boolean) => {
+    setCompleted(next);
+    if (!next && counting.length > 0) {
+      setDropped(counting.map((id) => byId.get(id)?.name ?? id));
+      setCounting([]);
+    }
+  };
+
   const handleSave = async () => {
     setIsSaving(true);
     setFailure(null);
     try {
+      const completionChanged = completed !== isCompleted(reading);
+      // Reading it comes before claiming tiles; giving the claim up comes
+      // before un-reading it. The server refuses either order inverted.
+      if (completionChanged && completed) {
+        await setReadingCompletion({
+          challengeId,
+          readingId: reading.id,
+          completed: true,
+        });
+      }
       const freebieChanged = isFreebie !== reading.isFreebie;
       // Taking the freebie first lifts the cap before the selection that needs
       // it; giving it up last keeps the reading under the cap at the moment it
@@ -106,6 +129,13 @@ export function ReadingEditor({
       }
       if (freebieChanged && !isFreebie) {
         await moveFreebie({ challengeId, readingId: null });
+      }
+      if (completionChanged && !completed) {
+        await setReadingCompletion({
+          challengeId,
+          readingId: reading.id,
+          completed: false,
+        });
       }
       await onSaved();
       showSuccess('Saved');
@@ -162,25 +192,45 @@ export function ReadingEditor({
             countLabel={`${eligible.length} picked`}
           />
 
-          <div className="rounded-lg bg-primary-container/30 p-3">
-            <TileSelector
-              label="Counting for score"
-              helperText="Only these count. Pick from the tiles above."
-              selectedTiles={counting}
-              onChange={setCounting}
-              options={eligibleTiles}
-              cap={isFreebie ? undefined : tagCap}
-              countLabel={
-                isFreebie
-                  ? `${counting.length} counting (unlimited)`
-                  : `${counting.length} of ${budget} counting`
-              }
-              capReason={
-                atCap ? 'Deselect one to count a different tile.' : undefined
-              }
-              searchable={false}
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              checked={completed}
+              onChange={(e) => handleCompletionChange(e.target.checked)}
+              disabled={isSaving}
+              className="mt-0.5 h-4 w-4 rounded-sm border-outline text-primary focus:ring-primary"
             />
-          </div>
+            <span className="text-body-sm text-on-surface">
+              I have read this book
+              <span className="block text-body-xs text-on-surface-variant">
+                {completed
+                  ? 'It can count toward your score.'
+                  : 'A planned book counts for nothing until you mark it read.'}
+              </span>
+            </span>
+          </label>
+
+          {completed && (
+            <div className="rounded-lg bg-primary-container/30 p-3">
+              <TileSelector
+                label="Counting for score"
+                helperText="Only these count. Pick from the tiles above."
+                selectedTiles={counting}
+                onChange={setCounting}
+                options={eligibleTiles}
+                cap={isFreebie ? undefined : tagCap}
+                countLabel={
+                  isFreebie
+                    ? `${counting.length} counting (unlimited)`
+                    : `${counting.length} of ${budget} counting`
+                }
+                capReason={
+                  atCap ? 'Deselect one to count a different tile.' : undefined
+                }
+                searchable={false}
+              />
+            </div>
+          )}
 
           <label className="flex items-start gap-2">
             <input

@@ -45,6 +45,7 @@ function fakeReadingRepo(
     listByChallenge: unexpected('listByChallenge'),
     get: unexpected('get'),
     create: unexpected('create'),
+    setCompletion: unexpected('setCompletion'),
     addEligibleTag: unexpected('addEligibleTag'),
     removeEligibleTag: unexpected('removeEligibleTag'),
     replaceEligibleTags: unexpected('replaceEligibleTags'),

@@ -40,6 +40,14 @@ export interface PublicReadingDTO {
 }
 
 /**
+ * A book the member has read. `read_at` carries the state: null is planned,
+ * a timestamp is read. Scoring answers to this, so it is not merely a date.
+ */
+export function isCompleted(reading: Reading): boolean {
+  return reading.readAt !== undefined;
+}
+
+/**
  * A reading with no scoring tags is a book the member is still weighing, which
  * is theirs to see and nobody else's. Callers filter on this before presenting
  * someone else's shelf.

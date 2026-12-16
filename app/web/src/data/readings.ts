@@ -20,6 +20,15 @@ export const listReadings = createCallable<
 >('listReadings', ListReadingsResponseSchema);
 
 /**
+ * Marks a book read, or returns it to the planned state. A book that still
+ * counts refuses to go back: clear its counting tiles first.
+ */
+export const setReadingCompletion = createCallable<
+  { challengeId: string; readingId: string; completed: boolean },
+  Reading
+>('setReadingCompletion', ReadingSchema);
+
+/**
  * Writes take no userId: the server uses the caller's token, so a reading is
  * written as the caller's unless their role lets them edit another member's.
  */
