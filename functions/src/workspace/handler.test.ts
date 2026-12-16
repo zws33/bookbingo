@@ -171,7 +171,11 @@ describe('workspaceHandlers.get', () => {
 
     assert.equal(workspace.challengeId, CHALLENGE_ID);
     assert.equal(workspace.tagCap, 2);
-    assert.deepEqual(workspace.tags, VOCABULARY);
+    assert.deepEqual(workspace.tags, [
+      { id: 'tag-1', name: 'One' },
+      { id: 'tag-2', name: 'Two' },
+      { id: 'tag-3', name: 'Three' },
+    ]);
     assert.equal(workspace.freebieReadingId, null);
     assert.deepEqual(workspace.readings[0]?.eligibleTagIds, ['tag-1', 'tag-2']);
     assert.deepEqual(workspace.readings[0]?.scoringTagIds, ['tag-1']);
@@ -179,6 +183,19 @@ describe('workspaceHandlers.get', () => {
     assert.equal(workspace.readings[0]?.tagBudget, 2);
     assert.equal(workspace.readings[0]?.book.title, 'Piranesi');
     assert.ok(workspace.score.score > 0);
+  });
+
+  // The client parses the response and requires `name`, so shipping a `tags`
+  // row's `label` fails every load of the page rather than one field on it.
+  test('names a vocabulary row `name`, never the stored `label`', async () => {
+    const workspace = await handlers({
+      list: () => Promise.resolve([makeReading()]),
+    }).get(makeRequest(AUTH));
+
+    for (const tag of workspace.tags) {
+      assert.equal(typeof tag.name, 'string');
+      assert.ok(!('label' in tag));
+    }
   });
 
   test('reads the caller own collection and takes no user id', async () => {
