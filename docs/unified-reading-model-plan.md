@@ -132,7 +132,13 @@ Steps 3-8 merge to `main` without changing what a member sees. The order that ma
 3. **`Migrate <env>`** — `readings_one_per_book`, now that the code mapping it is live.
 4. **`Migrate <env>`** — `drop_tbr`, once the data is verified.
 
-The write window is between 1 and 2: `tbr.create` still serves `tbr_entries`. Re-run the backfill at the top of 3. Keep the gap short.
+**Dispatch 1 and 2 back to back.** The window between them is not merely stale, it is broken, because the backfill lands before the code that replaces the callables reading it:
+
+- `tbr.promote` fails outright. It inserts a reading carrying the entry's id, which the backfill has already inserted, so it violates `readings_pkey` — unmapped in the TBR store's `WRITE_ERRORS`, so a member sees the generic failure.
+- `tbr.remove` does not stick. The entry goes; the backfilled reading stays, and the book reappears as a library entry.
+- `tbr.create` is the benign one. Re-run the backfill at the top of 3 to collect whatever it wrote.
+
+Accepted rather than fixed: making `promote` treat an existing reading for its id as `alreadyLogged` would close the window, in code step 6 deletes. A short gap is cheaper than that change.
 
 ## Validation
 
