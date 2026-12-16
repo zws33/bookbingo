@@ -5,7 +5,7 @@ import { deriveBookId, normalizeForKey } from './bookIdentity.js';
 import type { Book, BookRepository } from './store.js';
 import { toHttpsError } from './providerErrors.js';
 import {
-  CreateManualBookV2RequestSchema,
+  CreateManualBookRequestSchema,
   GetBookDetailsRequestSchema,
 } from './schema.js';
 import { ProviderError, type BookProvider } from './types.js';
@@ -102,7 +102,7 @@ export function bookHandlers(
     async createManual(request: CallableRequest<unknown>): Promise<Book> {
       const { uid } = requireAuth(request, 'add a book');
       const { title, author, thumbnailUrl } = parseRequest(
-        CreateManualBookV2RequestSchema,
+        CreateManualBookRequestSchema,
         request.data,
       );
 

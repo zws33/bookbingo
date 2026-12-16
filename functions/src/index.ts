@@ -18,8 +18,6 @@ import { scoringHandlers } from './scoring/handler.js';
 import { scoringConfigRepository } from './scoring/store.js';
 import { tagHandlers } from './tags/handler.js';
 import { tagRepository } from './tags/store.js';
-import { tbrHandlers } from './tbr/handler.js';
-import { tbrEntryRepository } from './tbr/store.js';
 import { userHandlers } from './users/handler.js';
 import { workspaceHandlers } from './workspace/handler.js';
 import { userProfileRepository } from './users/store.js';
@@ -53,7 +51,6 @@ function buildApi() {
   const tagsRepo = tagRepository();
   const booksRepo = bookRepository();
   const readingsRepo = readingRepository();
-  const tbrRepo = tbrEntryRepository();
   const usersRepo = userProfileRepository();
   const scoringConfigRepo = scoringConfigRepository();
 
@@ -89,7 +86,6 @@ function buildApi() {
       tagsRepo,
       scoringConfigRepo,
     ),
-    tbr: tbrHandlers(tbrRepo, booksRepo, challengesRepo),
     books: bookHandlers(booksRepo, bookProvider),
     users: userHandlers(usersRepo),
   };
@@ -112,7 +108,6 @@ export const submitFeedback = onCall(
   ),
 );
 
-/** No `V2` twin: it reads the catalog provider and touches no store. */
 export const searchBooks = onCall(
   { invoker: 'public' },
   callable(searchBookHandlers(bookProvider), 'Book search is unavailable.'),
@@ -229,7 +224,7 @@ export const deleteTag = onCall(
   ),
 );
 
-export const getBoardConfigV2 = onCall(
+export const getBoardConfig = onCall(
   dbBacked,
   callable(
     (request) => api().boardConfig.get(request),
@@ -237,21 +232,21 @@ export const getBoardConfigV2 = onCall(
   ),
 );
 
-export const listReadingsV2 = onCall(
+export const listReadings = onCall(
   dbBacked,
   callable(
     (request) => api().readings.list(request),
     'Failed to load readings.',
   ),
 );
-export const getLeaderboardV2 = onCall(
+export const getLeaderboard = onCall(
   dbBacked,
   callable(
     (request) => api().readings.leaderboard(request),
     'Failed to load leaderboard.',
   ),
 );
-export const createReadingV2 = onCall(
+export const createReading = onCall(
   dbBacked,
   callable(
     (request) => api().readings.create(request),
@@ -307,7 +302,7 @@ export const moveFreebie = onCall(
     'Failed to move your freebie.',
   ),
 );
-export const deleteReadingV2 = onCall(
+export const deleteReading = onCall(
   dbBacked,
   callable(
     (request) => api().readings.remove(request),
@@ -346,7 +341,7 @@ export const applyTagPlan = onCall(
   ),
 );
 
-export const getLibraryV2 = onCall(
+export const getLibrary = onCall(
   dbBacked,
   callable(
     (request) => api().library.get(request),
@@ -354,65 +349,29 @@ export const getLibraryV2 = onCall(
   ),
 );
 
-export const listMyTBRV2 = onCall(
-  dbBacked,
-  callable(
-    (request) => api().tbr.list(request),
-    'Failed to load your reading list.',
-  ),
-);
-export const createTBREntryV2 = onCall(
-  dbBacked,
-  callable(
-    (request) => api().tbr.create(request),
-    'Failed to save your reading list.',
-  ),
-);
-export const updateTBREntryV2 = onCall(
-  dbBacked,
-  callable(
-    (request) => api().tbr.update(request),
-    'Failed to save your reading list.',
-  ),
-);
-export const deleteTBREntryV2 = onCall(
-  dbBacked,
-  callable(
-    (request) => api().tbr.remove(request),
-    'Failed to save your reading list.',
-  ),
-);
-export const promoteTBREntryV2 = onCall(
-  dbBacked,
-  callable(
-    (request) => api().tbr.promote(request),
-    'Failed to save your reading.',
-  ),
-);
-
-export const fetchBookDetailsV2 = onCall(
+export const fetchBookDetails = onCall(
   dbBacked,
   callable(
     (request) => api().books.fetchDetails(request),
     'Could not load book details.',
   ),
 );
-export const createManualBookV2 = onCall(
+export const createManualBook = onCall(
   dbBacked,
   callable(
     (request) => api().books.createManual(request),
     'Failed to create book.',
   ),
 );
-export const listUsersV2 = onCall(
+export const listUsers = onCall(
   dbBacked,
   callable((request) => api().users.list(request), 'Failed to load users.'),
 );
-export const getUserProfileV2 = onCall(
+export const getUserProfile = onCall(
   dbBacked,
   callable((request) => api().users.get(request), 'Failed to load profile.'),
 );
-export const syncMyProfileV2 = onCall(
+export const syncMyProfile = onCall(
   dbBacked,
   callable((request) => api().users.sync(request), 'Failed to save profile.'),
 );
