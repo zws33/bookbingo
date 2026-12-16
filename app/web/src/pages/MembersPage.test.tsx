@@ -2,7 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderInChallenge } from '../testing/challenge-utils';
-import { makeMember, makeSummary } from '../testing/challengeFixtures';
+import {
+  makeDetail,
+  makeMember,
+  makeSummary,
+} from '../testing/challengeFixtures';
 import type { ChallengeSummary, Member } from '../types/challenges';
 import { MembersPage } from './MembersPage';
 
@@ -33,11 +37,13 @@ beforeEach(() => {
 });
 
 function resolveDetail(summary: ChallengeSummary, members: Member[]) {
-  getMock.mockResolvedValue({
-    challenge: summary.challenge,
-    members,
-    joinCode: JOIN_CODE,
-  });
+  getMock.mockResolvedValue(
+    makeDetail({
+      challenge: summary.challenge,
+      members,
+      joinCode: JOIN_CODE,
+    }),
+  );
 }
 
 function renderMembers(summary: ChallengeSummary = ACTIVE) {

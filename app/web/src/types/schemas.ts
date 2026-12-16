@@ -3,6 +3,7 @@ import {
   CHALLENGE_STATUSES,
   MEMBER_ROLES,
   MEMBERSHIP_STATUSES,
+  SCORING_ENGINES,
 } from './challenges';
 
 export const BookSearchResultSchema = z.object({
@@ -199,7 +200,19 @@ export const GetChallengeResponseSchema = z.object({
   challenge: ChallengeSchema,
   members: z.array(MemberSchema),
   joinCode: z.string().min(1),
+  scoringEngine: z.enum(SCORING_ENGINES),
 });
+
+export const TagResponseSchema = z.object({
+  id: z.string().min(1),
+  label: z.string(),
+});
+
+export const ListTagsResponseSchema = z.object({
+  tags: z.array(TagResponseSchema),
+});
+
+export const SetTagsResponseSchema = ListTagsResponseSchema;
 
 export const CreateChallengeResponseSchema = z.object({
   challengeId: z.string().min(1),
