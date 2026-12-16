@@ -1,4 +1,4 @@
-import { test, describe, before, after } from 'node:test';
+import { test, describe, beforeAll, afterAll } from 'vitest';
 import assert from 'node:assert';
 import { searchBookHandlers } from './searchHandler.js';
 import { OpenLibraryProvider } from './providers/open-library.js';
@@ -32,13 +32,13 @@ function respondWith(status: number, statusText: string) {
 describe('searchBooksHandler', () => {
   const originalFetch = global.fetch;
 
-  before(() => {
+  beforeAll(() => {
     global.fetch = (async (_: string | URL) => {
       return { ok: false, statusText: 'Not Found' } as unknown as Response;
     }) as typeof fetch;
   });
 
-  after(() => {
+  afterAll(() => {
     global.fetch = originalFetch;
   });
 

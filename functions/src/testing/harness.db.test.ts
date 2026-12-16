@@ -1,4 +1,4 @@
-import { test, describe, before, beforeEach, after } from 'node:test';
+import { test, describe, beforeAll, beforeEach, afterAll } from 'vitest';
 import assert from 'node:assert/strict';
 import { DomainError } from '../common/errors.js';
 import { toDomainError } from '../common/pgErrors.js';
@@ -47,11 +47,11 @@ describe('requireTestDatabaseUrl', () => {
 describe('the database harness', () => {
   let testDb: TestDatabase;
 
-  before(async () => {
+  beforeAll(async () => {
     testDb = await connectTestDatabase();
   });
   beforeEach(() => testDb.reset());
-  after(() => testDb.close());
+  afterAll(() => testDb.close());
 
   test('the schema is applied', async () => {
     const { rows } = await testDb.db.query<{ count: string }>(
@@ -148,11 +148,11 @@ describe('the database harness', () => {
 describe('toDomainError against real violations', () => {
   let testDb: TestDatabase;
 
-  before(async () => {
+  beforeAll(async () => {
     testDb = await connectTestDatabase();
   });
   beforeEach(() => testDb.reset());
-  after(() => testDb.close());
+  afterAll(() => testDb.close());
 
   test('maps a unique violation by its constraint name', async () => {
     const userId = await seedUser(testDb.db);

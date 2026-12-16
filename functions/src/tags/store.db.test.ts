@@ -1,4 +1,4 @@
-import { test, describe, before, beforeEach, after } from 'node:test';
+import { test, describe, beforeAll, beforeEach, afterAll } from 'vitest';
 import assert from 'node:assert/strict';
 import { DomainError } from '../common/errors.js';
 import { connectTestDatabase, type TestDatabase } from '../testing/db.js';
@@ -29,11 +29,11 @@ const rejectsWith = (kind: string) => (error: unknown) => {
 describe('tagRepository', () => {
   let testDb: TestDatabase;
 
-  before(async () => {
+  beforeAll(async () => {
     testDb = await connectTestDatabase();
   });
   beforeEach(() => testDb.reset());
-  after(() => testDb.close());
+  afterAll(() => testDb.close());
 
   const repository = () => tagRepository(testDb.db);
 

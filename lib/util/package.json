@@ -8,7 +8,7 @@
     "dist"
   ],
   "scripts": {
-    "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "test": "vitest run",
     "build": "tsc -b tsconfig.build.json"
   },
   "devDependencies": {
