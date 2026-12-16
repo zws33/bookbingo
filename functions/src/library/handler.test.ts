@@ -294,7 +294,10 @@ describe('libraryHandlers.get aggregation', () => {
             ]),
           ),
       },
-      asMember,
+      {
+        ...asMember,
+        listMembers: () => Promise.resolve([makeMember()]),
+      },
       {
         getByIds: () =>
           Promise.resolve(new Map([[PIRANESI, book(PIRANESI, 'Piranesi')]])),

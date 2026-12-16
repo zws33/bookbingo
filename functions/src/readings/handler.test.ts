@@ -363,7 +363,7 @@ describe('readingHandlers.list', () => {
   test('returns the readings with their nested book and score', async () => {
     const result = await handlers(
       { list: () => Promise.resolve([makeReading()]) },
-      { getMembership: membershipOf(makeMembership('member')) },
+      asRole('member'),
       { getByIds: () => Promise.resolve(new Map([[BOOK_ID, BOOK]])) },
     ).list(makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: AUTH.uid }));
 
@@ -392,7 +392,7 @@ describe('readingHandlers.list', () => {
             }),
           ]),
       },
-      { getMembership: membershipOf(makeMembership('member')) },
+      asRole('member'),
       { getByIds: () => Promise.resolve(new Map([[BOOK_ID, BOOK]])) },
     ).list(makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: AUTH.uid }));
 
@@ -422,6 +422,7 @@ describe('readingHandlers.list', () => {
           calls.push(userId);
           return Promise.resolve(makeMembership('member'));
         },
+        get: () => Promise.resolve(makeChallenge()),
       },
     ).list(makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: AUTH.uid }));
 
@@ -432,7 +433,7 @@ describe('readingHandlers.list', () => {
     await assert.rejects(
       handlers(
         { list: () => Promise.resolve([makeReading()]) },
-        { getMembership: membershipOf(makeMembership('member')) },
+        asRole('member'),
         { getByIds: () => Promise.resolve(new Map()) },
       ).list(
         makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: AUTH.uid }),
@@ -591,41 +592,36 @@ describe('readingHandlers.create', () => {
         },
       },
       asRole('member'),
-    ).create(makeRequest(AUTH, { ...CREATE, tagIds: ['tag-1', 'tag-2'] }));
+    ).create(
+      makeRequest(AUTH, { ...CREATE, eligibleTagIds: ['tag-1', 'tag-2'] }),
+    );
 
     assert.deepEqual(result, { readingId: READING_ID });
     assert.deepEqual(calls, [
       [
         CHALLENGE_ID,
         AUTH.uid,
-        { bookId: BOOK_ID, tagIds: ['tag-1', 'tag-2'], isFreebie: false },
+        {
+          bookId: BOOK_ID,
+          eligibleTagIds: ['tag-1', 'tag-2'],
+          isFreebie: false,
+        },
       ],
     ]);
   });
 
-  test("enforces the challenge's cap, not a constant", async () => {
-    await rejectsWith(
-      'invalid-input',
-      'A reading can use at most 1 tags unless it is a freebie.',
-      () =>
-        handlers(
-          {},
-          {
-            getMembership: membershipOf(makeMembership('member')),
-            get: () => Promise.resolve(makeChallenge('active', 1)),
-          },
-        ).create(makeRequest(AUTH, { ...CREATE, tagIds: ['tag-1', 'tag-2'] })),
-    );
-  });
-
-  test('accepts tags up to the cap', async () => {
+  // The cap bounds the scoring selection, which the `reading_tags_cap` trigger
+  // enforces. Creation records eligibility and is not bounded by it.
+  test('accepts more eligible tags than the cap', async () => {
     const result = await handlers(
       { create: () => Promise.resolve(READING_ID) },
       {
         getMembership: membershipOf(makeMembership('member')),
-        get: () => Promise.resolve(makeChallenge('active', 2)),
+        get: () => Promise.resolve(makeChallenge('active', 1)),
       },
-    ).create(makeRequest(AUTH, { ...CREATE, tagIds: ['tag-1', 'tag-2'] }));
+    ).create(
+      makeRequest(AUTH, { ...CREATE, eligibleTagIds: ['tag-1', 'tag-2'] }),
+    );
 
     assert.deepEqual(result, { readingId: READING_ID });
   });
@@ -636,18 +632,10 @@ describe('readingHandlers.create', () => {
       'A tag list cannot use the same tag twice.',
       () =>
         handlers({}, asRole('member')).create(
-          makeRequest(AUTH, { ...CREATE, tagIds: ['tag-1', 'tag-1'] }),
-        ),
-    );
-  });
-
-  test('rejects a freebie with no tags', async () => {
-    await rejectsWith(
-      'invalid-input',
-      'A freebie reading must use at least one tag.',
-      () =>
-        handlers({}, asRole('member')).create(
-          makeRequest(AUTH, { ...CREATE, tagIds: [], isFreebie: true }),
+          makeRequest(AUTH, {
+            ...CREATE,
+            eligibleTagIds: ['tag-1', 'tag-1'],
+          }),
         ),
     );
   });
@@ -659,7 +647,7 @@ describe('readingHandlers.create', () => {
     ).create(
       makeRequest(AUTH, {
         ...CREATE,
-        tagIds: ['a', 'b', 'c', 'd'],
+        eligibleTagIds: ['a', 'b', 'c', 'd'],
         isFreebie: true,
       }),
     );
