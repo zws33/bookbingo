@@ -4,11 +4,14 @@ import { parseRequest, requireAuth } from '../callable.js';
 import { MissingBookError } from '../books/errors.js';
 import { attachBooks } from '../books/join.js';
 import type { BookRepository } from '../books/store.js';
-import { denied, requireActiveMembership } from '../challenges/access.js';
+import {
+  denied,
+  requireActiveMembership,
+  requireWritableChallenge,
+} from '../challenges/access.js';
 import {
   canEditOthersReading,
   hasPermission,
-  statusAllows,
 } from '../challenges/permissions.js';
 import type {
   Challenge,
@@ -34,8 +37,6 @@ import type { ScoringConfigRepository } from '../scoring/store.js';
 import type { TagRepository } from '../tags/store.js';
 import { validateDistinctTags } from './validate.js';
 
-const READINGS_FROZEN = 'This challenge is not taking readings right now.';
-
 const READING_GONE = 'That reading no longer exists.';
 
 export interface LeaderboardRow {
@@ -54,34 +55,6 @@ export function readingHandlers(
   tagsRepo: TagRepository,
   scoringConfigRepo: ScoringConfigRepository,
 ) {
-  /**
-   * Returns the challenge rather than only gating on it: every write needs
-   * `tagCap` to validate against, and reading it separately would double the
-   * query.
-   */
-  async function requireWritableChallenge(
-    challengeId: string,
-    uid: string,
-  ): Promise<{ membership: Membership; challenge: Challenge }> {
-    const membership = await requireActiveMembership(
-      challengesRepo,
-      challengeId,
-      uid,
-    );
-    if (!hasPermission(membership.role, 'reading.write.own')) {
-      throw denied(membership, 'reading.write.own');
-    }
-
-    const challenge = await challengesRepo.get(challengeId);
-    if (!statusAllows(challenge.status, 'readingWrite')) {
-      throw new DomainError('conflict', READINGS_FROZEN, {
-        status: challenge.status,
-      });
-    }
-
-    return { membership, challenge };
-  }
-
   /**
    * Editing someone else's reading needs `reading.write.any` *and* a strictly
    * higher rank than the author (rule 18), so the author's membership is read
@@ -126,6 +99,7 @@ export function readingHandlers(
     const data = parseRequest(schema, request.data);
 
     const { membership, challenge } = await requireWritableChallenge(
+      challengesRepo,
       data.challengeId,
       uid,
     );
@@ -277,7 +251,7 @@ export function readingHandlers(
         request.data,
       );
 
-      await requireWritableChallenge(challengeId, uid);
+      await requireWritableChallenge(challengesRepo, challengeId, uid);
       validateDistinctTags(eligibleTagIds);
 
       let readingId: string;
@@ -396,6 +370,7 @@ export function readingHandlers(
       );
 
       const { membership, challenge } = await requireWritableChallenge(
+        challengesRepo,
         challengeId,
         uid,
       );
@@ -434,7 +409,11 @@ export function readingHandlers(
         request.data,
       );
 
-      const { membership } = await requireWritableChallenge(challengeId, uid);
+      const { membership } = await requireWritableChallenge(
+        challengesRepo,
+        challengeId,
+        uid,
+      );
       const reading = await requireEditableReading(
         challengeId,
         readingId,

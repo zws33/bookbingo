@@ -1,11 +1,13 @@
 import { DomainError } from '../common/errors.js';
 import {
+  hasPermission,
   statusAllows,
   type ChallengeAction,
   type Permission,
 } from './permissions.js';
 import {
   CHALLENGE_GONE,
+  type Challenge,
   type ChallengeRepository,
   type Membership,
 } from './store.js';
@@ -65,4 +67,38 @@ export async function requireStatusAllows(
   if (!statusAllows(status, action)) {
     throw new DomainError('conflict', message, { status });
   }
+}
+
+const READINGS_FROZEN = 'This challenge is not taking readings right now.';
+
+/**
+ * The gate in front of every reading write, shared by `readings/` and
+ * `optimizer/` so the two cannot answer a frozen challenge differently.
+ *
+ * Returns the challenge rather than only gating on it: every write presents a
+ * reading afterwards and needs `tagCap` to do it, and reading it separately
+ * would double the query.
+ */
+export async function requireWritableChallenge(
+  challengesRepo: ChallengeRepository,
+  challengeId: string,
+  uid: string,
+): Promise<{ membership: Membership; challenge: Challenge }> {
+  const membership = await requireActiveMembership(
+    challengesRepo,
+    challengeId,
+    uid,
+  );
+  if (!hasPermission(membership.role, 'reading.write.own')) {
+    throw denied(membership, 'reading.write.own');
+  }
+
+  const challenge = await challengesRepo.get(challengeId);
+  if (!statusAllows(challenge.status, 'readingWrite')) {
+    throw new DomainError('conflict', READINGS_FROZEN, {
+      status: challenge.status,
+    });
+  }
+
+  return { membership, challenge };
 }
