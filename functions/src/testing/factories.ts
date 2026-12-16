@@ -140,12 +140,18 @@ export async function seedReadingTag(
     readingId,
     tagId,
     challengeId,
-  }: { readingId: string; tagId: string; challengeId: string },
+    isScoring = false,
+  }: {
+    readingId: string;
+    tagId: string;
+    challengeId: string;
+    isScoring?: boolean;
+  },
 ): Promise<void> {
   await db.query(
-    `insert into reading_tags (reading_id, tag_id, challenge_id)
-     values ($1, $2, $3)`,
-    [readingId, tagId, challengeId],
+    `insert into reading_tags (reading_id, tag_id, challenge_id, is_scoring)
+     values ($1, $2, $3, $4)`,
+    [readingId, tagId, challengeId, isScoring],
   );
 }
 
