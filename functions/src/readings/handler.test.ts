@@ -49,7 +49,14 @@ function fakeReadingRepo(
     listByChallenge: unexpected('listByChallenge'),
     get: unexpected('get'),
     create: unexpected('create'),
-    update: unexpected('update'),
+    addEligibleTag: unexpected('addEligibleTag'),
+    removeEligibleTag: unexpected('removeEligibleTag'),
+    replaceEligibleTags: unexpected('replaceEligibleTags'),
+    addScoringTag: unexpected('addScoringTag'),
+    removeScoringTag: unexpected('removeScoringTag'),
+    replaceScoringTags: unexpected('replaceScoringTags'),
+    moveFreebie: unexpected('moveFreebie'),
+    applyPlan: unexpected('applyPlan'),
     remove: unexpected('remove'),
     ...overrides,
   };
@@ -190,7 +197,8 @@ function makeReading(overrides: Partial<Reading> = {}): Reading {
     id: READING_ID,
     userId: AUTH.uid,
     bookId: BOOK_ID,
-    tagIds: ['tag-1'],
+    eligibleTagIds: ['tag-1'],
+    scoringTagIds: ['tag-1'],
     isFreebie: false,
     readAt: new Date('2026-03-01T00:00:00.000Z'),
     createdAt: new Date('2026-03-01T00:00:00.000Z'),
@@ -240,10 +248,19 @@ async function rejectsWith(
 const CREATE = {
   challengeId: CHALLENGE_ID,
   bookId: BOOK_ID,
-  tagIds: ['t'],
+  eligibleTagIds: ['t'],
   isFreebie: false,
 };
-const UPDATE = { ...CREATE, readingId: READING_ID };
+const EDIT_TAGS = {
+  challengeId: CHALLENGE_ID,
+  readingId: READING_ID,
+  tagIds: ['tag-1'],
+};
+
+/** Every tag edit answers with the reading, so the book join must resolve. */
+const booksFor = (reading: Reading = makeReading()) => ({
+  getByIds: () => Promise.resolve(new Map([[reading.bookId, BOOK]])),
+});
 const DELETE = { challengeId: CHALLENGE_ID, readingId: READING_ID };
 
 const METHODS = [
@@ -269,11 +286,11 @@ const METHODS = [
       h.create(r),
   },
   {
-    name: 'update',
-    action: 'update a reading',
-    data: UPDATE,
+    name: 'replaceEligibleTags',
+    action: 'change a reading',
+    data: EDIT_TAGS,
     call: (h: ReturnType<typeof handlers>, r: CallableRequest<unknown>) =>
-      h.update(r),
+      h.replaceEligibleTags(r),
   },
   {
     name: 'remove',
@@ -352,18 +369,27 @@ describe('readingHandlers.list', () => {
 
     assert.equal(result.readings.length, 1);
     assert.deepEqual(result.readings[0]?.book, BOOK);
-    assert.deepEqual(result.readings[0]?.tagIds, ['tag-1']);
+    assert.deepEqual(result.readings[0]?.eligibleTagIds, ['tag-1']);
+    assert.deepEqual(result.readings[0]?.scoringTagIds, ['tag-1']);
+    assert.equal(result.readings[0]?.commitment, 'committed');
     assert.equal(result.readings[0]?.readAt, '2026-03-01T00:00:00.000Z');
     assert.equal(result.score.totalBooks, 1);
   });
 
-  test('scores from tag ids, so a tag counts as a tile', async () => {
+  test('scores from the scoring tags, so a tag counts as a tile', async () => {
     const result = await handlers(
       {
         list: () =>
           Promise.resolve([
-            makeReading({ tagIds: ['tag-1'] }),
-            makeReading({ id: 'r2', tagIds: ['tag-2'] }),
+            makeReading({
+              eligibleTagIds: ['tag-1'],
+              scoringTagIds: ['tag-1'],
+            }),
+            makeReading({
+              id: 'r2',
+              eligibleTagIds: ['tag-2'],
+              scoringTagIds: ['tag-2'],
+            }),
           ]),
       },
       { getMembership: membershipOf(makeMembership('member')) },
@@ -424,12 +450,30 @@ describe('readingHandlers.leaderboard', () => {
         listByChallenge: () =>
           Promise.resolve(
             new Map([
-              [AUTH.uid, [makeReading({ tagIds: ['tag-1'] })]],
+              [
+                AUTH.uid,
+                [
+                  makeReading({
+                    eligibleTagIds: ['tag-1'],
+                    scoringTagIds: ['tag-1'],
+                  }),
+                ],
+              ],
               [
                 AUTHOR,
                 [
-                  makeReading({ id: 'r2', userId: AUTHOR, tagIds: ['tag-1'] }),
-                  makeReading({ id: 'r3', userId: AUTHOR, tagIds: ['tag-2'] }),
+                  makeReading({
+                    id: 'r2',
+                    userId: AUTHOR,
+                    eligibleTagIds: ['tag-1'],
+                    scoringTagIds: ['tag-1'],
+                  }),
+                  makeReading({
+                    id: 'r3',
+                    userId: AUTHOR,
+                    eligibleTagIds: ['tag-2'],
+                    scoringTagIds: ['tag-2'],
+                  }),
                 ],
               ],
             ]),
@@ -634,15 +678,16 @@ describe('readingHandlers.create', () => {
   });
 });
 
-describe('readingHandlers.update rank rules', () => {
+describe('readingHandlers tag-edit rank rules', () => {
   const editsOwn = (role: MemberRole) =>
     handlers(
       {
         get: () => Promise.resolve(makeReading()),
-        update: () => Promise.resolve(),
+        replaceEligibleTags: () => Promise.resolve(makeReading()),
       },
       asRole(role),
-    ).update(makeRequest(AUTH, UPDATE));
+      booksFor(),
+    ).replaceEligibleTags(makeRequest(AUTH, EDIT_TAGS));
 
   for (const role of ['owner', 'admin', 'member'] as const) {
     test(`a ${role} edits their own reading`, async () => {
@@ -655,7 +700,8 @@ describe('readingHandlers.update rank rules', () => {
       handlers(
         { get: () => Promise.resolve(undefined) },
         asRole('owner'),
-      ).update(makeRequest(AUTH, UPDATE)),
+        booksFor(),
+      ).replaceEligibleTags(makeRequest(AUTH, EDIT_TAGS)),
     );
   });
 
@@ -678,7 +724,8 @@ describe('readingHandlers.update rank rules', () => {
           handlers(
             {
               get: () => Promise.resolve(makeReading({ userId: AUTHOR })),
-              update: () => Promise.resolve(),
+              replaceEligibleTags: () =>
+                Promise.resolve(makeReading({ userId: AUTHOR })),
             },
             {
               getMembership: membershipsOf({
@@ -687,7 +734,8 @@ describe('readingHandlers.update rank rules', () => {
               }),
               get: () => Promise.resolve(makeChallenge()),
             },
-          ).update(makeRequest(AUTH, UPDATE));
+            booksFor(),
+          ).replaceEligibleTags(makeRequest(AUTH, EDIT_TAGS));
 
         if (permitted) {
           await run();
@@ -711,7 +759,8 @@ describe('readingHandlers.update rank rules', () => {
             }),
             get: () => Promise.resolve(makeChallenge()),
           },
-        ).update(makeRequest(AUTH, UPDATE)),
+          booksFor(),
+        ).replaceEligibleTags(makeRequest(AUTH, EDIT_TAGS)),
       );
     });
   }
@@ -752,7 +801,10 @@ describe('readingHandlers.remove', () => {
   test('does not validate tags', async () => {
     await handlers(
       {
-        get: () => Promise.resolve(makeReading({ tagIds: ['x', 'x'] })),
+        get: () =>
+          Promise.resolve(
+            makeReading({ eligibleTagIds: ['x', 'x'], scoringTagIds: ['x'] }),
+          ),
         remove: () => Promise.resolve(),
       },
       asRole('member'),

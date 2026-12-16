@@ -35,7 +35,14 @@ function fakeReadingRepo(
     listByChallenge: unexpected('listByChallenge'),
     get: unexpected('get'),
     create: unexpected('create'),
-    update: unexpected('update'),
+    addEligibleTag: unexpected('addEligibleTag'),
+    removeEligibleTag: unexpected('removeEligibleTag'),
+    replaceEligibleTags: unexpected('replaceEligibleTags'),
+    addScoringTag: unexpected('addScoringTag'),
+    removeScoringTag: unexpected('removeScoringTag'),
+    replaceScoringTags: unexpected('replaceScoringTags'),
+    moveFreebie: unexpected('moveFreebie'),
+    applyPlan: unexpected('applyPlan'),
     remove: unexpected('remove'),
     ...overrides,
   };
@@ -126,7 +133,8 @@ function makeReading(overrides: Partial<Reading> = {}): Reading {
     id: 'reading-1',
     userId: AUTH.uid,
     bookId: PIRANESI,
-    tagIds: ['tag-1'],
+    eligibleTagIds: ['tag-1'],
+    scoringTagIds: ['tag-1'],
     isFreebie: false,
     readAt: new Date('2026-03-01T00:00:00.000Z'),
     createdAt: new Date('2026-03-01T00:00:00.000Z'),
@@ -223,14 +231,15 @@ describe('libraryHandlers.get aggregation', () => {
         listByChallenge: () =>
           Promise.resolve(
             new Map([
-              [AUTH.uid, [makeReading({ tagIds: ['tag-1'] })]],
+              [AUTH.uid, [makeReading({ scoringTagIds: ['tag-1'] })]],
               [
                 OTHER,
                 [
                   makeReading({
                     id: 'r2',
                     userId: OTHER,
-                    tagIds: ['tag-2', 'tag-1'],
+                    eligibleTagIds: ['tag-2', 'tag-1'],
+                    scoringTagIds: ['tag-2', 'tag-1'],
                   }),
                 ],
               ],
@@ -265,6 +274,35 @@ describe('libraryHandlers.get aggregation', () => {
         tagIds: ['tag-2', 'tag-1'],
       },
     ]);
+  });
+
+  test('publishes scoring tags only, never the eligible set', async () => {
+    const books = await handlers(
+      {
+        listByChallenge: () =>
+          Promise.resolve(
+            new Map([
+              [
+                AUTH.uid,
+                [
+                  makeReading({
+                    eligibleTagIds: ['tag-1', 'tag-private'],
+                    scoringTagIds: ['tag-1'],
+                  }),
+                ],
+              ],
+            ]),
+          ),
+      },
+      asMember,
+      {
+        getByIds: () =>
+          Promise.resolve(new Map([[PIRANESI, book(PIRANESI, 'Piranesi')]])),
+      },
+    ).get(makeRequest(AUTH));
+
+    assert.deepEqual(books[0]?.uniqueTagIds, ['tag-1']);
+    assert.deepEqual(books[0]?.readers[0]?.tagIds, ['tag-1']);
   });
 
   test('sorts by title', async () => {

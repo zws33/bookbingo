@@ -15,7 +15,7 @@ export function BingoBoard({ readings }: BingoBoardProps) {
   const tileReadingCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const reading of readings) {
-      for (const tileId of reading.tagIds) {
+      for (const tileId of reading.scoringTagIds) {
         map.set(tileId, (map.get(tileId) ?? 0) + 1);
       }
     }
@@ -25,7 +25,7 @@ export function BingoBoard({ readings }: BingoBoardProps) {
   const selectedTile = selectedTileId ? getTileById(selectedTileId) : null;
   const selectedBooks = useMemo(() => {
     if (!selectedTileId) return [];
-    return readings.filter((r) => r.tagIds.includes(selectedTileId));
+    return readings.filter((r) => r.scoringTagIds.includes(selectedTileId));
   }, [readings, selectedTileId]);
 
   return (

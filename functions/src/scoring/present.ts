@@ -26,9 +26,12 @@ export function toScoreDTO(breakdown: ScoreBreakdown): ScoreDTO {
   };
 }
 
+/** A reading with nothing selected is a candidate, not a book the score counts. */
 export function toScoringInputs(readings: Reading[]): ScoringInput[] {
-  return readings.map((reading) => ({
-    tags: reading.tagIds,
-    isFreebie: reading.isFreebie,
-  }));
+  return readings
+    .filter((reading) => reading.scoringTagIds.length > 0)
+    .map((reading) => ({
+      tags: reading.scoringTagIds,
+      isFreebie: reading.isFreebie,
+    }));
 }

@@ -8,10 +8,7 @@ import { hasPermission, statusAllows } from '../challenges/permissions.js';
 import type { Challenge, ChallengeRepository } from '../challenges/store.js';
 import { DomainError } from '../common/errors.js';
 import { logEvent, logFailure, reportWriteFailure } from '../observability.js';
-import {
-  validateDistinctTags,
-  validateReadingTags,
-} from '../readings/validate.js';
+import { validateDistinctTags } from '../readings/validate.js';
 import { toTBREntryDTO, type TBREntryDTO } from './present.js';
 import type {
   PromotionOutcome,
@@ -208,12 +205,8 @@ export function tbrHandlers(
         request.data,
       );
 
-      const challenge = await requireWritableChallenge(
-        challengeId,
-        uid,
-        READINGS_FROZEN,
-      );
-      validateReadingTags(tagIds, isFreebie, challenge.tagCap);
+      await requireWritableChallenge(challengeId, uid, READINGS_FROZEN);
+      validateDistinctTags(tagIds);
 
       let outcome: PromotionOutcome;
       try {

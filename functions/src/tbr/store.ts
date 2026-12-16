@@ -289,8 +289,8 @@ export function tbrEntryRepository(db: Db = getPool()): TBREntryRepository {
 
           for (const tagId of tagIds) {
             await client.query(
-              `insert into reading_tags (reading_id, tag_id, challenge_id)
-               values ($1, $2, $3)`,
+              `insert into reading_tags (reading_id, tag_id, challenge_id, is_scoring)
+               values ($1, $2, $3, false)`,
               [tbrId, tagId, challengeId],
             );
           }
