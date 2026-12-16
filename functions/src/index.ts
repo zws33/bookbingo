@@ -11,6 +11,7 @@ import { challengeRepository } from './challenges/store.js';
 import { boardConfigHandlers } from './config/handler.js';
 import { GITHUB_API_URL, submitFeedbackHandler } from './feedback/handler.js';
 import { libraryHandlers } from './library/handler.js';
+import { optimizerHandlers } from './optimizer/handler.js';
 import { readingHandlers } from './readings/handler.js';
 import { readingRepository } from './readings/store.js';
 import { scoringHandlers } from './scoring/handler.js';
@@ -20,6 +21,7 @@ import { tagRepository } from './tags/store.js';
 import { tbrHandlers } from './tbr/handler.js';
 import { tbrEntryRepository } from './tbr/store.js';
 import { userHandlers } from './users/handler.js';
+import { workspaceHandlers } from './workspace/handler.js';
 import { userProfileRepository } from './users/store.js';
 
 // Caps the blast radius of a runaway caller rather than the traffic: nothing
@@ -73,6 +75,20 @@ function buildApi() {
       scoringConfigRepo,
     ),
     library: libraryHandlers(readingsRepo, booksRepo, challengesRepo),
+    workspace: workspaceHandlers(
+      readingsRepo,
+      booksRepo,
+      challengesRepo,
+      tagsRepo,
+      scoringConfigRepo,
+    ),
+    optimizer: optimizerHandlers(
+      readingsRepo,
+      booksRepo,
+      challengesRepo,
+      tagsRepo,
+      scoringConfigRepo,
+    ),
     tbr: tbrHandlers(tbrRepo, booksRepo, challengesRepo),
     books: bookHandlers(booksRepo, bookProvider),
     users: userHandlers(usersRepo),
@@ -304,6 +320,29 @@ export const getScore = onCall(
   callable(
     (request) => api().scoring.get(request),
     'Could not load that score.',
+  ),
+);
+
+export const getWorkspace = onCall(
+  dbBacked,
+  callable(
+    (request) => api().workspace.get(request),
+    'Failed to load your workspace.',
+  ),
+);
+
+export const recommendTagPlan = onCall(
+  dbBacked,
+  callable(
+    (request) => api().optimizer.recommend(request),
+    'Failed to plan your tags.',
+  ),
+);
+export const applyTagPlan = onCall(
+  dbBacked,
+  callable(
+    (request) => api().optimizer.apply(request),
+    'Failed to apply the tag plan.',
   ),
 );
 

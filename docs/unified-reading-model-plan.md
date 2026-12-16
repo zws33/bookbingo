@@ -2,7 +2,7 @@
 
 Delivers `docs/reading-model-intent.md` against `functions/`. Delete this file when the work ships; `prototype/reading-api/` goes with it.
 
-Status: steps 1-2 done against `test_db`. The optimizer in `functions/src/domain/` is still unwired — see `docs/scoring-model.md` for what its search depends on.
+Status: steps 1-5 done against `test_db`. Steps 6-8 remain: the TBR retirement, the V2 suffixes, and the two migrations applied after the deploy.
 
 Writing a migration and applying it are separate here. The ordered steps are the writing order; `Migrate <env>` and `Deploy <env>` are `workflow_dispatch`, so `main` can carry every merged PR while production runs the old code. Application order is in **Deploy sequence**.
 
@@ -23,23 +23,24 @@ Collapse `readings` and `tbr_entries` into one entity whose tags carry a scoring
 
 ## Files to change
 
-| Path                                                | Change                                   |
-| --------------------------------------------------- | ---------------------------------------- |
-| `db/migrations/20261215223539_*.sql`                | Done: `is_scoring`, triggers, drops      |
-| `db/migrations/<ts>_backfill_tbr_into_readings.sql` | TBR move, re-runnable                    |
-| `db/migrations/<ts>_readings_one_per_book.sql`      | Unique constraint, applied after deploy  |
-| `db/migrations/<ts>_drop_tbr.sql`                   | Drops `tbr_entry_tags`, `tbr_entries`    |
-| `functions/src/readings/store.ts`                   | Two tag fields, eight methods            |
-| `functions/src/readings/present.ts`                 | `commitment`, `tagBudget`, both tag sets |
-| `functions/src/readings/handler.ts`                 | Per-tag-set operations, freebie move     |
-| `functions/src/readings/validate.ts`                | Cap check leaves; distinct check stays   |
-| `functions/src/workspace/`                          | New: the private member view             |
-| `functions/src/optimizer/`                          | New: `recommend` and `applyPlan`         |
-| `functions/src/scoring/present.ts`                  | Filter readings with no scoring tags     |
-| `functions/src/library/handler.ts`                  | Project scoring tags only                |
-| `functions/src/index.ts`                            | Retire 5 TBR callables, add ~11          |
-| `functions/src/tbr/`                                | Deleted at step 6                        |
-| `app/web/src/data/{readings,tbr,library,score}.ts`  | Client contract                          |
+| Path                                               | Change                                  |
+| -------------------------------------------------- | --------------------------------------- |
+| `db/migrations/20261215223539_*.sql`               | Done: `is_scoring`, triggers, drops     |
+| `20261216180153_backfill_tbr_into_readings.sql`    | Done: TBR move, re-runnable             |
+| `db/migrations/<ts>_readings_one_per_book.sql`     | Unique constraint, applied after deploy |
+| `db/migrations/<ts>_drop_tbr.sql`                  | Drops `tbr_entry_tags`, `tbr_entries`   |
+| `functions/src/readings/store.ts`                  | Done: two tag fields, eight methods     |
+| `functions/src/readings/present.ts`                | Done: `commitment`, `tagBudget`         |
+| `functions/src/readings/handler.ts`                | Done: per-tag-set operations            |
+| `functions/src/readings/validate.ts`               | Done: cap check gone, distinct stays    |
+| `functions/src/workspace/`                         | Done: the private member view           |
+| `functions/src/optimizer/`                         | Done: `recommend` and `apply`           |
+| `functions/src/challenges/access.ts`               | Done: the shared reading-write gate     |
+| `functions/src/scoring/present.ts`                 | Done: candidates filtered out           |
+| `functions/src/library/handler.ts`                 | Done: scoring tags only                 |
+| `functions/src/index.ts`                           | Retire 5 TBR callables, drop V2         |
+| `functions/src/tbr/`                               | Deleted at step 6                       |
+| `app/web/src/data/{readings,tbr,library,score}.ts` | Client contract                         |
 
 `common/limits.ts` keeps `MAX_READINGS_PER_USER` at 500; `MAX_TBR_PER_USER` goes with `tbr/`.
 
@@ -112,8 +113,12 @@ alter table readings
    - **`scoring/present.ts` and `library/handler.ts`.** Filter readings with no scoring tags out of `toScoringInputs`; project scoring tags only into `LibraryReader` and `readings.leaderboard`. Confirm no untagged readings exist in prod first — `totalBooks` changes for them.
    - **`index.ts`.** Register a callable per new handler and drop `updateReadingV2`, whose handler is gone. New names carry no suffix — only the four surviving V2 callables do, until step 6.
    - **The client.** `app/web/src/data/readings.ts`, `types/schemas.ts`, `testing/fixtures.ts`.
-4. **`backfill_tbr_into_readings`.**
-5. **`workspace/` and `optimizer/`.** `workspace/handler.ts` (both tag sets, freebie, score) and `optimizer/handler.ts` (`recommend`, writing nothing; `applyPlan`). Inject the planner, defaulting to `optimizeTagPlanExactly`. `recommend` reads the chosen freebie out of the plan — the planner signals it by assigning one reading more than `tagCap`.
+4. **`backfill_tbr_into_readings`.** Done, carrying no DDL: `0011` already made `read_at` nullable and added `readings.notes`.
+5. **`workspace/` and `optimizer/`.** Done, as `getWorkspace`, `recommendTagPlan` and `applyTagPlan`.
+   - **`workspace/`.** `get` returns the caller's own readings with both tag sets, the vocabulary, `tagCap`, the freebie and the score. No `userId` parameter: the eligible set is private, and `readings.list` stays the view of someone else's collection.
+   - **`optimizer/`.** `recommend` writes nothing and returns the plan beside the current score; `apply` writes it through `readings.applyPlan` and returns the resulting workspace. The planner is injected, defaulting to `optimizeTagPlanExactly`. The freebie is read out of the plan — the planner signals it by assigning one reading more than `tagCap`. An empty vocabulary or no eligible tag anywhere returns an empty plan rather than reaching the planner, whose bounds call both corrupt.
+   - **The gate.** `requireWritableChallenge` moved from `readings/handler.ts` to `challenges/access.ts`, so both modules answer a frozen challenge identically.
+   - **Ownership.** A plan covers the caller's own readings only; an id outside them is `not-found`. `store.applyPlan` scopes its tag writes on the reading, not the user, so this is the check that keeps one member out of another's selections.
 6. **`index.ts` and the TBR retirement.** Retire the five TBR callables, drop the V2 suffixes, add the new ones. Delete `functions/src/tbr/`, `app/web/src/data/tbr.ts` and `MAX_TBR_PER_USER`.
 7. **`readings_one_per_book`**, written here, applied after the deploy.
 8. **`drop_tbr`**, once the backfill is verified in prod.
@@ -133,7 +138,7 @@ The write window is between 1 and 2: `tbr.create` still serves `tbr_entries`. Re
 
 - `pnpm run test:db` after steps 2, 3, 4, 7 and 8 — the only thing that exercises a trigger. An edited migration needs `docker compose down -v` first.
 - `pnpm run db:dump` with every migration, committed in the same change. CI's `test_db` job dumps and fails on any diff against `db/schema.sql` (#204), so a migration without its dump is a red build, not a stale file.
-- Run `backfill_tbr_into_readings` twice and assert the second run changes nothing.
+- Run `backfill_tbr_into_readings` twice and assert the second run changes nothing. `functions/src/db/backfillTbr.db.test.ts` runs the migration file itself rather than a copy.
 - A db test per invariant, asserting the mapped `DomainError` and not just a throw: selecting a tag past the cap; the same on a freebie reading, which succeeds; clearing the freebie off an over-cap reading; two readings for one book; a tag from another challenge.
 - Concurrency: two overlapping transactions each selecting a tag at `cap - 1`, asserting one commits and one is rejected. Without `for update` it fails.
 - Handler tests use the existing fake-repository pattern, whose methods reject unless overridden.
