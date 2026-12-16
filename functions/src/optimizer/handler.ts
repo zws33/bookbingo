@@ -14,6 +14,7 @@ import { DomainError } from '../common/errors.js';
 import { optimizeTagPlanExactly } from '../domain/optimizerFlow.js';
 import type { TagPlanner } from '../domain/tagPlan.js';
 import { logEvent, logFailure, reportWriteFailure } from '../observability.js';
+import { isCompleted } from '../readings/present.js';
 import type { Reading, ReadingRepository } from '../readings/store.js';
 import { validateDistinctTags } from '../readings/validate.js';
 import { toScoringInputs } from '../scoring/present.js';
@@ -39,13 +40,18 @@ const READING_GONE = 'That reading no longer exists.';
  * `list`, whose order is fixed by the query. A reading with no eligible tags
  * has nothing to assign and is left out — including it would only widen the
  * plan with empty entries.
+ *
+ * A planned book is left out too: it cannot hold a scoring tag, so proposing
+ * one would be a plan the member could not apply.
  */
 function toCandidates(
   readings: readonly Reading[],
 ): Map<string, ReadonlySet<string>> {
   return new Map(
     readings
-      .filter((reading) => reading.eligibleTagIds.length > 0)
+      .filter(
+        (reading) => isCompleted(reading) && reading.eligibleTagIds.length > 0,
+      )
       .map((reading) => [reading.id, new Set(reading.eligibleTagIds)]),
   );
 }
@@ -68,6 +74,7 @@ export function optimizerHandlers(
     freebieReadingId: string | null,
     own: readonly Reading[],
   ): void {
+    const byId = new Map(own.map((reading) => [reading.id, reading]));
     const ownIds = new Set(own.map((reading) => reading.id));
     const seen = new Set<string>();
     for (const { readingId, scoringTagIds } of entries) {
@@ -78,8 +85,17 @@ export function optimizerHandlers(
         );
       }
       seen.add(readingId);
-      if (!ownIds.has(readingId)) {
+      const reading = byId.get(readingId);
+      if (!reading) {
         throw new DomainError('not-found', READING_GONE);
+      }
+      // `toCandidates` never proposes a planned book, so this catches a plan
+      // the caller assembled rather than one we returned.
+      if (scoringTagIds.length > 0 && !isCompleted(reading)) {
+        throw new DomainError(
+          'conflict',
+          'A book you have not read yet cannot count toward your score.',
+        );
       }
       validateDistinctTags(scoringTagIds);
     }

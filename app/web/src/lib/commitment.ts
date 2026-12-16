@@ -1,24 +1,28 @@
 import type { Reading } from '../types/schemas';
 
-export type CommitmentTone = 'queued' | 'idle' | 'partial' | 'full';
+export type CommitmentTone = 'planned' | 'idle' | 'partial' | 'full';
 
 export interface CommitmentChip {
   label: string;
   tone: CommitmentTone;
 }
 
+export function isCompleted(reading: { readAt?: Date | undefined }): boolean {
+  return reading.readAt !== undefined;
+}
+
 /**
- * `commitment` reports `candidate` both for a book with nothing recorded
- * against it and for one with eligible tiles but no claim. The two are
- * different places in the member's pipeline, so the chip separates them on
- * `eligibleTagIds` rather than reading `commitment`.
+ * Completion comes first because scoring answers to it: an unread book cannot
+ * claim a tile, whatever its eligible set says. Below that, the two tag sets
+ * place the reading on the gradient from read to claimed.
  */
 export function commitmentChip(reading: Reading): CommitmentChip {
+  if (!isCompleted(reading)) {
+    return { label: 'Planned', tone: 'planned' };
+  }
+
   const counting = reading.scoringTagIds.length;
 
-  if (reading.eligibleTagIds.length === 0) {
-    return { label: 'Want to read', tone: 'queued' };
-  }
   if (reading.isFreebie) {
     return {
       label: `${counting} counting (unlimited)`,
@@ -36,7 +40,8 @@ export function commitmentChip(reading: Reading): CommitmentChip {
 
 /** Sits under the title on a card, where the chip alone is too terse. */
 export function commitmentHint(reading: Reading): string | undefined {
-  if (reading.eligibleTagIds.length === 0) return 'Queued in your library';
+  if (!isCompleted(reading)) return 'Mark as read to count it';
+  if (reading.eligibleTagIds.length === 0) return 'No tiles picked yet';
   if (reading.scoringTagIds.length === 0) return 'No counting tiles assigned';
   return undefined;
 }

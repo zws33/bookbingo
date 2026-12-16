@@ -50,6 +50,7 @@ const CALLABLES = [
   'searchBooks',
   'setChallengeStatus',
   'setMemberRole',
+  'setReadingCompletion',
   'setTags',
   'submitFeedback',
   'syncMyProfile',

@@ -33,3 +33,8 @@ export const ReplaceReadingTagsRequestSchema = ReadingRef.extend({
 export const MoveFreebieRequestSchema = ChallengeRef.extend({
   readingId: z.string().trim().min(1).nullable(),
 });
+
+/** False returns the reading to the planned state. */
+export const SetCompletionRequestSchema = ReadingRef.extend({
+  completed: z.boolean(),
+});

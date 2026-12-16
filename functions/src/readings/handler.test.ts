@@ -49,6 +49,7 @@ function fakeReadingRepo(
     listByChallenge: unexpected('listByChallenge'),
     get: unexpected('get'),
     create: unexpected('create'),
+    setCompletion: unexpected('setCompletion'),
     addEligibleTag: unexpected('addEligibleTag'),
     removeEligibleTag: unexpected('removeEligibleTag'),
     replaceEligibleTags: unexpected('replaceEligibleTags'),
@@ -192,7 +193,18 @@ function makeMember(
   };
 }
 
-function makeReading(overrides: Partial<Reading> = {}): Reading {
+// `readAt` is widened so a test can state the planned case as `undefined`,
+// which `exactOptionalPropertyTypes` otherwise refuses.
+function makeReading(
+  overrides: Omit<Partial<Reading>, 'readAt'> & {
+    readAt?: Date | undefined;
+  } = {},
+): Reading {
+  const { readAt, ...rest } = overrides;
+  // No destructuring default: it would fire on an explicit `undefined`, which
+  // is exactly how a test states the planned case.
+  const resolved =
+    'readAt' in overrides ? readAt : new Date('2026-03-01T00:00:00.000Z');
   return {
     id: READING_ID,
     userId: AUTH.uid,
@@ -200,9 +212,9 @@ function makeReading(overrides: Partial<Reading> = {}): Reading {
     eligibleTagIds: ['tag-1'],
     scoringTagIds: ['tag-1'],
     isFreebie: false,
-    readAt: new Date('2026-03-01T00:00:00.000Z'),
     createdAt: new Date('2026-03-01T00:00:00.000Z'),
-    ...overrides,
+    ...(resolved === undefined ? {} : { readAt: resolved }),
+    ...rest,
   };
 }
 
@@ -369,10 +381,48 @@ describe('readingHandlers.list', () => {
 
     assert.equal(result.readings.length, 1);
     assert.deepEqual(result.readings[0]?.book, BOOK);
-    assert.deepEqual(result.readings[0]?.eligibleTagIds, ['tag-1']);
     assert.deepEqual(result.readings[0]?.scoringTagIds, ['tag-1']);
-    assert.equal(result.readings[0]?.commitment, 'committed');
     assert.equal(result.readings[0]?.readAt, '2026-03-01T00:00:00.000Z');
+    assert.equal(result.score.totalBooks, 1);
+  });
+
+  // The eligible set is the member's own working judgment. It belongs to the
+  // workspace, which serves one member only.
+  test('carries no eligible set, commitment or budget', async () => {
+    const result = await handlers(
+      { list: () => Promise.resolve([makeReading()]) },
+      asRole('member'),
+      { getByIds: () => Promise.resolve(new Map([[BOOK_ID, BOOK]])) },
+    ).list(makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: AUTH.uid }));
+
+    const reading = result.readings[0];
+    assert.ok(reading);
+    assert.ok(!('eligibleTagIds' in reading));
+    assert.ok(!('commitment' in reading));
+    assert.ok(!('tagBudget' in reading));
+  });
+
+  test('leaves out a reading that has claimed no tags', async () => {
+    const result = await handlers(
+      {
+        list: () =>
+          Promise.resolve([
+            makeReading({ id: 'claimed', scoringTagIds: ['tag-1'] }),
+            makeReading({
+              id: 'weighing',
+              eligibleTagIds: ['tag-1'],
+              scoringTagIds: [],
+            }),
+          ]),
+      },
+      asRole('member'),
+      { getByIds: () => Promise.resolve(new Map([[BOOK_ID, BOOK]])) },
+    ).list(makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: AUTH.uid }));
+
+    assert.deepEqual(
+      result.readings.map((reading) => reading.id),
+      ['claimed'],
+    );
     assert.equal(result.score.totalBooks, 1);
   });
 
@@ -832,5 +882,114 @@ describe('readingHandlers.remove', () => {
       },
       asRole('member'),
     ).remove(makeRequest(AUTH, DELETE));
+  });
+});
+
+describe('reading completion', () => {
+  const planned = () => makeReading({ readAt: undefined, scoringTagIds: [] });
+
+  test('a planned book refuses a scoring tag', async () => {
+    await assert.rejects(
+      handlers(
+        { get: () => Promise.resolve(planned()) },
+        asRole('member'),
+      ).addScoringTag(
+        makeRequest(AUTH, {
+          challengeId: CHALLENGE_ID,
+          readingId: READING_ID,
+          tagId: 'tag-1',
+        }),
+      ),
+      (error: DomainError) => {
+        assert.equal(error.kind, 'conflict');
+        assert.match(error.message, /mark this book as read/i);
+        return true;
+      },
+    );
+  });
+
+  test('a planned book takes an empty selection, which clears a claim', async () => {
+    let wrote = false;
+    const result = await handlers(
+      {
+        get: () => Promise.resolve(planned()),
+        replaceScoringTags: () => {
+          wrote = true;
+          return Promise.resolve(planned());
+        },
+      },
+      asRole('member'),
+      { getByIds: () => Promise.resolve(new Map([[BOOK_ID, BOOK]])) },
+    ).replaceScoringTags(
+      makeRequest(AUTH, {
+        challengeId: CHALLENGE_ID,
+        readingId: READING_ID,
+        tagIds: [],
+      }),
+    );
+
+    assert.ok(wrote);
+    assert.deepEqual(result.scoringTagIds, []);
+  });
+
+  test('marking a book read lets it claim a tile', async () => {
+    const result = await handlers(
+      {
+        get: () => Promise.resolve(planned()),
+        setCompletion: (_c, _r, completed) => {
+          assert.equal(completed, true);
+          return Promise.resolve(makeReading({ scoringTagIds: [] }));
+        },
+      },
+      asRole('member'),
+      { getByIds: () => Promise.resolve(new Map([[BOOK_ID, BOOK]])) },
+    ).setCompletion(
+      makeRequest(AUTH, {
+        challengeId: CHALLENGE_ID,
+        readingId: READING_ID,
+        completed: true,
+      }),
+    );
+
+    assert.equal(result.readAt, '2026-03-01T00:00:00.000Z');
+  });
+
+  // Nothing a member chose is dropped for them.
+  test('a book that still counts refuses to go back to planned', async () => {
+    await assert.rejects(
+      handlers(
+        {
+          get: () => Promise.resolve(makeReading({ scoringTagIds: ['tag-1'] })),
+        },
+        asRole('member'),
+      ).setCompletion(
+        makeRequest(AUTH, {
+          challengeId: CHALLENGE_ID,
+          readingId: READING_ID,
+          completed: false,
+        }),
+      ),
+      (error: DomainError) => {
+        assert.equal(error.kind, 'conflict');
+        assert.match(error.message, /clear its counting tiles/i);
+        return true;
+      },
+    );
+  });
+
+  test('a planned book scores nothing even when tags survive on it', async () => {
+    const result = await handlers(
+      {
+        list: () =>
+          Promise.resolve([
+            makeReading({ readAt: undefined, scoringTagIds: ['tag-1'] }),
+          ]),
+      },
+      asRole('member'),
+      { getByIds: () => Promise.resolve(new Map([[BOOK_ID, BOOK]])) },
+    ).list(makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: AUTH.uid }));
+
+    assert.equal(result.score.totalBooks, 0);
+    assert.equal(result.score.score, 0);
   });
 });

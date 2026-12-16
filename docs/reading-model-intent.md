@@ -25,16 +25,18 @@ Intent, not an implementation plan: the product direction and the data-model dec
 
 - **Eligible tags** — the tags the reading could claim. Member judgment, revised over time; never derived from book metadata.
 - **Scoring tags** — the subset selected to count. Always a subset of the eligible set.
-- Score follows the scoring selection, not completion.
-- Completion is not tracked explicitly today; it is only implied by `read_at` and `added_at`. The app does not distinguish whether a member finished a book. Any completion flag added later is a convenience for other uses, never a scoring input.
+- Score follows the scoring selection, within what completion allows.
+- Completion is explicit and is a scoring precondition: `read_at` null is planned, a timestamp is read. A planned book may hold eligible tags but not scoring tags, and the writes refuse one. Adding a book leaves it planned; marking it read is a deliberate act.
+- This reverses the original rule, which held that completion was never a scoring input. That rule was written when `tbr_entries` was a separate table, so a planned book could not hold scoring tags and the rule cost nothing. Unifying the tables removed that guarantee and the optimizer began proposing unread books.
 
-### No status field
+### One state, the rest derived
 
-- The two tag sets place a reading on a gradient of commitment. Nothing stores where it sits.
-- No eligible tags — a book in the library.
-- Eligible tags, no scoring tags — a candidate under consideration.
+- Completion is stored. Beyond it, the two tag sets place a reading on a gradient of commitment and nothing stores where it sits.
+- Not read — planned, whatever its eligible tags say.
+- Read, no eligible tags — a book in the library.
+- Read, eligible tags, no scoring tags — a candidate under consideration.
 - Scoring tags — a claim.
-- "Want to read" and "have read" are positions on that gradient, not states a reading is in.
+- Completion is the one state a reading is in; the rest of the gradient is still derived from the tag sets, and none of it is stored.
 - Written down because the tag-set rules alone invite re-deriving a status enum.
 
 ### Freebie

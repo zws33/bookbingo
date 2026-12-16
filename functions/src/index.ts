@@ -295,6 +295,13 @@ export const replaceScoringTags = onCall(
     'Failed to update your reading.',
   ),
 );
+export const setReadingCompletion = onCall(
+  dbBacked,
+  callable(
+    (request) => api().readings.setCompletion(request),
+    'Failed to update whether you have read this book.',
+  ),
+);
 export const moveFreebie = onCall(
   dbBacked,
   callable(
