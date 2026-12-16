@@ -71,22 +71,31 @@ export type LeaderboardRow = z.infer<typeof LeaderboardRowSchema>;
 const Instant = z.iso.datetime().transform((value) => new Date(value));
 
 /**
- * A reading with its book already resolved by the server. The client renders
- * these fields as they arrive and never joins a book onto a reading itself.
+ * A claimed book as anyone in the challenge may see it: the tags it counts for
+ * and the book itself. Carries no eligible set, and neither `commitment` nor
+ * `tagBudget`, because all three describe what the member is still weighing.
+ *
+ * The book is already resolved by the server. The client renders these fields
+ * as they arrive and never joins a book onto a reading itself.
  */
-export const ReadingSchema = z.object({
+export const PublicReadingSchema = z.object({
   id: z.string().min(1),
   userId: z.string().min(1),
   bookId: z.string().min(1),
   book: BookResponseSchema,
-  eligibleTagIds: z.array(z.string()),
   scoringTagIds: z.array(z.string()),
-  commitment: z.enum(['candidate', 'partial', 'committed']),
-  tagBudget: z.number().int().nonnegative(),
   isFreebie: z.boolean(),
   readAt: Instant.optional(),
   createdAt: Instant,
   updatedAt: Instant.optional(),
+});
+export type PublicReading = z.infer<typeof PublicReadingSchema>;
+
+/** A reading on its owner's own page, where both tag sets are theirs to see. */
+export const ReadingSchema = PublicReadingSchema.extend({
+  eligibleTagIds: z.array(z.string()),
+  commitment: z.enum(['candidate', 'partial', 'committed']),
+  tagBudget: z.number().int().nonnegative(),
 });
 export type Reading = z.infer<typeof ReadingSchema>;
 
@@ -104,7 +113,7 @@ export type Score = z.infer<typeof ScoreSchema>;
  * here rather than read. `getScore` is the only source of a breakdown.
  */
 export const ListReadingsResponseSchema = z.object({
-  readings: z.array(ReadingSchema),
+  readings: z.array(PublicReadingSchema),
 });
 
 /**

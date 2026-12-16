@@ -369,10 +369,48 @@ describe('readingHandlers.list', () => {
 
     assert.equal(result.readings.length, 1);
     assert.deepEqual(result.readings[0]?.book, BOOK);
-    assert.deepEqual(result.readings[0]?.eligibleTagIds, ['tag-1']);
     assert.deepEqual(result.readings[0]?.scoringTagIds, ['tag-1']);
-    assert.equal(result.readings[0]?.commitment, 'committed');
     assert.equal(result.readings[0]?.readAt, '2026-03-01T00:00:00.000Z');
+    assert.equal(result.score.totalBooks, 1);
+  });
+
+  // The eligible set is the member's own working judgment. It belongs to the
+  // workspace, which serves one member only.
+  test('carries no eligible set, commitment or budget', async () => {
+    const result = await handlers(
+      { list: () => Promise.resolve([makeReading()]) },
+      asRole('member'),
+      { getByIds: () => Promise.resolve(new Map([[BOOK_ID, BOOK]])) },
+    ).list(makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: AUTH.uid }));
+
+    const reading = result.readings[0];
+    assert.ok(reading);
+    assert.ok(!('eligibleTagIds' in reading));
+    assert.ok(!('commitment' in reading));
+    assert.ok(!('tagBudget' in reading));
+  });
+
+  test('leaves out a reading that has claimed no tags', async () => {
+    const result = await handlers(
+      {
+        list: () =>
+          Promise.resolve([
+            makeReading({ id: 'claimed', scoringTagIds: ['tag-1'] }),
+            makeReading({
+              id: 'weighing',
+              eligibleTagIds: ['tag-1'],
+              scoringTagIds: [],
+            }),
+          ]),
+      },
+      asRole('member'),
+      { getByIds: () => Promise.resolve(new Map([[BOOK_ID, BOOK]])) },
+    ).list(makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: AUTH.uid }));
+
+    assert.deepEqual(
+      result.readings.map((reading) => reading.id),
+      ['claimed'],
+    );
     assert.equal(result.score.totalBooks, 1);
   });
 

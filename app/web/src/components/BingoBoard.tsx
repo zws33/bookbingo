@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import type { Reading } from '../types/schemas';
+import type { PublicReading } from '../types/schemas';
 import { useTileCatalog } from '../hooks/useTileCatalog';
 import { BoardCell } from './BoardCell';
 import { Dialog } from './ui';
 
 interface BingoBoardProps {
-  readings: Reading[];
+  readings: PublicReading[];
 }
 
 export function BingoBoard({ readings }: BingoBoardProps) {

@@ -56,9 +56,14 @@ export function UserBooksPage() {
         >
           <ChevronLeftIcon />
         </Link>
-        <h2 className="font-display text-body-lg font-semibold text-on-surface">
-          {getFirstName(profile.name)}&apos;s Books
-        </h2>
+        <div>
+          <p className="text-label-caps uppercase text-primary">
+            Counting for score
+          </p>
+          <h2 className="font-display text-body-lg font-semibold text-on-surface">
+            {getFirstName(profile.name)}&apos;s Books
+          </h2>
+        </div>
       </div>
 
       {!scoreLoading && !scoreError && <ScoreDisplay breakdown={score} />}

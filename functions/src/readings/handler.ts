@@ -20,7 +20,13 @@ import type {
 } from '../challenges/store.js';
 import { DomainError } from '../common/errors.js';
 import { logEvent, logFailure, reportWriteFailure } from '../observability.js';
-import { toReadingDTO, type ReadingDTO } from './present.js';
+import {
+  isClaimed,
+  toPublicReadingDTO,
+  toReadingDTO,
+  type PublicReadingDTO,
+  type ReadingDTO,
+} from './present.js';
 import type { Reading, ReadingRepository } from './store.js';
 import {
   CreateChallengeReadingRequestSchema,
@@ -146,9 +152,14 @@ export function readingHandlers(
      * member's readings stay out of sight until they rejoin (rule 25), and
      * they are not in the roster to navigate to meanwhile.
      */
+    /**
+     * The claimed shelf: books the member has selected scoring tags for, and
+     * the score they produce. What is still being weighed stays in the owner's
+     * workspace, which `getWorkspace` serves to that member alone.
+     */
     async list(
       request: CallableRequest<unknown>,
-    ): Promise<{ readings: ReadingDTO[]; score: ScoreDTO }> {
+    ): Promise<{ readings: PublicReadingDTO[]; score: ScoreDTO }> {
       const { uid } = requireAuth(request, 'load readings');
       const { challengeId, userId } = parseRequest(
         ListChallengeReadingsRequestSchema,
@@ -166,20 +177,20 @@ export function readingHandlers(
       if (userId !== uid) {
         await requireActiveMembership(challengesRepo, challengeId, userId);
       }
-      const [readings, tags, engine, challenge] = await Promise.all([
+      const [readings, tags, engine] = await Promise.all([
         readingsRepo.list(challengeId, userId),
         tagsRepo.listByChallenge(challengeId),
         scoringConfigRepo.getEngine(challengeId),
-        challengesRepo.get(challengeId),
       ]);
       const calculateScore = scoreCalculator(engine, tags.length);
 
       try {
-        const joined = await attachBooks(booksRepo, readings);
+        // The score reads the unfiltered list, though `toScoringInputs` drops
+        // the same rows: a claim is what scores, so the two agree by
+        // construction and `score.totalBooks` matches what is returned.
+        const joined = await attachBooks(booksRepo, readings.filter(isClaimed));
         return {
-          readings: joined.map((reading) =>
-            toReadingDTO(reading, challenge.tagCap),
-          ),
+          readings: joined.map(toPublicReadingDTO),
           score: calculateScore(toScoringInputs(readings)),
         };
       } catch (error) {

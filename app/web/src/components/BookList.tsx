@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import type { Reading } from '../types/schemas';
+import type { PublicReading } from '../types/schemas';
 import { BookCard } from './BookCard';
 import { BookRow } from './BookRow';
 import { Dialog, AlertDialog, ToggleGroup } from './ui/index.js';
@@ -11,12 +11,12 @@ import { log } from '@bookbingo/lib-util';
 import { PageStatus } from './PageStatus';
 import { useInvalidateReadings } from '../hooks/useInvalidateReadings';
 import { GridIcon, ListIcon } from './ui/icons.js';
-import { commitmentChip, commitmentHint } from '../lib/commitment';
+import type { CommitmentChip } from '../lib/commitment';
 
 interface BookListProps {
   challengeId: string;
   userId: string;
-  readings: Reading[];
+  readings: PublicReading[];
   loading: boolean;
   error?: Error | undefined;
   readOnly?: boolean;
@@ -25,9 +25,14 @@ interface BookListProps {
    * Unset on another member's shelf, where the built-in dialog shows the book
    * and nothing else.
    */
-  onEdit?: ((reading: Reading) => void) | undefined;
-  /** Counting state per card. Off for another member's shelf. */
-  showCommitment?: boolean;
+  onEdit?: ((reading: PublicReading) => void) | undefined;
+  /**
+   * Counting state by reading id. Only the owner's page has the eligible sets
+   * this is derived from, so another member's shelf passes nothing.
+   */
+  commitments?:
+    | ReadonlyMap<string, { chip: CommitmentChip; hint?: string | undefined }>
+    | undefined;
 }
 
 export function BookList({
@@ -38,11 +43,13 @@ export function BookList({
   error,
   readOnly = false,
   onEdit,
-  showCommitment = false,
+  commitments,
 }: BookListProps) {
   const [viewMode, setViewMode] = useState<'cards' | 'list'>('cards');
   const [authorFilter, setAuthorFilter] = useState('');
-  const [selectedReading, setSelectedReading] = useState<Reading | null>(null);
+  const [selectedReading, setSelectedReading] = useState<PublicReading | null>(
+    null,
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const { showSuccess, showError: showErrorToast } = useToast();
@@ -138,8 +145,8 @@ export function BookList({
               thumbnailUrl={reading.book.thumbnailUrl}
               tiles={reading.scoringTagIds}
               isFreebie={reading.isFreebie}
-              status={showCommitment ? commitmentChip(reading) : undefined}
-              hint={showCommitment ? commitmentHint(reading) : undefined}
+              status={commitments?.get(reading.id)?.chip}
+              hint={commitments?.get(reading.id)?.hint}
               onClick={() =>
                 onEdit ? onEdit(reading) : setSelectedReading(reading)
               }

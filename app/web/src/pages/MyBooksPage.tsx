@@ -10,6 +10,7 @@ import { createReading } from '../data/readings';
 import { recommendTagPlan } from '../data/optimizer';
 import { queryKeys } from '../lib/queryClient';
 import { BookList } from '../components/BookList';
+import { commitmentChip, commitmentHint } from '../lib/commitment';
 import { ReadingEditor } from '../components/ReadingEditor';
 import { TagPlanPreview } from '../components/TagPlanPreview';
 import { BookSearch } from '../components/BookSearch';
@@ -55,6 +56,15 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
 
   const readings = workspace?.readings ?? [];
   const freebieHolder = readings.find((reading) => reading.isFreebie);
+
+  // Derived here rather than in BookList: the eligible sets these read come
+  // only from the workspace, which is this page's alone.
+  const commitments = new Map(
+    readings.map((reading) => [
+      reading.id,
+      { chip: commitmentChip(reading), hint: commitmentHint(reading) },
+    ]),
+  );
 
   const handleSuggest = async () => {
     setPlanning(true);
@@ -175,8 +185,13 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
           loading={loading}
           error={error}
           readOnly={!canAddBooks}
-          showCommitment
-          onEdit={canAddBooks ? setEditing : undefined}
+          commitments={commitments}
+          onEdit={
+            canAddBooks
+              ? ({ id }) =>
+                  setEditing(readings.find((r) => r.id === id) ?? null)
+              : undefined
+          }
         />
         {canAddBooks && (
           <div className="fixed right-4 bottom-20 md:hidden">

@@ -2,6 +2,7 @@ import { createCallable } from '../lib/callable';
 import {
   ListReadingsResponseSchema,
   ReadingSchema,
+  type PublicReading,
   type Reading,
 } from '../types/schemas';
 import { z } from 'zod/v4';
@@ -9,12 +10,13 @@ import { z } from 'zod/v4';
 const VoidResponseSchema = z.unknown().transform(() => undefined);
 
 /**
- * One member's readings in a challenge, newest first, each with its book
- * already resolved. The score comes from `getScore`, not from here.
+ * One member's claimed books in a challenge, newest first, each with its book
+ * already resolved. Readings the member is still weighing are theirs alone and
+ * are not returned; `getWorkspace` serves those to the member who owns them.
  */
 export const listReadings = createCallable<
   { challengeId: string; userId: string },
-  { readings: Reading[] }
+  { readings: PublicReading[] }
 >('listReadings', ListReadingsResponseSchema);
 
 /**

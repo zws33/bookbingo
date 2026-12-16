@@ -22,6 +22,52 @@ export interface ReadingDTO {
   book: Book;
 }
 
+/**
+ * What another member may see: the claim and the book, never the eligible set
+ * behind it. `commitment` and `tagBudget` are left out for the same reason —
+ * both are derived from the eligible set and would report its size.
+ */
+export interface PublicReadingDTO {
+  id: string;
+  userId: string;
+  bookId: string;
+  scoringTagIds: string[];
+  isFreebie: boolean;
+  readAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+  book: Book;
+}
+
+/**
+ * A reading with no scoring tags is a book the member is still weighing, which
+ * is theirs to see and nobody else's. Callers filter on this before presenting
+ * someone else's shelf.
+ */
+export function isClaimed(reading: Reading): boolean {
+  return reading.scoringTagIds.length > 0;
+}
+
+export function toPublicReadingDTO(
+  reading: Reading & { book: Book },
+): PublicReadingDTO {
+  return {
+    id: reading.id,
+    userId: reading.userId,
+    bookId: reading.bookId,
+    scoringTagIds: reading.scoringTagIds,
+    isFreebie: reading.isFreebie,
+    createdAt: reading.createdAt.toISOString(),
+    ...(reading.readAt !== undefined && {
+      readAt: reading.readAt.toISOString(),
+    }),
+    ...(reading.updatedAt !== undefined && {
+      updatedAt: reading.updatedAt.toISOString(),
+    }),
+    book: reading.book,
+  };
+}
+
 function commitmentOf(reading: Reading): Commitment {
   if (reading.scoringTagIds.length === 0) return 'candidate';
   if (reading.scoringTagIds.length < reading.eligibleTagIds.length) {
