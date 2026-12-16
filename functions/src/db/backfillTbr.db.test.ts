@@ -16,11 +16,16 @@ import {
 } from '../testing/factories.js';
 import type { Db } from './transaction.js';
 
-const MIGRATION = fileURLToPath(
-  new URL(
-    '../../../db/migrations/20261216180153_backfill_tbr_into_readings.sql',
-    import.meta.url,
-  ),
+const migrationPath = (name: string) =>
+  fileURLToPath(new URL(`../../../db/migrations/${name}`, import.meta.url));
+
+const MIGRATION = migrationPath(
+  '20261216180153_backfill_tbr_into_readings.sql',
+);
+
+/** The same merge, repeated to collect whatever the cut's write window wrote. */
+const REPEAT = migrationPath(
+  '20261216194648_merge_stragglers_and_one_per_book.sql',
 );
 
 /**
@@ -36,6 +41,23 @@ async function backfill(db: Db): Promise<void> {
     file.indexOf('-- migrate:down'),
   );
   await db.query(up);
+}
+
+/**
+ * The `insert` and `update` statements of a migration's `up` section, comments
+ * and whitespace normalized away, so two files can be compared for the same
+ * writes.
+ */
+function writeStatements(migration: string): string[] {
+  return migration
+    .slice(
+      migration.indexOf('-- migrate:up'),
+      migration.indexOf('-- migrate:down'),
+    )
+    .replace(/^\s*--.*$/gm, '')
+    .split(';')
+    .map((statement) => statement.trim().replace(/\s+/g, ' '))
+    .filter((statement) => /^(insert|update)\b/i.test(statement));
 }
 
 interface Fixture {
@@ -94,6 +116,23 @@ describe('backfill_tbr_into_readings', () => {
     );
     return rows;
   }
+
+  test('is repeated by the migration that adds the constraint', async () => {
+    const [first, repeat] = await Promise.all([
+      readFile(MIGRATION, 'utf8'),
+      readFile(REPEAT, 'utf8'),
+    ]);
+    const merges = writeStatements(first);
+
+    assert.equal(merges.length, 3, 'the backfill is three statements');
+    assert.deepEqual(
+      merges.filter(
+        (statement) => !writeStatements(repeat).includes(statement),
+      ),
+      [],
+      'the repeat drifted from the backfill it is meant to re-run',
+    );
+  });
 
   test('moves an entry to a reading, keeping its id and tags unselected', async () => {
     const { challengeId, userId, tagId } = await seedChallengeWithMember();
