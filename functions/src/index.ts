@@ -55,7 +55,7 @@ function buildApi() {
   const scoringConfigRepo = scoringConfigRepository();
 
   return {
-    challenges: challengeHandlers(challengesRepo),
+    challenges: challengeHandlers(challengesRepo, tagsRepo),
     tags: tagHandlers(tagsRepo, challengesRepo),
     boardConfig: boardConfigHandlers(tagsRepo, challengesRepo),
     readings: readingHandlers(

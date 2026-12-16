@@ -11,6 +11,7 @@ import {
   type Membership,
 } from './store.js';
 import type { MemberRole, MembershipStatus } from './schema.js';
+import type { Tag, TagRepository } from '../tags/store.js';
 
 const AUTH = { uid: 'user-1', token: {}, rawToken: 'test' };
 
@@ -75,8 +76,23 @@ function fakeRepo(
   };
 }
 
-const handlers = (overrides: Partial<ChallengeRepository> = {}) =>
-  challengeHandlers(fakeRepo(overrides));
+function fakeTagRepo(overrides: Partial<TagRepository> = {}): TagRepository {
+  const unexpected = (name: string) => () =>
+    Promise.reject(new Error(`unexpected ${name} call`));
+  return {
+    listByChallenge: unexpected('listByChallenge'),
+    create: unexpected('create'),
+    replaceAll: unexpected('replaceAll'),
+    update: unexpected('update'),
+    remove: unexpected('remove'),
+    ...overrides,
+  };
+}
+
+const handlers = (
+  overrides: Partial<ChallengeRepository> = {},
+  tags: Partial<TagRepository> = {},
+) => challengeHandlers(fakeRepo(overrides), fakeTagRepo(tags));
 
 function makeRequest(
   auth: typeof AUTH | undefined,
@@ -129,6 +145,12 @@ function makeMember(
 
 const membershipOf = (membership: Membership | undefined) => () =>
   Promise.resolve(membership);
+
+const vocabulary = (size: number): Tag[] =>
+  Array.from({ length: size }, (_unused, index) => ({
+    id: `tag-${index + 1}`,
+    label: `Tag ${index + 1}`,
+  }));
 
 const membershipsOf =
   (byUser: Record<string, Membership | undefined>) =>
@@ -980,18 +1002,85 @@ describe('challengeHandlers.setStatus', () => {
   ] as const) {
     test(`an owner moves ${from} to ${to}`, async () => {
       const calls: unknown[] = [];
-      await handlers({
-        getMembership: membershipOf(makeMembership('owner')),
-        get: () => Promise.resolve(makeChallenge({ status: from })),
-        setStatus: (challengeId, status) => {
-          calls.push([challengeId, status]);
-          return Promise.resolve(from);
+      await handlers(
+        {
+          getMembership: membershipOf(makeMembership('owner')),
+          get: () => Promise.resolve(makeChallenge({ status: from })),
+          setStatus: (challengeId, status) => {
+            calls.push([challengeId, status]);
+            return Promise.resolve(from);
+          },
         },
-      }).setStatus(makeRequest(AUTH, transition(to)));
+        { listByChallenge: () => Promise.resolve(vocabulary(3)) },
+      ).setStatus(makeRequest(AUTH, transition(to)));
 
       assert.deepEqual(calls, [[CHALLENGE_ID, to]]);
     });
   }
+
+  test('does not count the vocabulary when finishing a challenge', async () => {
+    await handlers({
+      getMembership: membershipOf(makeMembership('owner')),
+      get: () => Promise.resolve(makeChallenge({ status: 'active' })),
+      setStatus: () => Promise.resolve('active'),
+    }).setStatus(makeRequest(AUTH, transition('complete')));
+  });
+
+  for (const tagCount of [0, 1] as const) {
+    test(`refuses to start a challenge holding ${tagCount} tags`, async () => {
+      const error = await rejectsWith(
+        'conflict',
+        `A challenge needs at least 2 tags before it can start. This one has ${tagCount}.`,
+        () =>
+          handlers(
+            {
+              getMembership: membershipOf(makeMembership('owner')),
+              get: () =>
+                Promise.resolve(makeChallenge({ status: 'draft', tagCap: 1 })),
+            },
+            { listByChallenge: () => Promise.resolve(vocabulary(tagCount)) },
+          ).setStatus(makeRequest(AUTH, transition('active'))),
+      );
+
+      assert.deepEqual(error.details, { tagCount, tagCap: 1 });
+    });
+  }
+
+  test('refuses to start a challenge whose cap exceeds its vocabulary', async () => {
+    const error = await rejectsWith(
+      'conflict',
+      'Tags per book is 4, but the vocabulary holds only 3 tags. Lower the cap or add tags.',
+      () =>
+        handlers(
+          {
+            getMembership: membershipOf(makeMembership('owner')),
+            get: () =>
+              Promise.resolve(makeChallenge({ status: 'draft', tagCap: 4 })),
+          },
+          { listByChallenge: () => Promise.resolve(vocabulary(3)) },
+        ).setStatus(makeRequest(AUTH, transition('active'))),
+    );
+
+    assert.deepEqual(error.details, { tagCount: 3, tagCap: 4 });
+  });
+
+  test('starts a challenge whose cap equals its vocabulary', async () => {
+    const calls: unknown[] = [];
+    await handlers(
+      {
+        getMembership: membershipOf(makeMembership('owner')),
+        get: () =>
+          Promise.resolve(makeChallenge({ status: 'draft', tagCap: 2 })),
+        setStatus: (challengeId, status) => {
+          calls.push([challengeId, status]);
+          return Promise.resolve('draft');
+        },
+      },
+      { listByChallenge: () => Promise.resolve(vocabulary(2)) },
+    ).setStatus(makeRequest(AUTH, transition('active')));
+
+    assert.deepEqual(calls, [[CHALLENGE_ID, 'active']]);
+  });
 });
 
 describe('challengeHandlers.remove', () => {

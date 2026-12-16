@@ -237,7 +237,12 @@ describe('challengeRepository', () => {
     test('moves the challenge forward and returns the status it left', async () => {
       const pool = testDb.db;
       const userId = await seedUser(pool);
-      const challengeId = await seedChallenge(pool, { createdBy: userId });
+      const challengeId = await seedChallenge(pool, {
+        createdBy: userId,
+        tagCap: 1,
+      });
+      await seedTag(pool, { challengeId, label: 'One' });
+      await seedTag(pool, { challengeId, label: 'Two' });
 
       assert.equal(
         await repository().setStatus(challengeId, 'active'),
@@ -297,6 +302,72 @@ describe('challengeRepository', () => {
         repository().setStatus(ABSENT_ID, 'active'),
         rejectsWith('not-found'),
       );
+    });
+
+    describe('the activation guard', () => {
+      async function draft(tagCap = 1) {
+        const pool = testDb.db;
+        const userId = await seedUser(pool);
+        const challengeId = await seedChallenge(pool, {
+          createdBy: userId,
+          tagCap,
+        });
+        return { pool, challengeId };
+      }
+
+      for (const tagCount of [0, 1]) {
+        test(`refuses activation with ${tagCount} tags`, async () => {
+          const { pool, challengeId } = await draft();
+          for (let i = 0; i < tagCount; i += 1) {
+            await seedTag(pool, { challengeId, label: `Tag ${i}` });
+          }
+
+          await assert.rejects(
+            repository().setStatus(challengeId, 'active'),
+            rejectsWith('conflict'),
+          );
+
+          assert.equal((await repository().get(challengeId)).status, 'draft');
+        });
+      }
+
+      test('refuses activation when the cap exceeds the vocabulary', async () => {
+        const { pool, challengeId } = await draft(3);
+        await seedTag(pool, { challengeId, label: 'One' });
+        await seedTag(pool, { challengeId, label: 'Two' });
+
+        await assert.rejects(
+          repository().setStatus(challengeId, 'active'),
+          rejectsWith('conflict'),
+        );
+
+        assert.equal((await repository().get(challengeId)).status, 'draft');
+      });
+
+      test('activates when the cap equals the vocabulary', async () => {
+        const { pool, challengeId } = await draft(2);
+        await seedTag(pool, { challengeId, label: 'One' });
+        await seedTag(pool, { challengeId, label: 'Two' });
+
+        assert.equal(
+          await repository().setStatus(challengeId, 'active'),
+          'draft',
+        );
+      });
+
+      test('does not count tags on the way to complete', async () => {
+        const pool = testDb.db;
+        const userId = await seedUser(pool);
+        const challengeId = await seedChallenge(pool, {
+          createdBy: userId,
+          status: 'active',
+        });
+
+        assert.equal(
+          await repository().setStatus(challengeId, 'complete'),
+          'active',
+        );
+      });
     });
   });
 
