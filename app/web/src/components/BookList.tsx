@@ -11,6 +11,7 @@ import { log } from '@bookbingo/lib-util';
 import { PageStatus } from './PageStatus';
 import { useInvalidateReadings } from '../hooks/useInvalidateReadings';
 import { GridIcon, ListIcon } from './ui/icons.js';
+import { commitmentChip, commitmentHint } from '../lib/commitment';
 
 interface BookListProps {
   challengeId: string;
@@ -19,6 +20,14 @@ interface BookListProps {
   loading: boolean;
   error?: Error | undefined;
   readOnly?: boolean;
+  /**
+   * Hands a click to the caller's editor, which then owns detail and delete.
+   * Unset on another member's shelf, where the built-in dialog shows the book
+   * and nothing else.
+   */
+  onEdit?: ((reading: Reading) => void) | undefined;
+  /** Counting state per card. Off for another member's shelf. */
+  showCommitment?: boolean;
 }
 
 export function BookList({
@@ -28,6 +37,8 @@ export function BookList({
   loading,
   error,
   readOnly = false,
+  onEdit,
+  showCommitment = false,
 }: BookListProps) {
   const [viewMode, setViewMode] = useState<'cards' | 'list'>('cards');
   const [authorFilter, setAuthorFilter] = useState('');
@@ -127,7 +138,11 @@ export function BookList({
               thumbnailUrl={reading.book.thumbnailUrl}
               tiles={reading.scoringTagIds}
               isFreebie={reading.isFreebie}
-              onClick={() => setSelectedReading(reading)}
+              status={showCommitment ? commitmentChip(reading) : undefined}
+              hint={showCommitment ? commitmentHint(reading) : undefined}
+              onClick={() =>
+                onEdit ? onEdit(reading) : setSelectedReading(reading)
+              }
               readOnly={readOnly}
             />
           ))}
@@ -135,23 +150,25 @@ export function BookList({
       )}
 
       <Dialog
-        isOpen={!!selectedReading && !showDeleteConfirm}
+        isOpen={!onEdit && !!selectedReading && !showDeleteConfirm}
         onClose={() => setSelectedReading(null)}
         title={selectedBook.title}
       >
         <p className="text-body-md text-on-surface-variant">
           {selectedBook.author}
         </p>
-        <div className="mt-4 pt-4 border-t border-outline-variant flex justify-center">
-          <button
-            type="button"
-            onClick={() => setShowDeleteConfirm(true)}
-            className="text-body-sm text-error hover:text-error/90"
-            disabled={isSubmitting}
-          >
-            Delete this reading
-          </button>
-        </div>
+        {!readOnly && (
+          <div className="mt-4 flex justify-center border-t border-outline-variant pt-4">
+            <button
+              type="button"
+              onClick={() => setShowDeleteConfirm(true)}
+              className="text-body-sm text-error hover:text-error/90"
+              disabled={isSubmitting}
+            >
+              Delete this reading
+            </button>
+          </div>
+        )}
       </Dialog>
 
       <AlertDialog

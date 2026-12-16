@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import type { CommitmentChip } from '../lib/commitment';
+import { CommitmentBadge } from './CommitmentBadge';
 import { TileBadge } from './ui/index.js';
 
 interface BookCardProps {
@@ -8,6 +10,10 @@ interface BookCardProps {
   thumbnailUrl: string | null;
   isFreebie?: boolean;
   notes?: string | undefined;
+  /** How much of the book's eligible set counts. Omitted on another member's shelf. */
+  status?: CommitmentChip | undefined;
+  /** Says what the chip implies when no tile is shown. */
+  hint?: string | undefined;
   /** When set (and not read-only / no footer), the whole card is a button. */
   onClick?: () => void;
   readOnly?: boolean;
@@ -26,6 +32,8 @@ export function BookCard({
   tiles,
   isFreebie = false,
   notes,
+  status,
+  hint,
   onClick,
   readOnly,
   footer,
@@ -65,6 +73,7 @@ export function BookCard({
         {/* Content — matches cover height: title top-aligns, tags (mt-auto) bottom-align */}
         <div className="flex min-h-36 min-w-0 flex-1 flex-col">
           <div>
+            {status && <CommitmentBadge chip={status} className="mb-1.5" />}
             <h3 className="font-display text-headline-sm text-on-surface line-clamp-2">
               {bookTitle}
               {isFreebie && (
@@ -79,6 +88,11 @@ export function BookCard({
             {notes && (
               <p className="mt-1 line-clamp-2 text-body-sm italic text-on-surface-variant">
                 {notes}
+              </p>
+            )}
+            {hint && (
+              <p className="mt-1 text-body-xs text-on-surface-variant">
+                {hint}
               </p>
             )}
           </div>

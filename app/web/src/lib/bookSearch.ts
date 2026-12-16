@@ -1,6 +1,6 @@
 import { httpsCallable } from 'firebase/functions';
 import { log } from '@bookbingo/lib-util';
-import { errorCode } from './callable';
+import { errorCode } from './errorCode.js';
 import { functions } from './firebase';
 import {
   BookResponseSchema,

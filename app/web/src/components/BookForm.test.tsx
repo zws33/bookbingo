@@ -179,21 +179,19 @@ describe('BookForm', () => {
       expect(saveButton()).toBeEnabled();
     });
 
-    it('blocks a 4th tile once three are selected (non-freebie limit)', async () => {
+    // The form picks the could-count set, which the server stores unselected
+    // and does not cap. The per-book cap applies to what counts for score,
+    // which is chosen later in the editor.
+    it('takes a fourth tile past the per-book cap', async () => {
       const { user } = renderBookForm({ identityLocked: false });
 
       await user.click(screen.getByRole('button', { name: TILE.reread.name }));
       await user.click(screen.getByRole('button', { name: TILE.series.name }));
       await user.click(screen.getByRole('button', { name: TILE.long.name }));
 
-      // Chosen tiles stay operable so they can be deselected.
-      expect(
-        screen.getByRole('button', { name: TILE.reread.name }),
-      ).toBeEnabled();
-      // Unchosen tiles are disabled at the limit.
       expect(
         screen.getByRole('button', { name: TILE.short.name }),
-      ).toBeDisabled();
+      ).toBeEnabled();
     });
 
     it('allows more than three tiles when the reading is a freebie', async () => {

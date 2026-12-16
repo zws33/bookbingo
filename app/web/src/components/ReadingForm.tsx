@@ -51,9 +51,11 @@ export function ReadingForm({
       <FreebieToggle isFreebie={isFreebie} onChange={setIsFreebie} />
 
       <TileSelector
+        label="Could count for"
+        helperText="Tiles this book might claim. Pick what you like — nothing counts toward your score until you say so."
         selectedTiles={tiles}
         onChange={setTiles}
-        isFreebie={isFreebie}
+        countLabel={`${tiles.length} picked`}
       />
 
       {freebieWithNoTiles && (

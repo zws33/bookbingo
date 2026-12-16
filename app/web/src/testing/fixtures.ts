@@ -1,5 +1,5 @@
 import type { Tile, UserProfile } from '@bookbingo/lib-types';
-import type { Book, Reading } from '../types/schemas';
+import type { Book, Reading, Score, Workspace } from '../types/schemas';
 
 /**
  * A four-tile stand-in for the served catalog. Ids and names match the real
@@ -46,6 +46,29 @@ export function makeBook(overrides: Partial<Book> = {}): Book {
 }
 
 /** A reading as the API returns it: its book already joined. */
+export function makeScore(overrides: Partial<Score> = {}): Score {
+  return {
+    score: 1,
+    varietyPoints: 1,
+    volumePoints: 0,
+    tileCounts: {},
+    totalBooks: 1,
+    ...overrides,
+  };
+}
+
+export function makeWorkspace(overrides: Partial<Workspace> = {}): Workspace {
+  return {
+    challengeId: 'ch-1',
+    tagCap: MAX_TILES_PER_BOOK,
+    tags: TILE_CATALOG,
+    freebieReadingId: null,
+    readings: [makeReading()],
+    score: makeScore(),
+    ...overrides,
+  };
+}
+
 export function makeReading(overrides: Partial<Reading> = {}): Reading {
   return {
     id: 'reading-1',

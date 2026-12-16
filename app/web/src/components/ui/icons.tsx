@@ -1,5 +1,6 @@
 import {
   Book,
+  Check,
   ChevronDown,
   ChevronLeft,
   Ellipsis,
@@ -11,6 +12,7 @@ import {
   Plus,
   Search,
   Settings,
+  Sparkles,
   Trophy,
   Users,
   X,
@@ -36,6 +38,7 @@ function withDefaults(Lucide: LucideIcon, sizeClass = 'w-5 h-5') {
 }
 
 export const BookIcon = withDefaults(Book);
+export const CheckIcon = withDefaults(Check, 'w-4 h-4');
 export const ChevronIcon = withDefaults(ChevronDown, 'w-4 h-4');
 export const ChevronLeftIcon = withDefaults(ChevronLeft);
 export const CloseIcon = withDefaults(X);
@@ -48,5 +51,6 @@ export const PlusIcon = withDefaults(Plus);
 export const SearchIcon = withDefaults(Search);
 export const SettingsIcon = withDefaults(Settings);
 export const SidebarIcon = withDefaults(PanelLeft);
+export const SparklesIcon = withDefaults(Sparkles);
 export const TrophyIcon = withDefaults(Trophy);
 export const UsersIcon = withDefaults(Users);
