@@ -2,7 +2,9 @@ import type { CallableRequest } from 'firebase-functions/v2/https';
 import { parseRequest, requireAuth } from '../callable.js';
 import { DomainError } from '../common/errors.js';
 import { MIN_TAGS_PER_CHALLENGE } from '../common/limits.js';
-import { logEvent, reportWriteFailure } from '../observability.js';
+import type { Engine } from '../domain/scoringEngines.js';
+import { logEvent, logWarning, reportWriteFailure } from '../observability.js';
+import type { ScoringConfigRepository } from '../scoring/store.js';
 import type { TagRepository } from '../tags/store.js';
 import {
   denied,
@@ -37,6 +39,7 @@ import {
   RotateJoinCodeRequestSchema,
   SetChallengeStatusRequestSchema,
   SetMemberRoleRequestSchema,
+  SetScoringEngineRequestSchema,
   UpdateChallengeConfigRequestSchema,
   type ChallengeStatus,
 } from './schema.js';
@@ -64,6 +67,9 @@ const NO_JOIN_CODE = 'Challenge has no join_codes row.';
 const TRANSITION_DENIED =
   'A challenge moves from draft to active to complete, one step at a time.';
 
+const ENGINE_LOCKED =
+  'The scoring engine cannot change once the challenge has started, because scores already depend on it.';
+
 function activationBlocked(tagCount: number, tagCap: number): string {
   if (tagCount < MIN_TAGS_PER_CHALLENGE) {
     return `A challenge needs at least ${MIN_TAGS_PER_CHALLENGE} tags before it can start. This one has ${tagCount}.`;
@@ -81,11 +87,13 @@ export interface ChallengeDetailDTO {
    * is what `joinCode.manage` gates.
    */
   joinCode: string;
+  scoringEngine: Engine;
 }
 
 export function challengeHandlers(
   challengesRepo: ChallengeRepository,
   tagsRepo: TagRepository,
+  scoringConfigRepo: ScoringConfigRepository,
 ) {
   // Bound to this factory's repository so the method bodies read as they did
   // when these were private. Every permission check below reads the role
@@ -95,7 +103,7 @@ export function challengeHandlers(
 
   const requireStatusAllows = (
     challengeId: string,
-    action: 'join' | 'memberManage',
+    action: 'join' | 'memberManage' | 'configEdit',
     message: string,
   ) => requireStatusAllowsOf(challengesRepo, challengeId, action, message);
 
@@ -103,12 +111,15 @@ export function challengeHandlers(
     /**
      * No permission check: the challenge does not exist yet, and the creator
      * becomes its sole owner in the same transaction (rule 38).
+     *
+     * A failed engine write does not fail the create: the challenge already
+     * exists and falls back to `DEFAULT_ENGINE`.
      */
     async create(
       request: CallableRequest<unknown>,
     ): Promise<{ challengeId: string; joinCode: string }> {
       const { uid } = requireAuth(request, 'create a challenge');
-      const { name, tagCap } = parseRequest(
+      const { name, tagCap, scoringEngine } = parseRequest(
         CreateChallengeRequestSchema,
         request.data,
       );
@@ -120,10 +131,23 @@ export function challengeHandlers(
         reportWriteFailure(error, 'challenge.create', { uid });
       }
 
+      if (scoringEngine !== undefined) {
+        try {
+          await scoringConfigRepo.setEngine(created.challengeId, scoringEngine);
+        } catch (error) {
+          logWarning('challenge.create.engine', error, {
+            uid,
+            challengeId: created.challengeId,
+            engine: scoringEngine,
+          });
+        }
+      }
+
       logEvent('challenge.create', {
         uid,
         outcome: 'ok',
         challengeId: created.challengeId,
+        engine: scoringEngine ?? null,
       });
       return created;
     },
@@ -154,10 +178,11 @@ export function challengeHandlers(
         throw denied(membership, 'challenge.read');
       }
 
-      const [challenge, members, joinCode] = await Promise.all([
+      const [challenge, members, joinCode, scoringEngine] = await Promise.all([
         challengesRepo.get(challengeId),
         challengesRepo.listMembers(challengeId),
         challengesRepo.getJoinCode(challengeId),
+        scoringConfigRepo.getEngine(challengeId),
       ]);
 
       if (!joinCode) {
@@ -167,10 +192,43 @@ export function challengeHandlers(
       return {
         challenge: toChallengeDTO(challenge),
         joinCode,
+        scoringEngine,
         members: members
           .filter((member) => member.status === 'active')
           .map(toMemberDTO),
       };
+    },
+
+    async setScoringEngine(request: CallableRequest<unknown>): Promise<void> {
+      const { uid } = requireAuth(request, 'change the scoring engine');
+      const { challengeId, engine } = parseRequest(
+        SetScoringEngineRequestSchema,
+        request.data,
+      );
+
+      const membership = await requireActiveMembership(challengeId, uid);
+      if (!hasPermission(membership.role, 'config.edit')) {
+        throw denied(membership, 'config.edit');
+      }
+
+      await requireStatusAllows(challengeId, 'configEdit', ENGINE_LOCKED);
+
+      try {
+        await scoringConfigRepo.setEngine(challengeId, engine);
+      } catch (error) {
+        reportWriteFailure(error, 'challenge.setScoringEngine', {
+          uid,
+          challengeId,
+          engine,
+        });
+      }
+
+      logEvent('challenge.setScoringEngine', {
+        uid,
+        outcome: 'ok',
+        challengeId,
+        engine,
+      });
     },
 
     /**

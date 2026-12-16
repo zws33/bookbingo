@@ -1,4 +1,5 @@
 import z from 'zod/v4';
+import { Engines } from '../domain/scoringEngines.js';
 import { JOIN_CODE_PATTERN, normalizeJoinCode } from './joinCode.js';
 
 export const CHALLENGE_STATUSES = ['draft', 'active', 'complete'] as const;
@@ -34,9 +35,16 @@ const MemberRef = ChallengeRef.extend({
   userId: z.string().trim().min(1),
 });
 
+export const EngineSchema = z.enum(Engines);
+
 export const CreateChallengeRequestSchema = z.object({
   name: ChallengeName,
   tagCap: TagCap,
+  scoringEngine: EngineSchema.optional(),
+});
+
+export const SetScoringEngineRequestSchema = ChallengeRef.extend({
+  engine: EngineSchema,
 });
 
 /**

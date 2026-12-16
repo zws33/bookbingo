@@ -94,6 +94,7 @@ function countingConfigRepo(engine: Engine = 'SHIFTED_HARMONIC') {
       calls.push(challengeId);
       return Promise.resolve(engine);
     },
+    setEngine: unexpected('setEngine'),
   };
   return { repo, calls };
 }
