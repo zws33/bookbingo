@@ -11,7 +11,7 @@ import {
 
 // `searchBooks` has no v2: it reads the provider and touches no store.
 const api = {
-  fetchBookDetails: httpsCallable(functions, 'fetchBookDetailsV2'),
+  fetchBookDetails: httpsCallable(functions, 'fetchBookDetails'),
   searchBooks: httpsCallable(functions, 'searchBooks'),
 };
 

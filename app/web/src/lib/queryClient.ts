@@ -15,8 +15,6 @@ export const queryKeys = {
   readings: (challengeId: string, userId: string) =>
     ['readings', challengeId, userId] as const,
   library: (challengeId: string) => ['library', challengeId] as const,
-  tbr: (challengeId: string, userId: string) =>
-    ['tbr', challengeId, userId] as const,
   score: (challengeId: string, userId: string) =>
     ['score', challengeId, userId] as const,
   bookSearch: (query: string) => ['bookSearch', query] as const,

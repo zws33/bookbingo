@@ -12,4 +12,4 @@ import { BoardConfigResponseSchema } from '../types/schemas';
 export const getBoardConfig = createCallable<
   { challengeId: string },
   BoardConfig
->('getBoardConfigV2', BoardConfigResponseSchema);
+>('getBoardConfig', BoardConfigResponseSchema);

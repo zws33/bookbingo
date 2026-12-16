@@ -51,7 +51,6 @@ describe('CommandPalette', () => {
     expect(input()).toHaveFocus();
     expect(options()).toEqual([
       'My Books',
-      'Reading List',
       'Bingo Board',
       'Leaderboard',
       'Library',

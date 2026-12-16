@@ -237,8 +237,7 @@ export function ChallengeSettingsPage() {
           <section className="mt-10 border-t border-outline-variant pt-6">
             <h3 className="font-medium text-on-surface">Delete</h3>
             <p className="mt-1 text-body-sm text-on-surface-variant">
-              A challenge that holds any book or reading-list entry cannot be
-              deleted.
+              A challenge that holds any reading cannot be deleted.
             </p>
             <Button
               variant="danger"

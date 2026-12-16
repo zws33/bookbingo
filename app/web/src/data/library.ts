@@ -8,4 +8,4 @@ import { GetLibraryResponseSchema, type LibraryBook } from '../types/schemas';
 export const getLibrary = createCallable<
   { challengeId: string },
   LibraryBook[]
->('getLibraryV2', GetLibraryResponseSchema);
+>('getLibrary', GetLibraryResponseSchema);

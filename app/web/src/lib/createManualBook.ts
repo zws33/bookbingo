@@ -4,7 +4,7 @@ import { errorCode } from './callable';
 import { functions } from './firebase';
 import { BookResponseSchema, type Book } from '../types/schemas';
 
-const createManualBookCallable = httpsCallable(functions, 'createManualBookV2');
+const createManualBookCallable = httpsCallable(functions, 'createManualBook');
 
 /**
  * Creates a book from user-entered title/author alone — the failsafe path for
