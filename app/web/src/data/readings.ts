@@ -15,7 +15,7 @@ const VoidResponseSchema = z.unknown().transform(() => undefined);
 export const listReadings = createCallable<
   { challengeId: string; userId: string },
   { readings: Reading[] }
->('listReadingsV2', ListReadingsResponseSchema);
+>('listReadings', ListReadingsResponseSchema);
 
 /**
  * Writes take no userId: the server uses the caller's token, so a reading is
@@ -29,12 +29,12 @@ export const createReading = createCallable<
     isFreebie: boolean;
   },
   { readingId: string }
->('createReadingV2', z.object({ readingId: z.string().min(1) }));
+>('createReading', z.object({ readingId: z.string().min(1) }));
 
 export const deleteReading = createCallable<
   { challengeId: string; readingId: string },
   undefined
->('deleteReadingV2', VoidResponseSchema);
+>('deleteReading', VoidResponseSchema);
 
 type TagEdit = { challengeId: string; readingId: string; tagId: string };
 type TagsEdit = { challengeId: string; readingId: string; tagIds: string[] };

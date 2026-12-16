@@ -15,7 +15,6 @@ import { JoinChallengePage } from './pages/JoinChallengePage';
 import { MembersPage } from './pages/MembersPage';
 import { ChallengeSettingsPage } from './pages/ChallengeSettingsPage';
 import { MyBooksPage } from './pages/MyBooksPage';
-import { ReadingListPage } from './pages/ReadingListPage';
 import { UserBooksPage } from './pages/UserBooksPage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
 import { LibraryPage } from './pages/LibraryPage';
@@ -43,10 +42,7 @@ function SignedInRoutes({ userId }: { userId: string }) {
 
       <Route path="/c/:challengeId" element={<ChallengeLayout />}>
         <Route index element={<MyBooksPage userId={userId} />} />
-        <Route
-          path="reading-list"
-          element={<ReadingListPage userId={userId} />}
-        />
+        <Route path="reading-list" element={<Navigate to=".." replace />} />
         <Route path="board" element={<BoardRoute userId={userId} />} />
         <Route
           path="leaderboard"

@@ -39,7 +39,7 @@ environment. Render through `../testing/test-utils` (wraps `BrowserRouter` +
    with _zero_ mocks (like `BookForm`) has no hidden coupling — treat that as the
    gold standard. When a component forces heavy mocking, first ask whether the
    component should be pushing that I/O to its edges. For consumers, mock the
-   service/hook seam (`../lib/books`, `useTBR`) and assert the contract the
+   service/hook seam (`../lib/books`, `useReadings`) and assert the contract the
    refactor must preserve.
 
 6. **One behavior per test; name the behavior.** `it('trims title and author in

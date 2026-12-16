@@ -5,7 +5,6 @@ import {
   BookIcon,
   GridIcon,
   LibraryIcon,
-  ListIcon,
   SettingsIcon,
   TrophyIcon,
   UsersIcon,
@@ -30,11 +29,6 @@ const MY_BOOKS: NavItem = {
   label: 'My Books',
   icon: BookIcon,
   mobileLabel: 'Books',
-};
-const READING_LIST: NavItem = {
-  path: 'reading-list',
-  label: 'Reading List',
-  icon: ListIcon,
 };
 const BOARD: NavItem = {
   path: 'board',
@@ -66,7 +60,7 @@ const SETTINGS: NavItem = {
  */
 export function navGroups(role: MemberRole): NavGroup[] {
   const groups: NavGroup[] = [
-    { label: 'Me', items: [MY_BOOKS, READING_LIST] },
+    { label: 'Me', items: [MY_BOOKS] },
     { label: 'Club', items: [BOARD, LEADERBOARD, LIBRARY, MEMBERS] },
   ];
   if (atLeast(role, 'admin')) {

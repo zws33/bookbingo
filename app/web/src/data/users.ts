@@ -7,7 +7,7 @@ import {
 } from '../types/schemas';
 
 export const listUsers = createCallable<void, UserProfile[]>(
-  'listUsersV2',
+  'listUsers',
   ListUsersResponseSchema,
 );
 
@@ -18,4 +18,4 @@ export const listUsers = createCallable<void, UserProfile[]>(
 export const getLeaderboard = createCallable<
   { challengeId: string },
   LeaderboardRow[]
->('getLeaderboardV2', GetLeaderboardResponseSchema);
+>('getLeaderboard', GetLeaderboardResponseSchema);

@@ -15,7 +15,7 @@ const labels = (role: Parameters<typeof navGroups>[0]) =>
 describe('navGroups', () => {
   it('gives a member the Me and Club groups', () => {
     expect(labels('member')).toEqual([
-      ['Me', ['My Books', 'Reading List']],
+      ['Me', ['My Books']],
       ['Club', ['Bingo Board', 'Leaderboard', 'Library', 'Members']],
     ]);
   });
@@ -61,11 +61,9 @@ describe('pageTitle', () => {
 describe('mobileOverflow', () => {
   it('keeps what the bottom bar has no room for', () => {
     expect(mobileOverflow('member').map((item) => item.label)).toEqual([
-      'Reading List',
       'Members',
     ]);
     expect(mobileOverflow('admin').map((item) => item.label)).toEqual([
-      'Reading List',
       'Members',
       'Settings',
     ]);

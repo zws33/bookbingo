@@ -124,21 +124,6 @@ export type LibraryBook = z.infer<typeof LibraryBookSchema>;
 
 export const GetLibraryResponseSchema = z.array(LibraryBookSchema);
 
-/** A planned reading, with its book resolved by the server. */
-export const TBREntrySchema = z.object({
-  id: z.string().min(1),
-  userId: z.string().min(1),
-  bookId: z.string().min(1),
-  book: BookResponseSchema,
-  plannedTagIds: z.array(z.string()),
-  notes: z.string().optional(),
-  addedAt: Instant,
-  updatedAt: Instant.optional(),
-});
-export type TBREntry = z.infer<typeof TBREntrySchema>;
-
-export const ListTBRResponseSchema = z.array(TBREntrySchema);
-
 const ChallengeSchema = z.object({
   id: z.string().min(1),
   name: z.string(),

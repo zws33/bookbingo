@@ -30,7 +30,7 @@ export const GetBookDetailsRequestSchema = z.object({
 export type GetBookDetailsRequest = z.infer<typeof GetBookDetailsRequestSchema>;
 
 /** The cover is the only metadata `books` stores. */
-export const CreateManualBookV2RequestSchema = z.object({
+export const CreateManualBookRequestSchema = z.object({
   title: z.string().trim().min(1),
   author: z.string().trim().min(1),
   thumbnailUrl: z.url().nullable(),

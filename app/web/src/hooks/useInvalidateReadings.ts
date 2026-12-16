@@ -22,9 +22,6 @@ export function useInvalidateReadings(challengeId: string, userId: string) {
         queryKey: queryKeys.library(challengeId),
       }),
       queryClient.invalidateQueries({
-        queryKey: queryKeys.tbr(challengeId, userId),
-      }),
-      queryClient.invalidateQueries({
         queryKey: queryKeys.score(challengeId, userId),
       }),
     ]);

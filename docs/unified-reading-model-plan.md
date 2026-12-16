@@ -2,7 +2,7 @@
 
 Delivers `docs/reading-model-intent.md` against `functions/`. Delete this file when the work ships; `prototype/reading-api/` goes with it.
 
-Status: steps 1-5 done against `test_db`. Steps 6-8 remain: the TBR retirement, the V2 suffixes, and the two migrations applied after the deploy.
+Status: steps 1-6 done. Steps 7-8 remain, both migrations written here and applied after the deploy.
 
 Writing a migration and applying it are separate here. The ordered steps are the writing order; `Migrate <env>` and `Deploy <env>` are `workflow_dispatch`, so `main` can carry every merged PR while production runs the old code. Application order is in **Deploy sequence**.
 
@@ -38,11 +38,11 @@ Collapse `readings` and `tbr_entries` into one entity whose tags carry a scoring
 | `functions/src/challenges/access.ts`               | Done: the shared reading-write gate     |
 | `functions/src/scoring/present.ts`                 | Done: candidates filtered out           |
 | `functions/src/library/handler.ts`                 | Done: scoring tags only                 |
-| `functions/src/index.ts`                           | Retire 5 TBR callables, drop V2         |
-| `functions/src/tbr/`                               | Deleted at step 6                       |
+| `functions/src/index.ts`                           | Done: 5 TBR callables gone, V2 dropped  |
+| `functions/src/tbr/`                               | Done: deleted                           |
 | `app/web/src/data/{readings,tbr,library,score}.ts` | Client contract                         |
 
-`common/limits.ts` keeps `MAX_READINGS_PER_USER` at 500; `MAX_TBR_PER_USER` goes with `tbr/`.
+`common/limits.ts` keeps `MAX_READINGS_PER_USER` at 500; `MAX_TBR_PER_USER` went with `tbr/`.
 
 ## Migration SQL
 
@@ -119,7 +119,7 @@ alter table readings
    - **`optimizer/`.** `recommend` writes nothing and returns the plan beside the current score; `apply` writes it through `readings.applyPlan` and returns the resulting workspace. The planner is injected, defaulting to `optimizeTagPlanExactly`. The freebie is read out of the plan — the planner signals it by assigning one reading more than `tagCap`. An empty vocabulary or no eligible tag anywhere returns an empty plan rather than reaching the planner, whose bounds call both corrupt.
    - **The gate.** `requireWritableChallenge` moved from `readings/handler.ts` to `challenges/access.ts`, so both modules answer a frozen challenge identically.
    - **Ownership.** A plan covers the caller's own readings only; an id outside them is `not-found`. `store.applyPlan` scopes its tag writes on the reading, not the user, so this is the check that keeps one member out of another's selections.
-6. **`index.ts` and the TBR retirement.** Retire the five TBR callables, drop the V2 suffixes, add the new ones. Delete `functions/src/tbr/`, `app/web/src/data/tbr.ts` and `MAX_TBR_PER_USER`.
+6. **`index.ts` and the TBR retirement.** Done. The five TBR callables are gone with `functions/src/tbr/` and `MAX_TBR_PER_USER`, and every surviving callable lost its `V2` suffix. On the client: `data/tbr.ts`, `hooks/useTBR.ts` and `pages/ReadingListPage.tsx` deleted, the nav entry removed, and `/c/:id/reading-list` redirects to the member's books so a bookmark does not 404. The workspace UI that replaces the page is its own change.
 7. **`readings_one_per_book`**, written here, applied after the deploy.
 8. **`drop_tbr`**, once the backfill is verified in prod.
 

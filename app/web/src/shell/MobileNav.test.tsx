@@ -62,7 +62,7 @@ describe('MobileNav', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Reading List', 'Members', 'All challenges']);
+    ).toEqual(['Members', 'All challenges']);
   });
 
   it('adds settings under More for an admin', async () => {

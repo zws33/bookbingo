@@ -34,14 +34,7 @@ describe('Sidebar', () => {
       within(mainNav())
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual([
-      'My Books',
-      'Reading List',
-      'Bingo Board',
-      'Leaderboard',
-      'Library',
-      'Members',
-    ]);
+    ).toEqual(['My Books', 'Bingo Board', 'Leaderboard', 'Library', 'Members']);
   });
 
   it('links each page under the active challenge', () => {

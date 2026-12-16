@@ -70,8 +70,8 @@ export const setChallengeStatus = createCallable<
 >('setChallengeStatus', VoidResponseSchema);
 
 /**
- * Refused while any reading or TBR entry still references the challenge —
- * nothing in its subtree is deleted implicitly.
+ * Refused while any reading still references the challenge — nothing in its
+ * subtree is deleted implicitly.
  */
 export const deleteChallenge = createCallable<
   { challengeId: string },

@@ -1,5 +1,5 @@
 import type { Tile, UserProfile } from '@bookbingo/lib-types';
-import type { Book, Reading, TBREntry } from '../types/schemas';
+import type { Book, Reading } from '../types/schemas';
 
 /**
  * A four-tile stand-in for the served catalog. Ids and names match the real
@@ -59,18 +59,6 @@ export function makeReading(overrides: Partial<Reading> = {}): Reading {
     isFreebie: false,
     readAt: new Date('2026-01-01'),
     createdAt: new Date('2026-01-01'),
-    ...overrides,
-  };
-}
-
-export function makeTBREntry(overrides: Partial<TBREntry> = {}): TBREntry {
-  return {
-    id: 'tbr-1',
-    userId: 'user-1',
-    bookId: 'book-1',
-    book: makeBook(),
-    plannedTagIds: [TILE.series.id],
-    addedAt: new Date('2026-01-01'),
     ...overrides,
   };
 }

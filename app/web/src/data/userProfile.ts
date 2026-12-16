@@ -9,7 +9,7 @@ import {
 export const getUserProfile = createCallable<
   { userId: string },
   UserProfile | null
->('getUserProfileV2', GetUserProfileResponseSchema);
+>('getUserProfile', GetUserProfileResponseSchema);
 
 /**
  * Writes the signed-in user's profile.
@@ -18,6 +18,6 @@ export const getUserProfile = createCallable<
  * the client cannot claim someone else's.
  */
 export const syncMyProfile = createCallable<void, UserProfile>(
-  'syncMyProfileV2',
+  'syncMyProfile',
   UserProfileResponseSchema,
 );

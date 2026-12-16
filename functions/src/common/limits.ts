@@ -7,7 +7,6 @@ import { DomainError } from './errors.js';
  * is the sole reader.
  */
 export const MAX_READINGS_PER_USER = 500;
-export const MAX_TBR_PER_USER = 500;
 export const MAX_ACTIVE_MEMBERSHIPS = 100;
 
 /** The vocabulary is read on every scoring call, so it is a cost ceiling too. */
