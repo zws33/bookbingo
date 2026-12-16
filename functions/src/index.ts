@@ -242,11 +242,53 @@ export const createReadingV2 = onCall(
     'Failed to save your reading.',
   ),
 );
-export const updateReadingV2 = onCall(
+export const addEligibleTag = onCall(
   dbBacked,
   callable(
-    (request) => api().readings.update(request),
+    (request) => api().readings.addEligibleTag(request),
     'Failed to update your reading.',
+  ),
+);
+export const removeEligibleTag = onCall(
+  dbBacked,
+  callable(
+    (request) => api().readings.removeEligibleTag(request),
+    'Failed to update your reading.',
+  ),
+);
+export const replaceEligibleTags = onCall(
+  dbBacked,
+  callable(
+    (request) => api().readings.replaceEligibleTags(request),
+    'Failed to update your reading.',
+  ),
+);
+export const addScoringTag = onCall(
+  dbBacked,
+  callable(
+    (request) => api().readings.addScoringTag(request),
+    'Failed to update your reading.',
+  ),
+);
+export const removeScoringTag = onCall(
+  dbBacked,
+  callable(
+    (request) => api().readings.removeScoringTag(request),
+    'Failed to update your reading.',
+  ),
+);
+export const replaceScoringTags = onCall(
+  dbBacked,
+  callable(
+    (request) => api().readings.replaceScoringTags(request),
+    'Failed to update your reading.',
+  ),
+);
+export const moveFreebie = onCall(
+  dbBacked,
+  callable(
+    (request) => api().readings.moveFreebie(request),
+    'Failed to move your freebie.',
   ),
 );
 export const deleteReadingV2 = onCall(

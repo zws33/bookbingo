@@ -38,7 +38,14 @@ function fakeReadingRepo(
     listByChallenge: unexpected('listByChallenge'),
     get: unexpected('get'),
     create: unexpected('create'),
-    update: unexpected('update'),
+    addEligibleTag: unexpected('addEligibleTag'),
+    removeEligibleTag: unexpected('removeEligibleTag'),
+    replaceEligibleTags: unexpected('replaceEligibleTags'),
+    addScoringTag: unexpected('addScoringTag'),
+    removeScoringTag: unexpected('removeScoringTag'),
+    replaceScoringTags: unexpected('replaceScoringTags'),
+    moveFreebie: unexpected('moveFreebie'),
+    applyPlan: unexpected('applyPlan'),
     remove: unexpected('remove'),
     ...overrides,
   };
@@ -133,7 +140,8 @@ function makeReading(overrides: Partial<Reading> = {}): Reading {
     id: 'reading-1',
     userId: AUTH.uid,
     bookId: 'a'.repeat(32),
-    tagIds: ['tag-1'],
+    eligibleTagIds: ['tag-1'],
+    scoringTagIds: ['tag-1'],
     isFreebie: false,
     readAt: new Date('2026-03-01T00:00:00.000Z'),
     createdAt: new Date('2026-03-01T00:00:00.000Z'),
@@ -227,12 +235,20 @@ describe('scoringHandlers.get access', () => {
 });
 
 describe('scoringHandlers.get', () => {
-  test('scores from tag ids, so a tag counts as a tile', async () => {
+  test('scores from the scoring tags, so a tag counts as a tile', async () => {
     const result = await handlers(
       readingsOf([
-        makeReading({ tagIds: ['tag-1'] }),
-        makeReading({ id: 'r2', tagIds: ['tag-2', 'tag-3'] }),
-        makeReading({ id: 'r3', tagIds: ['tag-1'] }),
+        makeReading({ eligibleTagIds: ['tag-1'], scoringTagIds: ['tag-1'] }),
+        makeReading({
+          id: 'r2',
+          eligibleTagIds: ['tag-2', 'tag-3'],
+          scoringTagIds: ['tag-2', 'tag-3'],
+        }),
+        makeReading({
+          id: 'r3',
+          eligibleTagIds: ['tag-1'],
+          scoringTagIds: ['tag-1'],
+        }),
       ]),
       { getMembership: membershipOf(makeMembership('member')) },
     ).get(makeRequest(AUTH, DATA));
@@ -276,11 +292,36 @@ describe('scoringHandlers.get', () => {
     assert.equal(result.score, 1);
   });
 
+  test('skips a reading with nothing selected for scoring', async () => {
+    const result = await handlers(
+      readingsOf([
+        makeReading({ eligibleTagIds: ['tag-1'], scoringTagIds: ['tag-1'] }),
+        makeReading({
+          id: 'candidate',
+          eligibleTagIds: ['tag-2', 'tag-3'],
+          scoringTagIds: [],
+        }),
+      ]),
+      { getMembership: membershipOf(makeMembership('member')) },
+    ).get(makeRequest(AUTH, DATA));
+
+    assert.equal(result.totalBooks, 1);
+    assert.deepEqual(result.tileCounts, { 'tag-1': 1 });
+  });
+
   test('decays against the challenge vocabulary, not the catalog', async () => {
     const readings = readingsOf([
-      makeReading({ tagIds: ['tag-1'] }),
-      makeReading({ id: 'r2', tagIds: ['tag-1'] }),
-      makeReading({ id: 'r3', tagIds: ['tag-2'] }),
+      makeReading({ eligibleTagIds: ['tag-1'], scoringTagIds: ['tag-1'] }),
+      makeReading({
+        id: 'r2',
+        eligibleTagIds: ['tag-1'],
+        scoringTagIds: ['tag-1'],
+      }),
+      makeReading({
+        id: 'r3',
+        eligibleTagIds: ['tag-2'],
+        scoringTagIds: ['tag-2'],
+      }),
     ]);
     const access = { getMembership: membershipOf(makeMembership('member')) };
 

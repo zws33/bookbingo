@@ -1,7 +1,12 @@
 import { test, describe, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
+import pg from 'pg';
 import { DomainError } from '../common/errors.js';
-import { connectTestDatabase, type TestDatabase } from '../testing/db.js';
+import {
+  connectTestDatabase,
+  requireTestDatabaseUrl,
+  type TestDatabase,
+} from '../testing/db.js';
 import {
   seedBook,
   seedChallenge,
@@ -50,7 +55,7 @@ describe('readingRepository', () => {
 
       const readingId = await repository().create(challengeId, userId, {
         bookId,
-        tagIds: [first, second],
+        eligibleTagIds: [first, second],
         isFreebie: false,
       });
 
@@ -58,7 +63,12 @@ describe('readingRepository', () => {
       assert.equal(reading?.id, readingId);
       assert.equal(reading?.userId, userId);
       assert.equal(reading?.bookId, bookId);
-      assert.deepEqual(reading?.tagIds.sort(), [first, second].sort());
+      assert.deepEqual(reading?.eligibleTagIds.sort(), [first, second].sort());
+      assert.deepEqual(
+        reading?.scoringTagIds,
+        [],
+        'creation records eligibility only; nothing is selected yet',
+      );
       assert.equal(reading?.isFreebie, false);
       assert.ok(reading?.readAt instanceof Date);
       assert.ok(reading?.createdAt instanceof Date);
@@ -70,12 +80,12 @@ describe('readingRepository', () => {
 
       await repository().create(challengeId, userId, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [],
         isFreebie: true,
       });
 
       const [reading] = await repository().list(challengeId, userId);
-      assert.deepEqual(reading?.tagIds, []);
+      assert.deepEqual(reading?.eligibleTagIds, []);
       assert.equal(reading?.isFreebie, true);
     });
 
@@ -83,7 +93,7 @@ describe('readingRepository', () => {
       const { userId, challengeId, bookId } = await challenge();
       await repository().create(challengeId, userId, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [],
         isFreebie: true,
       });
       const other = await seedBook(testDb.db);
@@ -91,7 +101,7 @@ describe('readingRepository', () => {
       await assert.rejects(
         repository().create(challengeId, userId, {
           bookId: other,
-          tagIds: [],
+          eligibleTagIds: [],
           isFreebie: true,
         }),
         rejectsWith('conflict'),
@@ -105,12 +115,12 @@ describe('readingRepository', () => {
 
       await repository().create(challengeId, userId, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [],
         isFreebie: true,
       });
       await repository().create(second, userId, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [],
         isFreebie: true,
       });
 
@@ -123,7 +133,7 @@ describe('readingRepository', () => {
       await assert.rejects(
         repository().create(challengeId, userId, {
           bookId: 'f'.repeat(32),
-          tagIds: [],
+          eligibleTagIds: [],
           isFreebie: false,
         }),
         rejectsWith('not-found'),
@@ -137,7 +147,7 @@ describe('readingRepository', () => {
       await assert.rejects(
         repository().create(challengeId, stranger, {
           bookId,
-          tagIds: [],
+          eligibleTagIds: [],
           isFreebie: false,
         }),
         rejectsWith('not-found'),
@@ -152,7 +162,7 @@ describe('readingRepository', () => {
       await assert.rejects(
         repository().create(challengeId, userId, {
           bookId,
-          tagIds: [theirTag],
+          eligibleTagIds: [theirTag],
           isFreebie: false,
         }),
         rejectsWith('invalid-input'),
@@ -167,7 +177,7 @@ describe('readingRepository', () => {
       await assert.rejects(
         repository().create('not-a-uuid', userId, {
           bookId,
-          tagIds: [],
+          eligibleTagIds: [],
           isFreebie: false,
         }),
         {
@@ -183,7 +193,7 @@ describe('readingRepository', () => {
       await assert.rejects(
         repository().create(challengeId, userId, {
           bookId,
-          tagIds: [ABSENT_ID],
+          eligibleTagIds: [ABSENT_ID],
           isFreebie: false,
         }),
         rejectsWith('invalid-input'),
@@ -207,7 +217,7 @@ describe('readingRepository', () => {
       );
       await repository().create(challengeId, userId, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [],
         isFreebie: false,
       });
 
@@ -223,7 +233,7 @@ describe('readingRepository', () => {
       await seedMembership(pool, { challengeId, userId: other });
       await repository().create(challengeId, other, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [],
         isFreebie: false,
       });
 
@@ -236,7 +246,7 @@ describe('readingRepository', () => {
       await seedMembership(pool, { challengeId: second, userId });
       await repository().create(second, userId, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [],
         isFreebie: false,
       });
 
@@ -255,12 +265,12 @@ describe('readingRepository', () => {
       await seedMembership(pool, { challengeId, userId: second });
       await repository().create(challengeId, userId, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [],
         isFreebie: false,
       });
       await repository().create(challengeId, second, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [],
         isFreebie: false,
       });
 
@@ -280,12 +290,12 @@ describe('readingRepository', () => {
       });
       await repository().create(challengeId, departed, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [],
         isFreebie: false,
       });
       await repository().create(challengeId, userId, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [],
         isFreebie: false,
       });
 
@@ -304,7 +314,7 @@ describe('readingRepository', () => {
       });
       await repository().create(challengeId, removed, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [],
         isFreebie: false,
       });
 
@@ -316,13 +326,13 @@ describe('readingRepository', () => {
       const tagId = await seedTag(pool, { challengeId });
       await repository().create(challengeId, userId, {
         bookId,
-        tagIds: [tagId],
+        eligibleTagIds: [tagId],
         isFreebie: false,
       });
 
       const byUser = await repository().listByChallenge(challengeId);
 
-      assert.deepEqual(byUser.get(userId)?.[0]?.tagIds, [tagId]);
+      assert.deepEqual(byUser.get(userId)?.[0]?.eligibleTagIds, [tagId]);
     });
   });
 
@@ -331,7 +341,7 @@ describe('readingRepository', () => {
       const { userId, challengeId, bookId } = await challenge();
       const readingId = await repository().create(challengeId, userId, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [],
         isFreebie: false,
       });
 
@@ -347,7 +357,7 @@ describe('readingRepository', () => {
       await seedMembership(pool, { challengeId: second, userId });
       const readingId = await repository().create(second, userId, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [],
         isFreebie: false,
       });
 
@@ -360,70 +370,77 @@ describe('readingRepository', () => {
     });
   });
 
-  describe('update', () => {
-    test('replaces the book, the tags and the freebie flag', async () => {
-      const { pool, userId, challengeId, bookId } = await challenge();
-      const first = await seedTag(pool, { challengeId, label: 'Debut' });
-      const second = await seedTag(pool, { challengeId, label: 'Translated' });
-      const replacement = await seedBook(pool);
-      const readingId = await repository().create(challengeId, userId, {
-        bookId,
-        tagIds: [first],
-        isFreebie: false,
-      });
-
-      await repository().update(challengeId, readingId, {
-        bookId: replacement,
-        tagIds: [second],
-        isFreebie: true,
-      });
-
-      const reading = await repository().get(challengeId, readingId);
-      assert.equal(reading?.bookId, replacement);
-      assert.deepEqual(reading?.tagIds, [second]);
-      assert.equal(reading?.isFreebie, true);
-      assert.ok(reading?.updatedAt instanceof Date);
-    });
-
-    test('clears the tags when given none', async () => {
+  describe('addEligibleTag', () => {
+    test('adds a tag without selecting it for scoring', async () => {
       const { pool, userId, challengeId, bookId } = await challenge();
       const tagId = await seedTag(pool, { challengeId });
       const readingId = await repository().create(challengeId, userId, {
         bookId,
-        tagIds: [tagId],
+        eligibleTagIds: [],
         isFreebie: false,
       });
 
-      await repository().update(challengeId, readingId, {
-        bookId,
-        tagIds: [],
-        isFreebie: false,
-      });
-
-      assert.deepEqual(
-        (await repository().get(challengeId, readingId))?.tagIds,
-        [],
+      const reading = await repository().addEligibleTag(
+        challengeId,
+        readingId,
+        tagId,
       );
+
+      assert.deepEqual(reading.eligibleTagIds, [tagId]);
+      assert.deepEqual(reading.scoringTagIds, []);
+      assert.ok(reading.updatedAt instanceof Date);
     });
 
-    test('keeps read_at, which is not the caller’s to change', async () => {
-      const { userId, challengeId, bookId } = await challenge();
+    test('is idempotent', async () => {
+      const { pool, userId, challengeId, bookId } = await challenge();
+      const tagId = await seedTag(pool, { challengeId });
       const readingId = await repository().create(challengeId, userId, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [tagId],
         isFreebie: false,
       });
-      const readAt = (await repository().get(challengeId, readingId))?.readAt;
 
-      await repository().update(challengeId, readingId, {
+      const reading = await repository().addEligibleTag(
+        challengeId,
+        readingId,
+        tagId,
+      );
+
+      assert.deepEqual(reading.eligibleTagIds, [tagId]);
+    });
+
+    test('keeps a selection when the tag is already scoring', async () => {
+      const { pool, userId, challengeId, bookId } = await challenge();
+      const tagId = await seedTag(pool, { challengeId });
+      const readingId = await repository().create(challengeId, userId, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [tagId],
+        isFreebie: false,
+      });
+      await repository().addScoringTag(challengeId, readingId, tagId);
+
+      const reading = await repository().addEligibleTag(
+        challengeId,
+        readingId,
+        tagId,
+      );
+
+      assert.deepEqual(reading.scoringTagIds, [tagId]);
+    });
+
+    test('refuses a tag from another challenge', async () => {
+      const { pool, userId, challengeId, bookId } = await challenge();
+      const other = await seedChallenge(pool, { createdBy: userId });
+      const theirTag = await seedTag(pool, { challengeId: other });
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [],
         isFreebie: false,
       });
 
-      assert.deepEqual(
-        (await repository().get(challengeId, readingId))?.readAt,
-        readAt,
+      await assert.rejects(
+        repository().addEligibleTag(challengeId, readingId, theirTag),
+        rejectsWith('invalid-input'),
       );
     });
 
@@ -431,105 +448,429 @@ describe('readingRepository', () => {
       const { pool, userId, challengeId, bookId } = await challenge();
       const second = await seedChallenge(pool, { createdBy: userId });
       await seedMembership(pool, { challengeId: second, userId });
+      const tagId = await seedTag(pool, { challengeId });
       const readingId = await repository().create(second, userId, {
         bookId,
-        tagIds: [],
+        eligibleTagIds: [],
         isFreebie: false,
       });
 
       await assert.rejects(
-        repository().update(challengeId, readingId, {
-          bookId,
-          tagIds: [],
-          isFreebie: true,
-        }),
+        repository().addEligibleTag(challengeId, readingId, tagId),
         rejectsWith('not-found'),
-      );
-
-      assert.equal(
-        (await repository().get(second, readingId))?.isFreebie,
-        false,
-      );
-    });
-
-    test('refuses a second freebie', async () => {
-      const { pool, userId, challengeId, bookId } = await challenge();
-      const other = await seedBook(pool);
-      await repository().create(challengeId, userId, {
-        bookId,
-        tagIds: [],
-        isFreebie: true,
-      });
-      const readingId = await repository().create(challengeId, userId, {
-        bookId: other,
-        tagIds: [],
-        isFreebie: false,
-      });
-
-      await assert.rejects(
-        repository().update(challengeId, readingId, {
-          bookId: other,
-          tagIds: [],
-          isFreebie: true,
-        }),
-        rejectsWith('conflict'),
-      );
-    });
-
-    test('keeps its own freebie flag when nothing else changes', async () => {
-      const { userId, challengeId, bookId } = await challenge();
-      const readingId = await repository().create(challengeId, userId, {
-        bookId,
-        tagIds: [],
-        isFreebie: true,
-      });
-
-      await repository().update(challengeId, readingId, {
-        bookId,
-        tagIds: [],
-        isFreebie: true,
-      });
-
-      assert.equal(
-        (await repository().get(challengeId, readingId))?.isFreebie,
-        true,
       );
     });
 
     test('rejects a reading that is gone', async () => {
-      const { challengeId, bookId } = await challenge();
+      const { pool, challengeId } = await challenge();
+      const tagId = await seedTag(pool, { challengeId });
 
       await assert.rejects(
-        repository().update(challengeId, ABSENT_ID, {
-          bookId,
-          tagIds: [],
-          isFreebie: false,
-        }),
+        repository().addEligibleTag(challengeId, ABSENT_ID, tagId),
         rejectsWith('not-found'),
       );
     });
+  });
 
-    test('leaves the tags alone when the update fails', async () => {
+  describe('removeEligibleTag', () => {
+    test('takes the scoring selection with it', async () => {
       const { pool, userId, challengeId, bookId } = await challenge();
       const tagId = await seedTag(pool, { challengeId });
       const readingId = await repository().create(challengeId, userId, {
         bookId,
-        tagIds: [tagId],
+        eligibleTagIds: [tagId],
+        isFreebie: false,
+      });
+      await repository().addScoringTag(challengeId, readingId, tagId);
+
+      const reading = await repository().removeEligibleTag(
+        challengeId,
+        readingId,
+        tagId,
+      );
+
+      assert.deepEqual(reading.eligibleTagIds, []);
+      assert.deepEqual(reading.scoringTagIds, []);
+    });
+
+    test('is silent about a tag the reading never had', async () => {
+      const { pool, userId, challengeId, bookId } = await challenge();
+      const tagId = await seedTag(pool, { challengeId });
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [],
+        isFreebie: false,
+      });
+
+      const reading = await repository().removeEligibleTag(
+        challengeId,
+        readingId,
+        tagId,
+      );
+
+      assert.deepEqual(reading.eligibleTagIds, []);
+    });
+  });
+
+  describe('replaceEligibleTags', () => {
+    test('keeps the selection on a tag that survives the replacement', async () => {
+      const { pool, userId, challengeId, bookId } = await challenge();
+      const kept = await seedTag(pool, { challengeId, label: 'Kept' });
+      const dropped = await seedTag(pool, { challengeId, label: 'Dropped' });
+      const added = await seedTag(pool, { challengeId, label: 'Added' });
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [kept, dropped],
+        isFreebie: false,
+      });
+      await repository().addScoringTag(challengeId, readingId, kept);
+      await repository().addScoringTag(challengeId, readingId, dropped);
+
+      const reading = await repository().replaceEligibleTags(
+        challengeId,
+        readingId,
+        [kept, added],
+      );
+
+      assert.deepEqual(reading.eligibleTagIds.sort(), [added, kept].sort());
+      assert.deepEqual(
+        reading.scoringTagIds,
+        [kept],
+        'the survivor keeps its flag; the departing tag takes its own',
+      );
+    });
+
+    test('clears every tag when given none', async () => {
+      const { pool, userId, challengeId, bookId } = await challenge();
+      const tagId = await seedTag(pool, { challengeId });
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [tagId],
+        isFreebie: false,
+      });
+
+      const reading = await repository().replaceEligibleTags(
+        challengeId,
+        readingId,
+        [],
+      );
+
+      assert.deepEqual(reading.eligibleTagIds, []);
+    });
+
+    test('leaves the tags alone when one of them is rejected', async () => {
+      const { pool, userId, challengeId, bookId } = await challenge();
+      const tagId = await seedTag(pool, { challengeId });
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [tagId],
         isFreebie: false,
       });
 
       await assert.rejects(
-        repository().update(challengeId, readingId, {
-          bookId,
-          tagIds: [ABSENT_ID],
-          isFreebie: false,
-        }),
+        repository().replaceEligibleTags(challengeId, readingId, [ABSENT_ID]),
         rejectsWith('invalid-input'),
       );
 
       assert.deepEqual(
-        (await repository().get(challengeId, readingId))?.tagIds,
+        (await repository().get(challengeId, readingId))?.eligibleTagIds,
         [tagId],
+      );
+    });
+  });
+
+  describe('addScoringTag', () => {
+    test('selects a tag the reading already holds', async () => {
+      const { pool, userId, challengeId, bookId } = await challenge();
+      const tagId = await seedTag(pool, { challengeId });
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [tagId],
+        isFreebie: false,
+      });
+
+      const reading = await repository().addScoringTag(
+        challengeId,
+        readingId,
+        tagId,
+      );
+
+      assert.deepEqual(reading.scoringTagIds, [tagId]);
+      assert.deepEqual(reading.eligibleTagIds, [tagId]);
+    });
+
+    test('refuses a tag that is not on the reading', async () => {
+      const { pool, userId, challengeId, bookId } = await challenge();
+      const tagId = await seedTag(pool, { challengeId });
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [],
+        isFreebie: false,
+      });
+
+      await assert.rejects(
+        repository().addScoringTag(challengeId, readingId, tagId),
+        rejectsWith('invalid-input'),
+      );
+    });
+
+    test('is idempotent on a tag already selected', async () => {
+      const { pool, userId, challengeId, bookId } = await challenge();
+      const tagId = await seedTag(pool, { challengeId });
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [tagId],
+        isFreebie: false,
+      });
+      await repository().addScoringTag(challengeId, readingId, tagId);
+
+      const reading = await repository().addScoringTag(
+        challengeId,
+        readingId,
+        tagId,
+      );
+
+      assert.deepEqual(reading.scoringTagIds, [tagId]);
+    });
+
+    test('refuses a selection past the challenge tag cap', async () => {
+      const { pool, userId } = await challenge();
+      const challengeId = await seedChallenge(pool, {
+        createdBy: userId,
+        tagCap: 2,
+      });
+      await seedMembership(pool, { challengeId, userId });
+      const bookId = await seedBook(pool);
+      const tags = [
+        await seedTag(pool, { challengeId, label: 'One' }),
+        await seedTag(pool, { challengeId, label: 'Two' }),
+        await seedTag(pool, { challengeId, label: 'Three' }),
+      ];
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: tags,
+        isFreebie: false,
+      });
+      await repository().addScoringTag(challengeId, readingId, tags[0]!);
+      await repository().addScoringTag(challengeId, readingId, tags[1]!);
+
+      await assert.rejects(
+        repository().addScoringTag(challengeId, readingId, tags[2]!),
+        rejectsWith('conflict'),
+      );
+    });
+
+    test('exempts a freebie from the cap', async () => {
+      const { pool, userId } = await challenge();
+      const challengeId = await seedChallenge(pool, {
+        createdBy: userId,
+        tagCap: 1,
+      });
+      await seedMembership(pool, { challengeId, userId });
+      const bookId = await seedBook(pool);
+      const tags = [
+        await seedTag(pool, { challengeId, label: 'One' }),
+        await seedTag(pool, { challengeId, label: 'Two' }),
+      ];
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: tags,
+        isFreebie: true,
+      });
+
+      await repository().addScoringTag(challengeId, readingId, tags[0]!);
+      const reading = await repository().addScoringTag(
+        challengeId,
+        readingId,
+        tags[1]!,
+      );
+
+      assert.equal(reading.scoringTagIds.length, 2);
+    });
+
+    /**
+     * Without `for update` on the reading both transactions read the same
+     * count and both commit, leaving the reading over cap.
+     */
+    test('serializes two concurrent selections at the cap', async () => {
+      const { pool, userId } = await challenge();
+      const challengeId = await seedChallenge(pool, {
+        createdBy: userId,
+        tagCap: 2,
+      });
+      await seedMembership(pool, { challengeId, userId });
+      const bookId = await seedBook(pool);
+      const tags = [
+        await seedTag(pool, { challengeId, label: 'One' }),
+        await seedTag(pool, { challengeId, label: 'Two' }),
+        await seedTag(pool, { challengeId, label: 'Three' }),
+      ];
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: tags,
+        isFreebie: false,
+      });
+      await repository().addScoringTag(challengeId, readingId, tags[0]!);
+
+      const select = (client: pg.Client, tagId: string) =>
+        client.query(
+          `update reading_tags set is_scoring = true
+            where reading_id = $1 and tag_id = $2`,
+          [readingId, tagId],
+        );
+
+      const url = requireTestDatabaseUrl();
+      const a = new pg.Client({ connectionString: url, ssl: false });
+      const b = new pg.Client({ connectionString: url, ssl: false });
+      await a.connect();
+      await b.connect();
+      try {
+        await a.query('begin');
+        await b.query('begin');
+        await select(a, tags[1]!);
+
+        // Blocks on the row lock a holds until a commits, then recounts.
+        const blocked = select(b, tags[2]!);
+        await a.query('commit');
+
+        await assert.rejects(blocked, { code: '23514' });
+        await b.query('rollback');
+      } finally {
+        await a.end();
+        await b.end();
+      }
+
+      const reading = await repository().get(challengeId, readingId);
+      assert.equal(reading?.scoringTagIds.length, 2);
+    });
+  });
+
+  describe('removeScoringTag', () => {
+    test('deselects without dropping eligibility', async () => {
+      const { pool, userId, challengeId, bookId } = await challenge();
+      const tagId = await seedTag(pool, { challengeId });
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [tagId],
+        isFreebie: false,
+      });
+      await repository().addScoringTag(challengeId, readingId, tagId);
+
+      const reading = await repository().removeScoringTag(
+        challengeId,
+        readingId,
+        tagId,
+      );
+
+      assert.deepEqual(reading.scoringTagIds, []);
+      assert.deepEqual(reading.eligibleTagIds, [tagId]);
+    });
+  });
+
+  describe('replaceScoringTags', () => {
+    test('sets the selection to exactly the tags given', async () => {
+      const { pool, userId, challengeId, bookId } = await challenge();
+      const first = await seedTag(pool, { challengeId, label: 'One' });
+      const second = await seedTag(pool, { challengeId, label: 'Two' });
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [first, second],
+        isFreebie: false,
+      });
+      await repository().addScoringTag(challengeId, readingId, first);
+
+      const reading = await repository().replaceScoringTags(
+        challengeId,
+        readingId,
+        [second],
+      );
+
+      assert.deepEqual(reading.scoringTagIds, [second]);
+      assert.deepEqual(reading.eligibleTagIds.sort(), [first, second].sort());
+    });
+
+    test('refuses a tag that is not eligible on the reading', async () => {
+      const { pool, userId, challengeId, bookId } = await challenge();
+      const held = await seedTag(pool, { challengeId, label: 'Held' });
+      const absent = await seedTag(pool, { challengeId, label: 'Absent' });
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [held],
+        isFreebie: false,
+      });
+
+      await assert.rejects(
+        repository().replaceScoringTags(challengeId, readingId, [absent]),
+        rejectsWith('invalid-input'),
+      );
+    });
+  });
+
+  describe('moveFreebie', () => {
+    test('moves the flag between two readings in one call', async () => {
+      const { pool, userId, challengeId, bookId } = await challenge();
+      const other = await seedBook(pool);
+      const from = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [],
+        isFreebie: true,
+      });
+      const to = await repository().create(challengeId, userId, {
+        bookId: other,
+        eligibleTagIds: [],
+        isFreebie: false,
+      });
+
+      const reading = await repository().moveFreebie(challengeId, userId, to);
+
+      assert.equal(reading?.id, to);
+      assert.equal(reading?.isFreebie, true);
+      assert.equal(
+        (await repository().get(challengeId, from))?.isFreebie,
+        false,
+      );
+    });
+
+    test('clears the freebie when given no reading', async () => {
+      const { userId, challengeId, bookId } = await challenge();
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: [],
+        isFreebie: true,
+      });
+
+      assert.equal(
+        await repository().moveFreebie(challengeId, userId, null),
+        undefined,
+      );
+      assert.equal(
+        (await repository().get(challengeId, readingId))?.isFreebie,
+        false,
+      );
+    });
+
+    test('refuses to clear a freebie whose selection exceeds the cap', async () => {
+      const { pool, userId } = await challenge();
+      const challengeId = await seedChallenge(pool, {
+        createdBy: userId,
+        tagCap: 1,
+      });
+      await seedMembership(pool, { challengeId, userId });
+      const bookId = await seedBook(pool);
+      const tags = [
+        await seedTag(pool, { challengeId, label: 'One' }),
+        await seedTag(pool, { challengeId, label: 'Two' }),
+      ];
+      const readingId = await repository().create(challengeId, userId, {
+        bookId,
+        eligibleTagIds: tags,
+        isFreebie: true,
+      });
+      await repository().replaceScoringTags(challengeId, readingId, tags);
+
+      await assert.rejects(
+        repository().moveFreebie(challengeId, userId, null),
+        rejectsWith('conflict'),
       );
     });
   });
@@ -540,7 +881,7 @@ describe('readingRepository', () => {
       const tagId = await seedTag(pool, { challengeId });
       const readingId = await repository().create(challengeId, userId, {
         bookId,
-        tagIds: [tagId],
+        eligibleTagIds: [tagId],
         isFreebie: false,
       });
 
@@ -561,7 +902,7 @@ describe('readingRepository', () => {
       const tagId = await seedTag(pool, { challengeId: second });
       const readingId = await repository().create(second, userId, {
         bookId,
-        tagIds: [tagId],
+        eligibleTagIds: [tagId],
         isFreebie: false,
       });
 
@@ -572,9 +913,10 @@ describe('readingRepository', () => {
 
       // The tag rows matter: `remove` deletes them before it learns the reading
       // is out of scope, so only the rollback keeps them.
-      assert.deepEqual((await repository().get(second, readingId))?.tagIds, [
-        tagId,
-      ]);
+      assert.deepEqual(
+        (await repository().get(second, readingId))?.eligibleTagIds,
+        [tagId],
+      );
     });
 
     test('rejects a reading that is already gone', async () => {

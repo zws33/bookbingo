@@ -527,32 +527,25 @@ describe('tbrHandlers.promote', () => {
     ]);
   });
 
-  test('enforces the challenge cap, unlike a plan', async () => {
-    await rejectsWith(
-      'invalid-input',
-      'A reading can use at most 1 tags unless it is a freebie.',
-      () =>
-        handlers(
-          {},
-          {
-            getMembership: membershipOf(makeMembership('member')),
-            get: () => Promise.resolve(makeChallenge('active', 1)),
-          },
-        ).promote(
-          makeRequest(AUTH, { ...PROMOTE, tagIds: ['tag-1', 'tag-2'] }),
-        ),
-    );
-  });
+  // Promotion records eligibility, which the cap does not bound; the
+  // `reading_tags_cap` trigger bounds the scoring selection instead.
+  test('accepts more tags than the cap', async () => {
+    const result = await handlers(
+      {
+        promote: () =>
+          Promise.resolve({
+            readingId: TBR_ID,
+            bookId: BOOK_ID,
+            alreadyLogged: false,
+          }),
+      },
+      {
+        getMembership: membershipOf(makeMembership('member')),
+        get: () => Promise.resolve(makeChallenge('active', 1)),
+      },
+    ).promote(makeRequest(AUTH, { ...PROMOTE, tagIds: ['tag-1', 'tag-2'] }));
 
-  test('rejects a freebie with no tags', async () => {
-    await rejectsWith(
-      'invalid-input',
-      'A freebie reading must use at least one tag.',
-      () =>
-        handlers({}, asRole('member')).promote(
-          makeRequest(AUTH, { ...PROMOTE, tagIds: [], isFreebie: true }),
-        ),
-    );
+    assert.deepEqual(result, { readingId: TBR_ID });
   });
 
   test('reports an already-promoted entry as logged, not an error', async () => {

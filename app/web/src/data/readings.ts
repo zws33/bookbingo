@@ -1,5 +1,9 @@
 import { createCallable } from '../lib/callable';
-import { ListReadingsResponseSchema, type Reading } from '../types/schemas';
+import {
+  ListReadingsResponseSchema,
+  ReadingSchema,
+  type Reading,
+} from '../types/schemas';
 import { z } from 'zod/v4';
 
 const VoidResponseSchema = z.unknown().transform(() => undefined);
@@ -21,24 +25,56 @@ export const createReading = createCallable<
   {
     challengeId: string;
     bookId: string;
-    tagIds: string[];
+    eligibleTagIds: string[];
     isFreebie: boolean;
   },
   { readingId: string }
 >('createReadingV2', z.object({ readingId: z.string().min(1) }));
 
-export const updateReading = createCallable<
-  {
-    challengeId: string;
-    readingId: string;
-    bookId: string;
-    tagIds: string[];
-    isFreebie: boolean;
-  },
-  undefined
->('updateReadingV2', VoidResponseSchema);
-
 export const deleteReading = createCallable<
   { challengeId: string; readingId: string },
   undefined
 >('deleteReadingV2', VoidResponseSchema);
+
+type TagEdit = { challengeId: string; readingId: string; tagId: string };
+type TagsEdit = { challengeId: string; readingId: string; tagIds: string[] };
+
+/**
+ * Every tag edit answers with the reading it changed, so a caller replaces one
+ * item in its cache rather than refetching the list.
+ */
+export const addEligibleTag = createCallable<TagEdit, Reading>(
+  'addEligibleTag',
+  ReadingSchema,
+);
+
+export const removeEligibleTag = createCallable<TagEdit, Reading>(
+  'removeEligibleTag',
+  ReadingSchema,
+);
+
+export const replaceEligibleTags = createCallable<TagsEdit, Reading>(
+  'replaceEligibleTags',
+  ReadingSchema,
+);
+
+export const addScoringTag = createCallable<TagEdit, Reading>(
+  'addScoringTag',
+  ReadingSchema,
+);
+
+export const removeScoringTag = createCallable<TagEdit, Reading>(
+  'removeScoringTag',
+  ReadingSchema,
+);
+
+export const replaceScoringTags = createCallable<TagsEdit, Reading>(
+  'replaceScoringTags',
+  ReadingSchema,
+);
+
+/** `readingId: null` clears the freebie without moving it. */
+export const moveFreebie = createCallable<
+  { challengeId: string; readingId: string | null },
+  Reading | null
+>('moveFreebie', ReadingSchema.nullable());

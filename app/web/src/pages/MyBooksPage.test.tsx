@@ -9,7 +9,6 @@ import { MyBooksPage } from './MyBooksPage';
 vi.mock('../data/readings', () => ({
   listReadings: vi.fn(),
   createReading: vi.fn(),
-  updateReading: vi.fn(),
   deleteReading: vi.fn(),
 }));
 vi.mock('../data/boardConfig', () => ({ getBoardConfig: vi.fn() }));

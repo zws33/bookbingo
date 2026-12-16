@@ -83,7 +83,7 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
       await createReading({
         challengeId: challenge.id,
         bookId: book.id,
-        tagIds: data.tiles,
+        eligibleTagIds: data.tiles,
         isFreebie: data.isFreebie,
       });
       await invalidate();
@@ -107,7 +107,7 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
       await createReading({
         challengeId: challenge.id,
         bookId: dialog.book.id,
-        tagIds: data.tiles,
+        eligibleTagIds: data.tiles,
         isFreebie: data.isFreebie,
       });
       await invalidate();

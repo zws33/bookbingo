@@ -359,9 +359,14 @@ describe('tbrEntryRepository', () => {
       assert.equal(reading?.userId, userId);
       assert.equal(reading?.bookId, bookId);
       assert.deepEqual(
-        reading?.tagIds,
+        reading?.eligibleTagIds,
         [logged],
         'the logged tags, not the planned ones',
+      );
+      assert.deepEqual(
+        reading?.scoringTagIds,
+        [],
+        'logging records eligibility; scoring is selected in the workspace',
       );
       assert.deepEqual(await repository().list(challengeId, userId), []);
     });
@@ -418,7 +423,7 @@ describe('tbrEntryRepository', () => {
       const other = await seedBook(pool);
       await readings().create(challengeId, userId, {
         bookId: other,
-        tagIds: [],
+        eligibleTagIds: [],
         isFreebie: true,
       });
       const tbrId = await repository().create(challengeId, userId, {

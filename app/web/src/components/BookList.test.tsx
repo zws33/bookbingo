@@ -10,7 +10,6 @@ import { BookList } from './BookList';
 // in), so nothing else needs stubbing. We assert the contract each call must
 // satisfy.
 vi.mock('../data/readings', () => ({
-  updateReading: vi.fn(),
   deleteReading: vi.fn(),
 }));
 
@@ -18,16 +17,15 @@ vi.mock('../hooks/useTileCatalog', async () => ({
   useTileCatalog: (await import('../testing/fixtures')).tileCatalogStub,
 }));
 
-import { updateReading, deleteReading } from '../data/readings';
+import { deleteReading } from '../data/readings';
 
-const updateReadingMock = vi.mocked(updateReading);
 const deleteReadingMock = vi.mocked(deleteReading);
 
 // Readings arrive with their book already joined, so the list needs no book
 // lookup of its own.
 const READING = makeReading({
   book: makeBook({ title: 'Dune', author: 'Frank Herbert' }),
-  tagIds: [TILE.series.id],
+  scoringTagIds: [TILE.series.id],
 });
 
 function renderBookList() {
@@ -43,48 +41,29 @@ function renderBookList() {
   return { user };
 }
 
-const editDialog = () => screen.getByRole('dialog');
+const detailDialog = () => screen.getByRole('dialog');
 
-describe('BookList edit flow', () => {
+describe('BookList detail dialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    updateReadingMock.mockResolvedValue(undefined);
     deleteReadingMock.mockResolvedValue(undefined);
   });
 
-  it('opens the edit dialog with identity locked when a book is clicked', async () => {
+  it('shows the book as read-only, with no tile editor', async () => {
     const { user } = renderBookList();
 
     await user.click(await screen.findByRole('button', { name: /Dune/ }));
 
-    const dialog = editDialog();
-    // Identity is shown as static text, not as editable inputs.
+    const dialog = detailDialog();
     expect(within(dialog).getByText('Dune')).toBeInTheDocument();
     expect(within(dialog).getByText('Frank Herbert')).toBeInTheDocument();
-    expect(within(dialog).queryByLabelText('Title')).not.toBeInTheDocument();
-  });
-
-  it("persists tile changes via updateReading, using the reading's existing bookId", async () => {
-    const { user } = renderBookList();
-
-    await user.click(await screen.findByRole('button', { name: /Dune/ }));
-    // Add a second tile on top of the reading's existing "part of a series".
-    await user.click(
-      within(editDialog()).getByRole('button', { name: 'unfinished reread' }),
-    );
-    await user.click(
-      within(editDialog()).getByRole('button', { name: /save/i }),
-    );
-
-    await waitFor(() => {
-      expect(updateReadingMock).toHaveBeenCalledWith({
-        challengeId: 'challenge-1',
-        readingId: 'reading-1',
-        bookId: 'book-1',
-        tagIds: [TILE.series.id, TILE.reread.id],
-        isFreebie: false,
-      });
-    });
+    // Tile editing moved to the member workspace; this view only deletes.
+    expect(
+      within(dialog).queryByRole('button', { name: /save/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('button', { name: 'unfinished reread' }),
+    ).not.toBeInTheDocument();
   });
 
   it('deletes the reading after confirming in the alert dialog', async () => {

@@ -16,6 +16,7 @@ export interface LibraryReader {
   userId: string;
   name: string;
   photoURL: string | null;
+  /** Scoring tags only: a member's unselected tags are not published. */
   tagIds: string[];
 }
 
@@ -88,12 +89,12 @@ export function libraryHandlers(
             readers: [],
           };
           entry.readCount += 1;
-          for (const tagId of reading.tagIds) entry.tagIds.add(tagId);
+          for (const tagId of reading.scoringTagIds) entry.tagIds.add(tagId);
           entry.readers.push({
             userId,
             name: member.name,
             photoURL: member.photoURL,
-            tagIds: reading.tagIds,
+            tagIds: reading.scoringTagIds,
           });
           stats.set(reading.bookId, entry);
         }

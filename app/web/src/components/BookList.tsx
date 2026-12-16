@@ -3,11 +3,10 @@ import type { Reading } from '../types/schemas';
 import { BookCard } from './BookCard';
 import { BookRow } from './BookRow';
 import { Dialog, AlertDialog, ToggleGroup } from './ui/index.js';
-import { BookForm, type BookFormData } from './BookForm';
 import { EmptyState } from './EmptyState';
 import { SearchFilter } from './SearchFilter';
 import { useToast } from '../lib/ToastContext';
-import { updateReading, deleteReading } from '../data/readings';
+import { deleteReading } from '../data/readings';
 import { log } from '@bookbingo/lib-util';
 import { PageStatus } from './PageStatus';
 import { useInvalidateReadings } from '../hooks/useInvalidateReadings';
@@ -44,28 +43,6 @@ export function BookList({
     const filter = authorFilter.toLowerCase();
     return readings.filter((r) => r.book.author.toLowerCase().includes(filter));
   }, [readings, authorFilter]);
-
-  const handleEdit = async (data: BookFormData) => {
-    if (!selectedReading) return;
-    setIsSubmitting(true);
-    try {
-      await updateReading({
-        challengeId,
-        readingId: selectedReading.id,
-        bookId: selectedReading.bookId,
-        tagIds: data.tiles,
-        isFreebie: data.isFreebie,
-      });
-      await invalidateReadings();
-      showSuccess('Book updated successfully');
-      setSelectedReading(null);
-    } catch (err) {
-      showErrorToast('Failed to update book');
-      log.error('Update book error:', err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   const handleDelete = async () => {
     if (!selectedReading) return;
@@ -148,7 +125,7 @@ export function BookList({
               bookTitle={reading.book.title}
               bookAuthor={reading.book.author}
               thumbnailUrl={reading.book.thumbnailUrl}
-              tiles={reading.tagIds}
+              tiles={reading.scoringTagIds}
               isFreebie={reading.isFreebie}
               onClick={() => setSelectedReading(reading)}
               readOnly={readOnly}
@@ -160,20 +137,11 @@ export function BookList({
       <Dialog
         isOpen={!!selectedReading && !showDeleteConfirm}
         onClose={() => setSelectedReading(null)}
-        title="Edit Book"
+        title={selectedBook.title}
       >
-        <BookForm
-          identityLocked
-          initialData={{
-            title: selectedBook.title,
-            author: selectedBook.author,
-            tiles: selectedReading?.tagIds ?? [],
-            isFreebie: selectedReading?.isFreebie ?? false,
-          }}
-          onSubmit={handleEdit}
-          onCancel={() => setSelectedReading(null)}
-          isSubmitting={isSubmitting}
-        />
+        <p className="text-body-md text-on-surface-variant">
+          {selectedBook.author}
+        </p>
         <div className="mt-4 pt-4 border-t border-outline-variant flex justify-center">
           <button
             type="button"
