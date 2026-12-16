@@ -27,9 +27,14 @@ jobs:
           project_id: ${{ vars.FIREBASE_PROJECT_ID }}
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
-      - run: >-
+      - name: Deploy functions
+        # --force so a retired callable is deleted rather than aborting the
+        # deploy: the prompt it skips cannot be answered in a workflow, and the
+        # guard it replaces is `index.test.ts`, which fails CI when an export
+        # goes missing.
+        run: >-
           pnpm exec firebase deploy --only functions
-          --project ${{ vars.FIREBASE_PROJECT_ID }} --non-interactive
+          --project ${{ vars.FIREBASE_PROJECT_ID }} --non-interactive --force
 
   deploy_staging:
     needs: deploy_functions_staging
