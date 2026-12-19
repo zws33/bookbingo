@@ -55,7 +55,7 @@ function buildApi() {
   const scoringConfigRepo = scoringConfigRepository();
 
   return {
-    challenges: challengeHandlers(challengesRepo, tagsRepo),
+    challenges: challengeHandlers(challengesRepo, tagsRepo, scoringConfigRepo),
     tags: tagHandlers(tagsRepo, challengesRepo),
     boardConfig: boardConfigHandlers(tagsRepo, challengesRepo),
     readings: readingHandlers(
@@ -188,6 +188,13 @@ export const rotateJoinCode = onCall(
   callable(
     (request) => api().challenges.rotateJoinCode(request),
     'Failed to rotate the join code.',
+  ),
+);
+export const setChallengeScoringEngine = onCall(
+  dbBacked,
+  callable(
+    (request) => api().challenges.setScoringEngine(request),
+    'Failed to change the scoring engine.',
   ),
 );
 

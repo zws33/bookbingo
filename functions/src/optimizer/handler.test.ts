@@ -101,6 +101,7 @@ function fakeTagRepo(tags: Tag[] = VOCABULARY): TagRepository {
 
 const configRepo: ScoringConfigRepository = {
   getEngine: () => Promise.resolve('SHIFTED_HARMONIC'),
+  setEngine: () => Promise.reject(new Error('unexpected setEngine call')),
 };
 
 const BOOK: Book = {

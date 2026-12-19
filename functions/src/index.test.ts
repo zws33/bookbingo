@@ -48,6 +48,7 @@ const CALLABLES = [
   'replaceScoringTags',
   'rotateJoinCode',
   'searchBooks',
+  'setChallengeScoringEngine',
   'setChallengeStatus',
   'setMemberRole',
   'setReadingCompletion',
