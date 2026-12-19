@@ -1,3 +1,4 @@
+import { MIN_TAGS } from './challengeValidation';
 import type { ChallengeStatus, MemberRole } from '../types/challenges';
 
 /**
@@ -103,4 +104,22 @@ export function nextStatus(
   status: ChallengeStatus,
 ): ChallengeStatus | undefined {
   return NEXT_STATUS[status];
+}
+
+/** Mirrors `canActivate` in `functions/src/challenges/permissions.ts`. */
+export function canActivate(tagCount: number, tagCap: number): boolean {
+  return tagCount >= MIN_TAGS && tagCap <= tagCount;
+}
+
+export function activationBlocker(
+  tagCount: number,
+  tagCap: number,
+): string | undefined {
+  if (tagCount < MIN_TAGS) {
+    return `Add at least ${MIN_TAGS} tags first — this challenge has ${tagCount}.`;
+  }
+  if (tagCap > tagCount) {
+    return `Tags per book is ${tagCap}, but the vocabulary holds only ${tagCount} tags.`;
+  }
+  return undefined;
 }

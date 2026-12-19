@@ -11,6 +11,16 @@ export const MEMBERSHIP_STATUSES = ['active', 'left', 'removed'] as const;
 
 export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
 
+/** Mirrors `Engines` in `functions/src/domain/scoringEngines.ts`. */
+export const SCORING_ENGINES = ['SHIFTED_HARMONIC'] as const;
+
+export type ScoringEngine = (typeof SCORING_ENGINES)[number];
+
+export interface Tag {
+  id: string;
+  label: string;
+}
+
 /**
  * Mirrors `functions/src/challenges/present.ts`, with instants decoded: the
  * wire carries ISO strings, every other client type holds `Date`.
@@ -52,4 +62,5 @@ export interface ChallengeDetail {
   members: Member[];
   /** Always present: a challenge is written with its code and loses it only when deleted. */
   joinCode: string;
+  scoringEngine: ScoringEngine;
 }
