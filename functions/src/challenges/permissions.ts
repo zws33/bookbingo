@@ -1,3 +1,4 @@
+import { MIN_TAGS_PER_CHALLENGE } from '../common/limits.js';
 import type { ChallengeStatus, MemberRole } from './schema.js';
 
 export const PERMISSIONS = [
@@ -169,4 +170,8 @@ export function canTransition(
   to: ChallengeStatus,
 ): boolean {
   return NEXT_STATUS[from] === to;
+}
+
+export function canActivate(tagCount: number, tagCap: number): boolean {
+  return tagCount >= MIN_TAGS_PER_CHALLENGE && tagCap <= tagCount;
 }

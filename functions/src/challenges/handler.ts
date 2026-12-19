@@ -1,13 +1,16 @@
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { parseRequest, requireAuth } from '../callable.js';
 import { DomainError } from '../common/errors.js';
+import { MIN_TAGS_PER_CHALLENGE } from '../common/limits.js';
 import { logEvent, reportWriteFailure } from '../observability.js';
+import type { TagRepository } from '../tags/store.js';
 import {
   denied,
   requireActiveMembership as requireActiveMembershipOf,
   requireStatusAllows as requireStatusAllowsOf,
 } from './access.js';
 import {
+  canActivate,
   canRemove,
   canSelfDemote,
   canSetRole,
@@ -61,6 +64,13 @@ const NO_JOIN_CODE = 'Challenge has no join_codes row.';
 const TRANSITION_DENIED =
   'A challenge moves from draft to active to complete, one step at a time.';
 
+function activationBlocked(tagCount: number, tagCap: number): string {
+  if (tagCount < MIN_TAGS_PER_CHALLENGE) {
+    return `A challenge needs at least ${MIN_TAGS_PER_CHALLENGE} tags before it can start. This one has ${tagCount}.`;
+  }
+  return `Tags per book is ${tagCap}, but the vocabulary holds only ${tagCount} tags. Lower the cap or add tags.`;
+}
+
 export interface ChallengeDetailDTO {
   challenge: ChallengeDTO;
   members: MemberDTO[];
@@ -73,7 +83,10 @@ export interface ChallengeDetailDTO {
   joinCode: string;
 }
 
-export function challengeHandlers(challengesRepo: ChallengeRepository) {
+export function challengeHandlers(
+  challengesRepo: ChallengeRepository,
+  tagsRepo: TagRepository,
+) {
   // Bound to this factory's repository so the method bodies read as they did
   // when these were private. Every permission check below reads the role
   // `requireActiveMembership` returns.
@@ -384,15 +397,27 @@ export function challengeHandlers(challengesRepo: ChallengeRepository) {
         throw denied(membership, 'status.change');
       }
 
-      // A precheck, not the guard: `setStatus` re-applies `canTransition`
-      // under a row lock. This read exists so a caller working from a stale
-      // view is told which step it asked for rather than that it lost a race.
-      const { status: current } = await challengesRepo.get(challengeId);
+      // Precheck for a specific message; `setStatus` re-checks under a row lock.
+      const { status: current, tagCap } = await challengesRepo.get(challengeId);
       if (!canTransition(current, status)) {
         throw new DomainError('conflict', TRANSITION_DENIED, {
           from: current,
           to: status,
         });
+      }
+
+      if (status === 'active') {
+        const tagCount = (await tagsRepo.listByChallenge(challengeId)).length;
+        if (!canActivate(tagCount, tagCap)) {
+          throw new DomainError(
+            'conflict',
+            activationBlocked(tagCount, tagCap),
+            {
+              tagCount,
+              tagCap,
+            },
+          );
+        }
       }
 
       let from: ChallengeStatus;

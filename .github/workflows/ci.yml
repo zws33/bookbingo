@@ -64,6 +64,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Force anonymous Docker Hub pulls
+        run: |
+          mkdir -p "$RUNNER_TEMP/docker-anon"
+          printf '{}\n' > "$RUNNER_TEMP/docker-anon/config.json"
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/docker-anon" >> "$GITHUB_ENV"
       - run: pnpm run db:dump
       - name: Reject schema drift
         run: |
