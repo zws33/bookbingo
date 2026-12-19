@@ -36,7 +36,10 @@ export default tseslint.config(
         // covers vite.config.ts for `tsc`, but isn't auto-discovered under
         // that name — list it explicitly so lint doesn't silently drop it.
         projectService: {
-          allowDefaultProject: ['app/web/vite.config.ts'],
+          allowDefaultProject: [
+            'app/web/vite.config.ts',
+            'functions/vitest.config.ts',
+          ],
         },
         tsconfigRootDir: import.meta.dirname,
       },

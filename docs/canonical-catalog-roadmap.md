@@ -147,7 +147,7 @@ MIGRATION_DATABASE_URL` from CI for a remote. `DATABASE_URL` is never a migratio
   `functions/src` (grep). An ETL job has nowhere to run inside Firebase today. The existing
   precedent for a batch database job is a `scripts/` entry point run by hand or by CI.
 - Tests: `functions/src/**/!(*.db).test.ts` under `pnpm test`; `*.db.test.ts` only under
-  `pnpm run test:db` with `--test-concurrency=1`. `verify` runs no tests.
+  `pnpm run test:db`, one file at a time (Vitest `fileParallelism: false`). `verify` runs no tests.
 - CI (`.github/workflows/ci.yml`) has a `test_db` job with a Postgres 18 service container
   that runs `pnpm run test:db`.
 - `functions/src/testing/db.ts` refuses any database whose name does not end in `_test`

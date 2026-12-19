@@ -1,37 +1,37 @@
-import { test } from 'node:test';
+import { describe, test } from 'vitest';
 import { strict as assert } from 'node:assert';
 import { calculateTagCounts, harmonicSum } from './statistics.js';
 import type { ScoringInput } from '@bookbingo/lib-types';
 
-test('Statistics Core', async (t) => {
-  await t.test('harmonicSum', async (t) => {
-    await t.test('should return 0 for n <= 0', () => {
+describe('Statistics Core', () => {
+  describe('harmonicSum', () => {
+    test('should return 0 for n <= 0', () => {
       assert.equal(harmonicSum(0), 0);
       assert.equal(harmonicSum(-1), 0);
     });
 
-    await t.test('should return 1 for n = 1', () => {
+    test('should return 1 for n = 1', () => {
       assert.equal(harmonicSum(1), 1);
     });
 
-    await t.test('should return 1.5 for n = 2', () => {
+    test('should return 1.5 for n = 2', () => {
       assert.equal(harmonicSum(2), 1.5);
     });
 
-    await t.test('should return correct value for n = 5', () => {
+    test('should return correct value for n = 5', () => {
       const expected = 1 + 1 / 2 + 1 / 3 + 1 / 4 + 1 / 5;
       assert.ok(Math.abs(harmonicSum(5) - expected) < 1e-10);
     });
   });
 
-  await t.test('calculateTagCounts', async (t) => {
-    await t.test('should return an empty map for no books', () => {
+  describe('calculateTagCounts', () => {
+    test('should return an empty map for no books', () => {
       const inputs: ScoringInput[] = [];
       const tagCounts = calculateTagCounts(inputs);
       assert.equal(tagCounts.size, 0);
     });
 
-    await t.test('should correctly count tags from a list of books', () => {
+    test('should correctly count tags from a list of books', () => {
       const inputs: ScoringInput[] = [
         { tags: ['t01', 't02'], isFreebie: false },
         { tags: ['t01', 't03'], isFreebie: false },

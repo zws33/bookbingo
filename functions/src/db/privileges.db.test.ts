@@ -1,4 +1,4 @@
-import { test, describe, before, after } from 'node:test';
+import { test, describe, beforeAll, afterAll } from 'vitest';
 import assert from 'node:assert/strict';
 import { connectTestDatabase, type TestDatabase } from '../testing/db.js';
 
@@ -12,10 +12,10 @@ const WRITES = ['select', 'insert', 'update', 'delete'];
 describe('bookbingo_app privileges', () => {
   let testDb: TestDatabase;
 
-  before(async () => {
+  beforeAll(async () => {
     testDb = await connectTestDatabase();
   });
-  after(() => testDb.close());
+  afterAll(() => testDb.close());
 
   test('reads and writes every table a migration created', async () => {
     const { rows } = await testDb.db.query<{ table: string; missing: string }>(

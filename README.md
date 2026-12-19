@@ -169,14 +169,14 @@ Scores are computed server-side and arrive with the readings they were computed 
 
 ## Tech Stack
 
-| Layer           | Technology                                                                   |
-| --------------- | ---------------------------------------------------------------------------- |
-| Language        | TypeScript (strict, ESM only)                                                |
-| Web app         | React 19 + Vite + Tailwind CSS                                               |
-| Backend         | Firebase (Auth, Functions, Hosting) + Neon Postgres                          |
-| Testing         | `node:test` in `lib/` + `functions/`; Vitest + Testing Library in `app/web/` |
-| Package manager | pnpm 11 (monorepo workspaces)                                                |
-| Build           | `tsc --build` (project references)                                           |
+| Layer           | Technology                                          |
+| --------------- | --------------------------------------------------- |
+| Language        | TypeScript (strict, ESM only)                       |
+| Web app         | React 19 + Vite + Tailwind CSS                      |
+| Backend         | Firebase (Auth, Functions, Hosting) + Neon Postgres |
+| Testing         | Vitest everywhere; Testing Library in `app/web/`    |
+| Package manager | pnpm 11 (monorepo workspaces)                       |
+| Build           | `tsc --build` (project references)                  |
 
 ## License
 

@@ -72,9 +72,9 @@ let connecting: Promise<TestDatabase> | undefined;
 
 /**
  * Memoized per process, so the describes in one file share a pool and a repeated
- * `close` is a no-op. `test:db` passes `--test-concurrency=1`: node:test runs
- * the files in parallel processes, where the truncates deadlock against each
- * other and a seed from one file disappears mid-test under another's reset.
+ * `close` is a no-op. The `db` project sets `fileParallelism: false`: files
+ * run in parallel workers would deadlock their truncates against each other,
+ * and a seed from one file would disappear mid-test under another's reset.
  */
 export function connectTestDatabase(url?: string): Promise<TestDatabase> {
   const target = requireTestDatabaseUrl(url);
