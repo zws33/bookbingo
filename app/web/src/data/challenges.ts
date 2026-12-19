@@ -4,6 +4,7 @@ import type {
   ChallengeDetail,
   ChallengeStatus,
   ChallengeSummary,
+  ScoringEngine,
 } from '../types/challenges';
 import {
   CreateChallengeResponseSchema,
@@ -26,7 +27,7 @@ export const getMyChallenges = createCallable<
 
 /** The caller becomes the sole owner, and the join code is returned once. */
 export const createChallenge = createCallable<
-  { name: string; tagCap: number },
+  { name: string; tagCap: number; scoringEngine?: ScoringEngine },
   { challengeId: string; joinCode: string }
 >('createChallenge', CreateChallengeResponseSchema);
 
@@ -68,6 +69,11 @@ export const setChallengeStatus = createCallable<
   { challengeId: string; status: ChallengeStatus },
   undefined
 >('setChallengeStatus', VoidResponseSchema);
+
+export const setChallengeScoringEngine = createCallable<
+  { challengeId: string; engine: ScoringEngine },
+  undefined
+>('setChallengeScoringEngine', VoidResponseSchema);
 
 /**
  * Refused while any reading still references the challenge — nothing in its
