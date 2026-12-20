@@ -1,5 +1,11 @@
-import { test, describe, beforeAll, beforeEach, afterAll } from 'vitest';
-import assert from 'node:assert/strict';
+import {
+  test,
+  describe,
+  beforeAll,
+  beforeEach,
+  afterAll,
+  expect,
+} from 'vitest';
 import { DomainError } from '../common/errors.js';
 import { toDomainError } from '../common/pgErrors.js';
 import { inTransaction } from '../db/transaction.js';
@@ -15,29 +21,26 @@ const LOCAL = 'postgres://postgres:postgres@localhost:5422';
 describe('requireTestDatabaseUrl', () => {
   test('returns a url naming a database for testing', () => {
     const url = `${LOCAL}/bookbingo_test`;
-    assert.equal(requireTestDatabaseUrl(url), url);
+    expect(requireTestDatabaseUrl(url)).toBe(url);
   });
 
   test('refuses a database that is not named for testing', () => {
-    assert.throws(
-      () =>
-        requireTestDatabaseUrl('postgres://user@db.example.com:5432/bookbingo'),
-      /_test/,
-    );
+    expect(() =>
+      requireTestDatabaseUrl('postgres://user@db.example.com:5432/bookbingo'),
+    ).toThrow(/_test/);
   });
 
   test('refuses a connection string that is not a url', () => {
-    assert.throws(
-      () => requireTestDatabaseUrl('host=localhost dbname=bookbingo_test'),
-      /postgres:\/\/ URL/,
-    );
+    expect(() =>
+      requireTestDatabaseUrl('host=localhost dbname=bookbingo_test'),
+    ).toThrow(/postgres:\/\/ URL/);
   });
 
   test('names TEST_DATABASE_URL, not DATABASE_URL, when it is unset', () => {
     const configured = process.env.TEST_DATABASE_URL;
     delete process.env.TEST_DATABASE_URL;
     try {
-      assert.throws(() => requireTestDatabaseUrl(), /TEST_DATABASE_URL/);
+      expect(() => requireTestDatabaseUrl()).toThrow(/TEST_DATABASE_URL/);
     } finally {
       process.env.TEST_DATABASE_URL = configured;
     }
@@ -57,11 +60,11 @@ describe('the database harness', () => {
     const { rows } = await testDb.db.query<{ count: string }>(
       'select count(*)::text as count from schema_migrations',
     );
-    assert.ok(Number(rows[0]?.count) > 0, 'run pnpm run test:db');
+    expect(Number(rows[0]?.count), 'run pnpm run test:db').toBeGreaterThan(0);
   });
 
   test('hands back the same handle for the whole process', async () => {
-    assert.equal(await connectTestDatabase(), testDb);
+    expect(await connectTestDatabase()).toBe(testDb);
   });
 
   test('reset empties the tables but keeps the migration history', async () => {
@@ -70,9 +73,9 @@ describe('the database harness', () => {
     await testDb.reset();
 
     const users = await testDb.db.query('select 1 from users');
-    assert.equal(users.rowCount, 0);
+    expect(users.rowCount).toBe(0);
     const applied = await testDb.db.query('select 1 from schema_migrations');
-    assert.ok((applied.rowCount ?? 0) > 0);
+    expect(applied.rowCount ?? 0).toBeGreaterThan(0);
   });
 
   test('reset clears a table a foreign key points at', async () => {
@@ -83,7 +86,7 @@ describe('the database harness', () => {
     await testDb.reset();
 
     const tags = await testDb.db.query('select 1 from tags');
-    assert.equal(tags.rowCount, 0);
+    expect(tags.rowCount).toBe(0);
   });
 
   test('inTransaction commits what the callback wrote', async () => {
@@ -93,54 +96,47 @@ describe('the database harness', () => {
       'select 1 from users where id = $1',
       [userId],
     );
-    assert.equal(rowCount, 1);
+    expect(rowCount).toBe(1);
   });
 
   test('inTransaction rolls back every write when the callback throws', async () => {
-    await assert.rejects(
+    await expect(
       inTransaction(testDb.db, async (client) => {
         await seedUser(client, { id: 'rolled-back' });
         throw new Error('callback failed');
       }),
-      /callback failed/,
-    );
+    ).rejects.toThrow(/callback failed/);
 
     const { rowCount } = await testDb.db.query('select 1 from users');
-    assert.equal(rowCount, 0);
+    expect(rowCount).toBe(0);
   });
 
   test('inTransaction returns the connection to the pool after a failure', async () => {
-    await assert.rejects(
+    await expect(
       inTransaction(testDb.db, () => Promise.reject(new Error('first'))),
-      /first/,
-    );
-    await assert.rejects(
+    ).rejects.toThrow(/first/);
+    await expect(
       inTransaction(testDb.db, () => Promise.reject(new Error('second'))),
-      /second/,
-    );
+    ).rejects.toThrow(/second/);
 
-    assert.equal(
+    expect(
       await inTransaction(testDb.db, () => Promise.resolve('reusable')),
-      'reusable',
-    );
+    ).toBe('reusable');
   });
 
   test('inTransaction joins a transaction already open', async () => {
-    await assert.rejects(
+    await expect(
       inTransaction(testDb.db, async (client) => {
         await inTransaction(client, (inner) =>
           seedUser(inner, { id: 'inner' }),
         );
         throw new Error('outer rolled back');
       }),
-      /outer rolled back/,
-    );
+    ).rejects.toThrow(/outer rolled back/);
 
     const { rowCount } = await testDb.db.query('select 1 from users');
-    assert.equal(
-      rowCount,
+    expect(rowCount, 'the inner write must not have committed on its own').toBe(
       0,
-      'the inner write must not have committed on its own',
     );
   });
 });
@@ -172,12 +168,14 @@ describe('toDomainError against real violations', () => {
         }),
     );
 
-    assert.ok(
-      mapped instanceof DomainError,
+    expect(
+      mapped,
       'expected the duplicate label to be rejected',
-    );
-    assert.equal(mapped.kind, 'conflict');
-    assert.equal(mapped.message, 'That tag already exists.');
+    ).toBeInstanceOf(DomainError);
+    expect(mapped).toMatchObject({
+      kind: 'conflict',
+      message: 'That tag already exists.',
+    });
   });
 
   test('maps a non-uuid id to not-found instead of a 500', async () => {
@@ -191,11 +189,10 @@ describe('toDomainError against real violations', () => {
           }),
       );
 
-    assert.ok(
-      mapped instanceof DomainError,
-      'expected a malformed uuid to be rejected',
+    expect(mapped, 'expected a malformed uuid to be rejected').toBeInstanceOf(
+      DomainError,
     );
-    assert.equal(mapped.kind, 'not-found');
+    expect(mapped).toMatchObject({ kind: 'not-found' });
   });
 
   test('maps a foreign key violation by its constraint name', async () => {
@@ -209,10 +206,9 @@ describe('toDomainError against real violations', () => {
         }),
     );
 
-    assert.ok(
-      mapped instanceof DomainError,
-      'expected the missing user to be rejected',
+    expect(mapped, 'expected the missing user to be rejected').toBeInstanceOf(
+      DomainError,
     );
-    assert.equal(mapped.kind, 'not-found');
+    expect(mapped).toMatchObject({ kind: 'not-found' });
   });
 });

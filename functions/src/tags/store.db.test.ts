@@ -1,5 +1,11 @@
-import { test, describe, beforeAll, beforeEach, afterAll } from 'vitest';
-import assert from 'node:assert/strict';
+import {
+  test,
+  describe,
+  beforeAll,
+  beforeEach,
+  afterAll,
+  expect,
+} from 'vitest';
 import { DomainError } from '../common/errors.js';
 import { connectTestDatabase, type TestDatabase } from '../testing/db.js';
 import {
@@ -18,11 +24,10 @@ import { tagRepository } from './store.js';
 const ABSENT_ID = '00000000-0000-0000-0000-000000000000';
 
 const rejectsWith = (kind: string) => (error: unknown) => {
-  assert.ok(
-    error instanceof DomainError,
-    `expected a DomainError, got ${String(error)}`,
+  expect(error, `expected a DomainError, got ${String(error)}`).toBeInstanceOf(
+    DomainError,
   );
-  assert.equal(error.kind, kind);
+  expect(error).toMatchObject({ kind });
   return true;
 };
 
@@ -52,12 +57,11 @@ describe('tagRepository', () => {
       await seedTag(pool, { challengeId, label: 'Translated' });
       await seedTag(pool, { challengeId, label: 'Debut' });
 
-      assert.deepEqual(
+      expect(
         (await repository().listByChallenge(challengeId)).map(
           (tag) => tag.label,
         ),
-        ['Debut', 'Translated'],
-      );
+      ).toStrictEqual(['Debut', 'Translated']);
     });
 
     test('excludes another challenge’s vocabulary', async () => {
@@ -66,21 +70,22 @@ describe('tagRepository', () => {
       await seedTag(pool, { challengeId, label: 'Mine' });
       await seedTag(pool, { challengeId: other, label: 'Theirs' });
 
-      assert.deepEqual(
+      expect(
         (await repository().listByChallenge(challengeId)).map(
           (tag) => tag.label,
         ),
-        ['Mine'],
-      );
+      ).toStrictEqual(['Mine']);
     });
 
     test('is empty for a challenge with no tags', async () => {
       const { challengeId } = await challengeWithMember();
-      assert.deepEqual(await repository().listByChallenge(challengeId), []);
+      expect(await repository().listByChallenge(challengeId)).toStrictEqual([]);
     });
 
     test('is empty for a malformed challenge id', async () => {
-      assert.deepEqual(await repository().listByChallenge('not-a-uuid'), []);
+      expect(await repository().listByChallenge('not-a-uuid')).toStrictEqual(
+        [],
+      );
     });
   });
 
@@ -90,7 +95,7 @@ describe('tagRepository', () => {
 
       const tagId = await repository().create(challengeId, 'Debut');
 
-      assert.deepEqual(await repository().listByChallenge(challengeId), [
+      expect(await repository().listByChallenge(challengeId)).toStrictEqual([
         { id: tagId, label: 'Debut' },
       ]);
     });
@@ -99,10 +104,9 @@ describe('tagRepository', () => {
       const { challengeId } = await challengeWithMember();
       await repository().create(challengeId, 'Mystery');
 
-      await assert.rejects(
+      await expect(
         repository().create(challengeId, 'mystery'),
-        rejectsWith('conflict'),
-      );
+      ).rejects.toSatisfy(rejectsWith('conflict'));
     });
 
     test('allows the same label in a different challenge', async () => {
@@ -112,28 +116,25 @@ describe('tagRepository', () => {
 
       await repository().create(other, 'Mystery');
 
-      assert.equal((await repository().listByChallenge(other)).length, 1);
+      expect((await repository().listByChallenge(other)).length).toBe(1);
     });
 
     test('rejects a blank label', async () => {
       const { challengeId } = await challengeWithMember();
-      await assert.rejects(
-        repository().create(challengeId, '   '),
+      await expect(repository().create(challengeId, '   ')).rejects.toSatisfy(
         rejectsWith('invalid-input'),
       );
     });
 
     test('rejects a label past the column limit', async () => {
       const { challengeId } = await challengeWithMember();
-      await assert.rejects(
+      await expect(
         repository().create(challengeId, 'x'.repeat(101)),
-        rejectsWith('invalid-input'),
-      );
+      ).rejects.toSatisfy(rejectsWith('invalid-input'));
     });
 
     test('rejects a challenge that does not exist', async () => {
-      await assert.rejects(
-        repository().create(ABSENT_ID, 'Debut'),
+      await expect(repository().create(ABSENT_ID, 'Debut')).rejects.toSatisfy(
         rejectsWith('not-found'),
       );
     });
@@ -149,11 +150,13 @@ describe('tagRepository', () => {
         'Debut',
       ]);
 
-      assert.deepEqual(
-        tags.map((tag) => tag.label),
-        ['Debut', 'Translated'],
+      expect(tags.map((tag) => tag.label)).toStrictEqual([
+        'Debut',
+        'Translated',
+      ]);
+      expect(await repository().listByChallenge(challengeId)).toStrictEqual(
+        tags,
       );
-      assert.deepEqual(await repository().listByChallenge(challengeId), tags);
     });
 
     test('issues a new id for a label that survives the replace', async () => {
@@ -165,8 +168,8 @@ describe('tagRepository', () => {
         'Mystery',
       ]);
 
-      assert.equal(kept?.label, 'Debut');
-      assert.notEqual(kept?.id, before);
+      expect(kept?.label).toBe('Debut');
+      expect(kept?.id).not.toBe(before);
     });
 
     test('leaves another challenge’s vocabulary alone', async () => {
@@ -176,57 +179,50 @@ describe('tagRepository', () => {
 
       await repository().replaceAll(challengeId, ['Mine', 'Also mine']);
 
-      assert.deepEqual(
+      expect(
         (await repository().listByChallenge(other)).map((tag) => tag.label),
-        ['Theirs'],
-      );
+      ).toStrictEqual(['Theirs']);
     });
 
     test('rejects two labels differing only in case', async () => {
       const { challengeId } = await challengeWithMember();
-      await assert.rejects(
+      await expect(
         repository().replaceAll(challengeId, ['Mystery', 'mystery']),
-        rejectsWith('conflict'),
-      );
+      ).rejects.toSatisfy(rejectsWith('conflict'));
     });
 
     test('rejects a blank label', async () => {
       const { challengeId } = await challengeWithMember();
-      await assert.rejects(
+      await expect(
         repository().replaceAll(challengeId, ['Debut', '   ']),
-        rejectsWith('invalid-input'),
-      );
+      ).rejects.toSatisfy(rejectsWith('invalid-input'));
     });
 
     test('rejects a challenge that does not exist', async () => {
-      await assert.rejects(
+      await expect(
         repository().replaceAll(ABSENT_ID, ['Debut', 'Mystery']),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
 
     test('reports a malformed challenge id as not found', async () => {
-      await assert.rejects(
+      await expect(
         repository().replaceAll('not-a-uuid', ['Debut', 'Mystery']),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
 
     test('leaves the old vocabulary in place when the insert fails', async () => {
       const { pool, challengeId } = await challengeWithMember();
       await seedTag(pool, { challengeId, label: 'Survivor' });
 
-      await assert.rejects(
+      await expect(
         repository().replaceAll(challengeId, ['Debut', 'debut']),
-        rejectsWith('conflict'),
-      );
+      ).rejects.toSatisfy(rejectsWith('conflict'));
 
-      assert.deepEqual(
+      expect(
         (await repository().listByChallenge(challengeId)).map(
           (tag) => tag.label,
         ),
-        ['Survivor'],
-      );
+      ).toStrictEqual(['Survivor']);
     });
 
     test('refuses to replace a tag a reading still references', async () => {
@@ -240,12 +236,11 @@ describe('tagRepository', () => {
       });
       await seedReadingTag(pool, { readingId, tagId, challengeId });
 
-      await assert.rejects(
+      await expect(
         repository().replaceAll(challengeId, ['Debut', 'Mystery']),
-        rejectsWith('conflict'),
-      );
+      ).rejects.toSatisfy(rejectsWith('conflict'));
 
-      assert.equal((await repository().listByChallenge(challengeId)).length, 1);
+      expect((await repository().listByChallenge(challengeId)).length).toBe(1);
     });
 
     test('refuses to replace a tag a reading list entry still plans', async () => {
@@ -259,10 +254,9 @@ describe('tagRepository', () => {
       });
       await seedTbrEntryTag(pool, { tbrEntryId, tagId, challengeId });
 
-      await assert.rejects(
+      await expect(
         repository().replaceAll(challengeId, ['Debut', 'Mystery']),
-        rejectsWith('conflict'),
-      );
+      ).rejects.toSatisfy(rejectsWith('conflict'));
     });
   });
 
@@ -273,7 +267,7 @@ describe('tagRepository', () => {
 
       await repository().update(challengeId, tagId, 'First novel');
 
-      assert.deepEqual(await repository().listByChallenge(challengeId), [
+      expect(await repository().listByChallenge(challengeId)).toStrictEqual([
         { id: tagId, label: 'First novel' },
       ]);
     });
@@ -283,10 +277,9 @@ describe('tagRepository', () => {
       await seedTag(pool, { challengeId, label: 'Mystery' });
       const tagId = await seedTag(pool, { challengeId, label: 'Debut' });
 
-      await assert.rejects(
+      await expect(
         repository().update(challengeId, tagId, 'MYSTERY'),
-        rejectsWith('conflict'),
-      );
+      ).rejects.toSatisfy(rejectsWith('conflict'));
     });
 
     test('refuses to reach a tag belonging to another challenge', async () => {
@@ -297,13 +290,11 @@ describe('tagRepository', () => {
         label: 'Theirs',
       });
 
-      await assert.rejects(
+      await expect(
         repository().update(challengeId, theirTag, 'Mine'),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
 
-      assert.equal(
-        (await repository().listByChallenge(other))[0]?.label,
+      expect((await repository().listByChallenge(other))[0]?.label).toBe(
         'Theirs',
       );
     });
@@ -314,23 +305,19 @@ describe('tagRepository', () => {
       const challengeId = await seedChallenge(pool, { createdBy: userId });
       const tagId = await seedTag(pool, { challengeId, label: 'Fantasy' });
 
-      await assert.rejects(
+      await expect(
         repository().update(challengeId, 'not-a-uuid', 'X'),
-        {
-          kind: 'not-found',
-        },
-      );
-      await assert.rejects(repository().update('not-a-uuid', tagId, 'X'), {
-        kind: 'not-found',
-      });
+      ).rejects.toMatchObject({ kind: 'not-found' });
+      await expect(
+        repository().update('not-a-uuid', tagId, 'X'),
+      ).rejects.toMatchObject({ kind: 'not-found' });
     });
 
     test('rejects a tag that does not exist', async () => {
       const { challengeId } = await challengeWithMember();
-      await assert.rejects(
+      await expect(
         repository().update(challengeId, ABSENT_ID, 'Debut'),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
   });
 
@@ -341,7 +328,7 @@ describe('tagRepository', () => {
 
       await repository().remove(challengeId, tagId);
 
-      assert.deepEqual(await repository().listByChallenge(challengeId), []);
+      expect(await repository().listByChallenge(challengeId)).toStrictEqual([]);
     });
 
     test('refuses a tag with reading history, and says why', async () => {
@@ -355,17 +342,18 @@ describe('tagRepository', () => {
       });
       await seedReadingTag(pool, { readingId, tagId, challengeId });
 
-      await assert.rejects(
-        repository().remove(challengeId, tagId),
+      await expect(repository().remove(challengeId, tagId)).rejects.toSatisfy(
         (error: unknown) => {
-          assert.ok(error instanceof DomainError);
-          assert.equal(error.kind, 'conflict');
-          assert.match(error.message, /logged against it|history/i);
+          expect(error).toBeInstanceOf(DomainError);
+          expect(error).toMatchObject({
+            kind: 'conflict',
+            message: expect.stringMatching(/logged against it|history/i),
+          });
           return true;
         },
       );
 
-      assert.equal((await repository().listByChallenge(challengeId)).length, 1);
+      expect((await repository().listByChallenge(challengeId)).length).toBe(1);
     });
 
     test('refuses a tag a reading list entry still plans', async () => {
@@ -379,8 +367,7 @@ describe('tagRepository', () => {
       });
       await seedTbrEntryTag(pool, { tbrEntryId, tagId, challengeId });
 
-      await assert.rejects(
-        repository().remove(challengeId, tagId),
+      await expect(repository().remove(challengeId, tagId)).rejects.toSatisfy(
         rejectsWith('conflict'),
       );
     });
@@ -390,12 +377,11 @@ describe('tagRepository', () => {
       const other = await seedChallenge(pool, { createdBy: userId });
       const theirTag = await seedTag(pool, { challengeId: other });
 
-      await assert.rejects(
+      await expect(
         repository().remove(challengeId, theirTag),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
 
-      assert.equal((await repository().listByChallenge(other)).length, 1);
+      expect((await repository().listByChallenge(other)).length).toBe(1);
     });
 
     test('reports a malformed id as not found rather than failing', async () => {
@@ -404,20 +390,19 @@ describe('tagRepository', () => {
       const challengeId = await seedChallenge(pool, { createdBy: userId });
       const tagId = await seedTag(pool, { challengeId, label: 'Fantasy' });
 
-      await assert.rejects(repository().remove(challengeId, 'not-a-uuid'), {
-        kind: 'not-found',
-      });
-      await assert.rejects(repository().remove('not-a-uuid', tagId), {
-        kind: 'not-found',
-      });
+      await expect(
+        repository().remove(challengeId, 'not-a-uuid'),
+      ).rejects.toMatchObject({ kind: 'not-found' });
+      await expect(
+        repository().remove('not-a-uuid', tagId),
+      ).rejects.toMatchObject({ kind: 'not-found' });
     });
 
     test('rejects a tag that does not exist', async () => {
       const { challengeId } = await challengeWithMember();
-      await assert.rejects(
+      await expect(
         repository().remove(challengeId, ABSENT_ID),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
   });
 });

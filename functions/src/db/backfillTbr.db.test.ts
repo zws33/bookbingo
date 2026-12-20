@@ -1,5 +1,11 @@
-import { test, describe, beforeAll, beforeEach, afterAll } from 'vitest';
-import assert from 'node:assert/strict';
+import {
+  test,
+  describe,
+  beforeAll,
+  beforeEach,
+  afterAll,
+  expect,
+} from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { connectTestDatabase, type TestDatabase } from '../testing/db.js';
@@ -124,14 +130,13 @@ describe('backfill_tbr_into_readings', () => {
     ]);
     const merges = writeStatements(first);
 
-    assert.equal(merges.length, 3, 'the backfill is three statements');
-    assert.deepEqual(
+    expect(merges.length, 'the backfill is three statements').toBe(3);
+    expect(
       merges.filter(
         (statement) => !writeStatements(repeat).includes(statement),
       ),
-      [],
       'the repeat drifted from the backfill it is meant to re-run',
-    );
+    ).toStrictEqual([]);
   });
 
   test('moves an entry to a reading, keeping its id and tags unselected', async () => {
@@ -147,7 +152,7 @@ describe('backfill_tbr_into_readings', () => {
 
     await backfill(db);
 
-    assert.deepEqual(await readings(challengeId), [
+    expect(await readings(challengeId)).toStrictEqual([
       {
         id: entryId,
         book_id: bookId,
@@ -174,7 +179,7 @@ describe('backfill_tbr_into_readings', () => {
     const first = await readings(challengeId);
     await backfill(db);
 
-    assert.deepEqual(await readings(challengeId), first);
+    expect(await readings(challengeId)).toStrictEqual(first);
   });
 
   test('leaves an existing reading for the same book in place', async () => {
@@ -203,15 +208,15 @@ describe('backfill_tbr_into_readings', () => {
     await backfill(db);
 
     const rows = await readings(challengeId);
-    assert.equal(rows.length, 1);
+    expect(rows.length).toBe(1);
     const row = rows[0];
-    assert.equal(row?.id, readingId);
-    assert.notEqual(row?.read_at, null);
+    expect(row?.id).toBe(readingId);
+    expect(row?.read_at).not.toBeNull();
     // The entry's notes land on the reading, and its tag joins the eligible
     // set without becoming a selection.
-    assert.equal(row?.notes, 'wanted it');
-    assert.deepEqual(row?.tag_ids, [tagId, otherTagId].sort());
-    assert.deepEqual(row?.scoring_tag_ids, [tagId]);
+    expect(row?.notes).toBe('wanted it');
+    expect(row?.tag_ids).toStrictEqual([tagId, otherTagId].sort());
+    expect(row?.scoring_tag_ids).toStrictEqual([tagId]);
   });
 
   test('keeps the reading notes when both carry them', async () => {
@@ -226,7 +231,7 @@ describe('backfill_tbr_into_readings', () => {
 
     await backfill(db);
 
-    assert.equal((await readings(challengeId))[0]?.notes, 'mine');
+    expect((await readings(challengeId))[0]?.notes).toBe('mine');
   });
 
   test('does not merge another member entry for the same book', async () => {
@@ -247,7 +252,7 @@ describe('backfill_tbr_into_readings', () => {
       'select id, user_id from readings where challenge_id = $1 order by user_id',
       [challengeId],
     );
-    assert.equal(rows.length, 2);
-    assert.equal(rows.find((row) => row.user_id === otherId)?.id, entryId);
+    expect(rows.length).toBe(2);
+    expect(rows.find((row) => row.user_id === otherId)?.id).toBe(entryId);
   });
 });

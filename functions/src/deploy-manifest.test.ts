@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
-import assert from 'node:assert/strict';
-import { describe, it } from 'vitest';
+import { describe, it, expect } from 'vitest';
 
 /**
  * `functions/` is the one package in this repo that is deployed as a standalone
@@ -48,27 +47,26 @@ describe('functions/package.json is installable by npm', () => {
           UNPARSEABLE_BY_NPM.some((protocol) => specifier.startsWith(protocol)),
       );
 
-      assert.deepEqual(
+      expect(
         offenders,
-        [],
         `${section} contains specifiers npm cannot parse: ${offenders
           .map(([name, specifier]) => `${name}@${specifier}`)
           .join(', ')}. ` +
           'Cloud Build installs this directory with npm and will fail with ' +
           'EUNSUPPORTEDPROTOCOL. Move build-time-only packages to the "paths" ' +
           'alias in functions/tsconfig.json instead.',
-      );
+      ).toStrictEqual([]);
     });
   }
 
   it('declares a Node runtime Cloud Functions actually offers', () => {
     // Cloud Functions ships nodejs20 and nodejs22 only. Declaring 24 made
     // every deploy reject the codebase for six weeks.
-    assert.ok(
+    expect(
       ['20', '22'].includes(
         (manifest.engines as unknown as Record<string, string>)?.node ?? '',
       ),
       'engines.node must be "20" or "22" — no other runtime exists.',
-    );
+    ).toBeTruthy();
   });
 });

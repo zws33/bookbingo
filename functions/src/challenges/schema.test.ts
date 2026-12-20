@@ -1,5 +1,4 @@
-import { test, describe } from 'vitest';
-import assert from 'node:assert';
+import { test, describe, expect } from 'vitest';
 import {
   CHALLENGE_STATUSES,
   CreateChallengeRequestSchema,
@@ -24,31 +23,31 @@ describe('CreateChallengeRequestSchema', () => {
       ...request,
       name: '  Summer 2026  ',
     });
-    assert.equal(parsed.name, 'Summer 2026');
+    expect(parsed.name).toBe('Summer 2026');
   });
 
   test('rejects a name that is only whitespace', () => {
-    assert.throws(() =>
+    expect(() =>
       CreateChallengeRequestSchema.parse({ ...request, name: '   ' }),
-    );
+    ).toThrow();
   });
 
   test('rejects a name over 100 characters', () => {
-    assert.throws(() =>
+    expect(() =>
       CreateChallengeRequestSchema.parse({ ...request, name: 'x'.repeat(101) }),
-    );
+    ).toThrow();
   });
 
   test('rejects a fractional cap', () => {
-    assert.throws(() =>
+    expect(() =>
       CreateChallengeRequestSchema.parse({ ...request, tagCap: 2.5 }),
-    );
+    ).toThrow();
   });
 
   test('rejects a cap of zero, which would allow no tags at all', () => {
-    assert.throws(() =>
+    expect(() =>
       CreateChallengeRequestSchema.parse({ ...request, tagCap: 0 }),
-    );
+    ).toThrow();
   });
 });
 
@@ -62,33 +61,32 @@ describe('challenge reference schemas', () => {
 
   for (const [name, schema] of Object.entries(REF_SCHEMAS)) {
     test(`${name} takes a challengeId`, () => {
-      assert.deepEqual(schema.parse({ challengeId: 'c1' }), {
+      expect(schema.parse({ challengeId: 'c1' })).toEqual({
         challengeId: 'c1',
       });
     });
 
     test(`${name} rejects an empty challengeId`, () => {
-      assert.throws(() => schema.parse({ challengeId: '' }));
+      expect(() => schema.parse({ challengeId: '' })).toThrow();
     });
 
     test(`${name} rejects a missing challengeId`, () => {
-      assert.throws(() => schema.parse({}));
+      expect(() => schema.parse({})).toThrow();
     });
   }
 });
 
 describe('RemoveMemberRequestSchema', () => {
   test('takes the challenge and the member', () => {
-    assert.deepEqual(
+    expect(
       RemoveMemberRequestSchema.parse({ challengeId: 'c1', userId: 'u1' }),
-      { challengeId: 'c1', userId: 'u1' },
-    );
+    ).toEqual({ challengeId: 'c1', userId: 'u1' });
   });
 
   test('rejects an empty userId', () => {
-    assert.throws(() =>
+    expect(() =>
       RemoveMemberRequestSchema.parse({ challengeId: 'c1', userId: '' }),
-    );
+    ).toThrow();
   });
 });
 
@@ -97,66 +95,62 @@ describe('SetMemberRoleRequestSchema', () => {
 
   test('accepts every assignable role', () => {
     for (const role of MEMBER_ROLES) {
-      assert.equal(
-        SetMemberRoleRequestSchema.parse({ ...request, role }).role,
+      expect(SetMemberRoleRequestSchema.parse({ ...request, role }).role).toBe(
         role,
       );
     }
   });
 
   test('rejects a role outside the ladder', () => {
-    assert.throws(() =>
+    expect(() =>
       SetMemberRoleRequestSchema.parse({ ...request, role: 'superadmin' }),
-    );
+    ).toThrow();
   });
 
   test('rejects a missing role', () => {
-    assert.throws(() =>
+    expect(() =>
       SetMemberRoleRequestSchema.parse({ challengeId: 'c1', userId: 'u1' }),
-    );
+    ).toThrow();
   });
 });
 
 describe('SetChallengeStatusRequestSchema', () => {
   test('parses every status, leaving the transition to canTransition', () => {
     for (const status of CHALLENGE_STATUSES) {
-      assert.equal(
+      expect(
         SetChallengeStatusRequestSchema.parse({ challengeId: 'c1', status })
           .status,
-        status,
-      );
+      ).toBe(status);
     }
   });
 
   test('rejects a status outside the lifecycle', () => {
-    assert.throws(() =>
+    expect(() =>
       SetChallengeStatusRequestSchema.parse({
         challengeId: 'c1',
         status: 'archived',
       }),
-    );
+    ).toThrow();
   });
 });
 
 describe('UpdateChallengeConfigRequestSchema', () => {
   test('accepts a rename alone', () => {
-    assert.deepEqual(
+    expect(
       UpdateChallengeConfigRequestSchema.parse({
         challengeId: 'c1',
         name: 'Autumn 2026',
       }),
-      { challengeId: 'c1', name: 'Autumn 2026' },
-    );
+    ).toEqual({ challengeId: 'c1', name: 'Autumn 2026' });
   });
 
   test('accepts a cap change alone', () => {
-    assert.deepEqual(
+    expect(
       UpdateChallengeConfigRequestSchema.parse({
         challengeId: 'c1',
         tagCap: 4,
       }),
-      { challengeId: 'c1', tagCap: 4 },
-    );
+    ).toEqual({ challengeId: 'c1', tagCap: 4 });
   });
 
   test('accepts both together', () => {
@@ -165,7 +159,7 @@ describe('UpdateChallengeConfigRequestSchema', () => {
       name: 'Autumn 2026',
       tagCap: 4,
     });
-    assert.deepEqual(parsed, {
+    expect(parsed).toEqual({
       challengeId: 'c1',
       name: 'Autumn 2026',
       tagCap: 4,
@@ -173,24 +167,24 @@ describe('UpdateChallengeConfigRequestSchema', () => {
   });
 
   test('rejects a payload that changes nothing', () => {
-    assert.throws(() =>
+    expect(() =>
       UpdateChallengeConfigRequestSchema.parse({ challengeId: 'c1' }),
-    );
+    ).toThrow();
   });
 
   test('applies the same name and cap rules as creation', () => {
-    assert.throws(() =>
+    expect(() =>
       UpdateChallengeConfigRequestSchema.parse({
         challengeId: 'c1',
         name: '   ',
       }),
-    );
-    assert.throws(() =>
+    ).toThrow();
+    expect(() =>
       UpdateChallengeConfigRequestSchema.parse({
         challengeId: 'c1',
         tagCap: -1,
       }),
-    );
+    ).toThrow();
   });
 });
 
@@ -200,25 +194,25 @@ describe('JoinChallengeRequestSchema', () => {
 
   test('passes a generated code through unchanged', () => {
     const code = generateJoinCode();
-    assert.equal(parse(code), code);
+    expect(parse(code)).toBe(code);
   });
 
   test('normalizes case, separators and look-alike characters', () => {
-    assert.equal(parse(' abc-de234 '), 'ABCDE234');
-    assert.equal(parse('oil23456'), '01123456');
+    expect(parse(' abc-de234 ')).toBe('ABCDE234');
+    expect(parse('oil23456')).toBe('01123456');
   });
 
   test('rejects a code of the wrong length', () => {
-    assert.throws(() => parse('ABCDE'));
-    assert.throws(() => parse('ABCDE23'));
-    assert.throws(() => parse(''));
+    expect(() => parse('ABCDE')).toThrow();
+    expect(() => parse('ABCDE23')).toThrow();
+    expect(() => parse('')).toThrow();
   });
 
   test('rejects a character outside the alphabet', () => {
-    assert.throws(() => parse('ABCDEFG$'));
+    expect(() => parse('ABCDEFG$')).toThrow();
   });
 
   test('rejects U, which the alphabet omits and normalization does not fold', () => {
-    assert.throws(() => parse('ABCDEFU2'));
+    expect(() => parse('ABCDEFU2')).toThrow();
   });
 });

@@ -1,5 +1,4 @@
-import { test, describe, beforeAll, afterAll } from 'vitest';
-import assert from 'node:assert';
+import { test, describe, beforeAll, afterAll, expect } from 'vitest';
 import { searchBookHandlers } from './searchHandler.js';
 import { OpenLibraryProvider } from './providers/open-library.js';
 import type { CallableRequest } from 'firebase-functions/v2/https';
@@ -43,28 +42,27 @@ describe('searchBooksHandler', () => {
   });
 
   test('throws unauthenticated when request has no auth', async () => {
-    await assert.rejects(
+    await expect(
       searchBooksHandler(makeRequest(undefined, { q: 'dune' })),
-      { code: 'unauthenticated' },
-    );
+    ).rejects.toMatchObject({ code: 'unauthenticated' });
   });
 
   test('throws invalid-argument when q is missing', async () => {
-    await assert.rejects(searchBooksHandler(makeRequest(AUTH, {})), {
-      code: 'invalid-argument',
-    });
+    await expect(
+      searchBooksHandler(makeRequest(AUTH, {})),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 
   test('throws invalid-argument for a whitespace-only query', async () => {
-    await assert.rejects(searchBooksHandler(makeRequest(AUTH, { q: '  ' })), {
-      code: 'invalid-argument',
-    });
+    await expect(
+      searchBooksHandler(makeRequest(AUTH, { q: '  ' })),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 
   test('throws invalid-argument for a non-string query', async () => {
-    await assert.rejects(searchBooksHandler(makeRequest(AUTH, { q: 42 })), {
-      code: 'invalid-argument',
-    });
+    await expect(
+      searchBooksHandler(makeRequest(AUTH, { q: 42 })),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 
   // Classification is the difference between "stop" and "Open Library is down,
@@ -76,30 +74,30 @@ describe('searchBooksHandler', () => {
 
     test('maps an upstream 404 to not-found', async () => {
       respondWith(404, 'Not Found');
-      await assert.rejects(search(), { code: 'not-found' });
+      await expect(search()).rejects.toMatchObject({ code: 'not-found' });
     });
 
     test('maps an upstream 500 to unavailable', async () => {
       respondWith(500, 'Internal Server Error');
-      await assert.rejects(search(), { code: 'unavailable' });
+      await expect(search()).rejects.toMatchObject({ code: 'unavailable' });
     });
 
     test('maps an upstream 429 to unavailable', async () => {
       respondWith(429, 'Too Many Requests');
-      await assert.rejects(search(), { code: 'unavailable' });
+      await expect(search()).rejects.toMatchObject({ code: 'unavailable' });
     });
 
     test('maps a transport failure to unavailable', async () => {
       global.fetch = (async () => {
         throw new Error('fetch failed', { cause: new Error('ECONNRESET') });
       }) as typeof fetch;
-      await assert.rejects(search(), { code: 'unavailable' });
+      await expect(search()).rejects.toMatchObject({ code: 'unavailable' });
     });
 
     test('does not forward the upstream error text to the caller', async () => {
       respondWith(500, 'Internal Server Error');
-      await assert.rejects(search(), (error) => {
-        assert.doesNotMatch((error as Error).message, /OpenLibrary/);
+      await expect(search()).rejects.toSatisfy((error) => {
+        expect((error as Error).message).not.toMatch(/OpenLibrary/);
         return true;
       });
     });

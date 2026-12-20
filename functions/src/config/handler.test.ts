@@ -1,5 +1,4 @@
-import { test, describe } from 'vitest';
-import assert from 'node:assert';
+import { test, describe, expect } from 'vitest';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { boardConfigHandlers } from './handler.js';
 import {
@@ -107,28 +106,24 @@ async function rejectsWith(
     () => undefined,
     (thrown: unknown) => thrown,
   );
-  assert.ok(
-    error instanceof DomainError,
-    `expected a DomainError, got ${String(error)}`,
+  expect(error, `expected a DomainError, got ${String(error)}`).toBeInstanceOf(
+    DomainError,
   );
-  assert.equal(error.kind, kind);
-  assert.equal(error.message, message);
-  return error;
+  expect(error).toMatchObject({ kind, message });
+  return error as DomainError;
 }
 
 describe('boardConfigHandlers.get', () => {
   const data = { challengeId: CHALLENGE_ID };
 
   test('requires a signed-in caller', async () => {
-    await assert.rejects(
-      handlers().get(makeRequest(undefined, data)),
+    await expect(handlers().get(makeRequest(undefined, data))).rejects.toThrow(
       /Must be signed in to load the board\./,
     );
   });
 
   test('rejects a missing challenge id', async () => {
-    await assert.rejects(
-      handlers().get(makeRequest(AUTH, {})),
+    await expect(handlers().get(makeRequest(AUTH, {}))).rejects.toThrow(
       /expected string, received undefined/,
     );
   });
@@ -168,7 +163,7 @@ describe('boardConfigHandlers.get', () => {
         },
       ).get(makeRequest(AUTH, data));
 
-      assert.deepEqual(config, {
+      expect(config).toEqual({
         tiles: [
           { id: 'tag-1', name: 'Mystery' },
           { id: 'tag-2', name: 'Translated' },
@@ -187,7 +182,7 @@ describe('boardConfigHandlers.get', () => {
       },
     ).get(makeRequest(AUTH, data));
 
-    assert.equal(config.maxTilesPerBook, 5);
+    expect(config.maxTilesPerBook).toBe(5);
   });
 
   test('serves an empty vocabulary when the challenge has no tags', async () => {
@@ -199,6 +194,6 @@ describe('boardConfigHandlers.get', () => {
       },
     ).get(makeRequest(AUTH, data));
 
-    assert.deepEqual(config.tiles, []);
+    expect(config.tiles).toEqual([]);
   });
 });

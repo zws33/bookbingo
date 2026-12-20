@@ -1,26 +1,24 @@
-import { test } from 'vitest';
-import assert from 'node:assert/strict';
+import { test, expect } from 'vitest';
 import { deriveBookId, normalizeForKey } from './bookIdentity.js';
 
 test('normalizeForKey folds case', () => {
-  assert.equal(normalizeForKey('The Hobbit'), normalizeForKey('the hobbit'));
+  expect(normalizeForKey('The Hobbit')).toBe(normalizeForKey('the hobbit'));
 });
 
 test('normalizeForKey strips whitespace and punctuation', () => {
-  assert.equal(normalizeForKey('  the   hobbit! '), 'thehobbit');
-  assert.equal(normalizeForKey('Catch-22'), 'catch22');
+  expect(normalizeForKey('  the   hobbit! ')).toBe('thehobbit');
+  expect(normalizeForKey('Catch-22')).toBe('catch22');
 });
 
 test('normalizeForKey folds diacritics (NFKD + strip marks)', () => {
-  assert.equal(
-    normalizeForKey('Les Misérables'),
+  expect(normalizeForKey('Les Misérables')).toBe(
     normalizeForKey('Les Miserables'),
   );
-  assert.equal(normalizeForKey('Les Misérables'), 'lesmiserables');
+  expect(normalizeForKey('Les Misérables')).toBe('lesmiserables');
 });
 
 test('normalizeForKey does NOT strip leading articles', () => {
-  assert.notEqual(normalizeForKey('The Hobbit'), normalizeForKey('Hobbit'));
+  expect(normalizeForKey('The Hobbit')).not.toBe(normalizeForKey('Hobbit'));
 });
 
 test('catalog id is deterministic for the same Work key', () => {
@@ -34,7 +32,7 @@ test('catalog id is deterministic for the same Work key', () => {
     title: 'x',
     author: 'y',
   });
-  assert.equal(a, b);
+  expect(a).toBe(b);
 });
 
 test('catalog id ignores title/author — only the Work key matters', () => {
@@ -48,7 +46,7 @@ test('catalog id ignores title/author — only the Work key matters', () => {
     title: 'totally different',
     author: 'someone else',
   });
-  assert.equal(a, b);
+  expect(a).toBe(b);
 });
 
 test('different Work keys produce different ids', () => {
@@ -62,7 +60,7 @@ test('different Work keys produce different ids', () => {
     title: 't',
     author: 'a',
   });
-  assert.notEqual(a, b);
+  expect(a).not.toBe(b);
 });
 
 test('blank/whitespace openLibraryKey falls back to the manual path', () => {
@@ -72,19 +70,19 @@ test('blank/whitespace openLibraryKey falls back to the manual path', () => {
     author: 'Tolkien',
   });
   const manual = deriveBookId({ title: 'The Hobbit', author: 'Tolkien' });
-  assert.equal(blank, manual);
+  expect(blank).toBe(manual);
 });
 
 test('manual id is deterministic', () => {
   const a = deriveBookId({ title: 'The Hobbit', author: 'J.R.R. Tolkien' });
   const b = deriveBookId({ title: 'The Hobbit', author: 'J.R.R. Tolkien' });
-  assert.equal(a, b);
+  expect(a).toBe(b);
 });
 
 test('manual id dedups case/diacritic/punctuation variants', () => {
   const a = deriveBookId({ title: 'Les Misérables', author: 'Victor Hugo' });
   const b = deriveBookId({ title: 'les miserables', author: 'victor  hugo!' });
-  assert.equal(a, b);
+  expect(a).toBe(b);
 });
 
 test('manual id does NOT fold author initials (deliberate)', () => {
@@ -96,13 +94,13 @@ test('manual id does NOT fold author initials (deliberate)', () => {
     title: 'A Wizard of Earthsea',
     author: 'Ursula K. Le Guin',
   });
-  assert.notEqual(a, b);
+  expect(a).not.toBe(b);
 });
 
 test('manual id keeps the title/author boundary distinct', () => {
   const a = deriveBookId({ title: 'Go', author: 'Dog' });
   const b = deriveBookId({ title: 'God', author: 'og' });
-  assert.notEqual(a, b);
+  expect(a).not.toBe(b);
 });
 
 test('catalog and manual key spaces are domain-separated', () => {
@@ -113,7 +111,7 @@ test('catalog and manual key spaces are domain-separated', () => {
     author: 'a',
   });
   const manual = deriveBookId({ title: 'worksOL1W', author: '' });
-  assert.notEqual(catalog, manual);
+  expect(catalog).not.toBe(manual);
 });
 
 test('derived id matches the shape books_id_check enforces', () => {
@@ -125,22 +123,20 @@ test('derived id matches the shape books_id_check enforces', () => {
     }),
     deriveBookId({ title: 'The Hobbit', author: 'Tolkien' }),
   ]) {
-    assert.match(id, /^[0-9a-f]{32}$/);
+    expect(id).toMatch(/^[0-9a-f]{32}$/);
   }
 });
 
 // Property tests above pass for any deterministic hash; these pin the algorithm.
 test('derived ids match the frozen sha256 vectors', () => {
-  assert.equal(
-    deriveBookId({ title: 'The Hobbit', author: 'Tolkien' }),
+  expect(deriveBookId({ title: 'The Hobbit', author: 'Tolkien' })).toBe(
     'a8a9ff08193d058850281adfc711afe2',
   );
-  assert.equal(
+  expect(
     deriveBookId({
       openLibraryKey: '/works/OL166894W',
       title: 't',
       author: 'a',
     }),
-    '348aae56a792a525eac8cea8460e770e',
-  );
+  ).toBe('348aae56a792a525eac8cea8460e770e');
 });

@@ -1,5 +1,4 @@
-import { test, describe } from 'vitest';
-import assert from 'node:assert';
+import { test, describe, expect } from 'vitest';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import type { Book, BookRepository } from '../books/store.js';
 import {
@@ -192,12 +191,10 @@ function handlers({
 }
 
 const rejects = (kind: string, message: string) => (error: unknown) => {
-  assert.ok(
-    error instanceof DomainError,
-    `expected a DomainError, got ${String(error)}`,
+  expect(error, `expected a DomainError, got ${String(error)}`).toBeInstanceOf(
+    DomainError,
   );
-  assert.equal(error.kind, kind);
-  assert.equal(error.message, message);
+  expect(error).toMatchObject({ kind, message });
   return true;
 };
 
@@ -218,14 +215,13 @@ describe('optimizerHandlers.recommend', () => {
         ]),
     }).recommend(makeRequest(AUTH));
 
-    assert.deepEqual(plan.entries, [
+    expect(plan.entries).toEqual([
       { readingId: 'reading-1', scoringTagIds: ['tag-2'] },
       { readingId: 'reading-2', scoringTagIds: ['tag-1'] },
     ]);
-    assert.equal(plan.freebieReadingId, null);
-    assert.ok(
-      plan.score.score > plan.currentScore.score,
-      'two covered tags beat one',
+    expect(plan.freebieReadingId).toBeNull();
+    expect(plan.score.score, 'two covered tags beat one').toBeGreaterThan(
+      plan.currentScore.score,
     );
   });
 
@@ -243,20 +239,19 @@ describe('optimizerHandlers.recommend', () => {
       },
       planner: (candidates, tagsCount, tagCap) => {
         for (const [id, eligible] of candidates) seen.push([id, [...eligible]]);
-        assert.equal(tagsCount, VOCABULARY.length);
-        assert.equal(tagCap, 1);
+        expect(tagsCount).toBe(VOCABULARY.length);
+        expect(tagCap).toBe(1);
         return new Map();
       },
     }).recommend(makeRequest(AUTH));
 
-    assert.deepEqual(
+    expect(
       seen,
-      [
-        ['reading-2', ['tag-1', 'tag-2']],
-        ['reading-3', ['tag-3']],
-      ],
       'a reading with no eligible tags has nothing to assign',
-    );
+    ).toEqual([
+      ['reading-2', ['tag-1', 'tag-2']],
+      ['reading-3', ['tag-3']],
+    ]);
   });
 
   test('names the reading the plan takes over the cap as the freebie', async () => {
@@ -265,24 +260,24 @@ describe('optimizerHandlers.recommend', () => {
       planner: () => new Map([['reading-1', ['tag-1', 'tag-2']]]),
     }).recommend(makeRequest(AUTH));
 
-    assert.equal(plan.freebieReadingId, 'reading-1');
-    assert.equal(
+    expect(plan.freebieReadingId).toBe('reading-1');
+    expect(
       plan.score.totalBooks,
-      1,
       'the freebie is one book however many tags it claims',
-    );
+    ).toBe(1);
   });
 
   test('plans nothing for a challenge with no vocabulary', async () => {
     const plan = await handlers({
       readings: { list: () => Promise.resolve([makeReading()]) },
       tags: [],
-      planner: () => assert.fail('the planner rejects an empty vocabulary'),
+      planner: () =>
+        expect.unreachable('the planner rejects an empty vocabulary'),
     }).recommend(makeRequest(AUTH));
 
-    assert.deepEqual(plan.entries, []);
-    assert.equal(plan.freebieReadingId, null);
-    assert.deepEqual(plan.score, plan.currentScore);
+    expect(plan.entries).toEqual([]);
+    expect(plan.freebieReadingId).toBeNull();
+    expect(plan.score).toEqual(plan.currentScore);
   });
 
   test('plans nothing when no reading has an eligible tag', async () => {
@@ -290,24 +285,23 @@ describe('optimizerHandlers.recommend', () => {
       readings: {
         list: () => Promise.resolve([makeReading({ eligibleTagIds: [] })]),
       },
-      planner: () => assert.fail('the planner rejects an empty candidate set'),
+      planner: () =>
+        expect.unreachable('the planner rejects an empty candidate set'),
     }).recommend(makeRequest(AUTH));
 
-    assert.deepEqual(plan.entries, []);
+    expect(plan.entries).toEqual([]);
   });
 
   test('reports a non-member as a missing challenge', async () => {
-    await assert.rejects(
+    await expect(
       handlers({
         challenges: { getMembership: () => Promise.resolve(undefined) },
       }).recommend(makeRequest(AUTH)),
-      rejects('not-found', CHALLENGE_GONE),
-    );
+    ).rejects.toSatisfy(rejects('not-found', CHALLENGE_GONE));
   });
 
   test('refuses an unauthenticated caller', async () => {
-    await assert.rejects(
-      handlers().recommend(makeRequest(undefined)),
+    await expect(handlers().recommend(makeRequest(undefined))).rejects.toThrow(
       /signed in/,
     );
   });
@@ -340,10 +334,10 @@ describe('optimizerHandlers.apply', () => {
       },
     }).apply(makeRequest(AUTH, PLAN));
 
-    assert.deepEqual(written, [PLAN.entries]);
-    assert.deepEqual(workspace.readings[0]?.scoringTagIds, ['tag-2']);
-    assert.equal(workspace.readings[0]?.commitment, 'partial');
-    assert.equal(workspace.tagCap, 1);
+    expect(written).toEqual([PLAN.entries]);
+    expect(workspace.readings[0]?.scoringTagIds).toEqual(['tag-2']);
+    expect(workspace.readings[0]?.commitment).toBe('partial');
+    expect(workspace.tagCap).toBe(1);
   });
 
   test('passes the freebie through to the store', async () => {
@@ -359,11 +353,11 @@ describe('optimizerHandlers.apply', () => {
       },
     }).apply(makeRequest(AUTH, { ...PLAN, freebieReadingId: 'reading-1' }));
 
-    assert.deepEqual(moved, ['reading-1']);
+    expect(moved).toEqual(['reading-1']);
   });
 
   test('reports a reading the caller does not own as missing', async () => {
-    await assert.rejects(
+    await expect(
       handlers({
         readings: { list: () => Promise.resolve([makeReading()]) },
       }).apply(
@@ -372,21 +366,19 @@ describe('optimizerHandlers.apply', () => {
           entries: [{ readingId: 'reading-9', scoringTagIds: [] }],
         }),
       ),
-      rejects('not-found', READING_GONE),
-    );
+    ).rejects.toSatisfy(rejects('not-found', READING_GONE));
   });
 
   test('reports a freebie the caller does not own as missing', async () => {
-    await assert.rejects(
+    await expect(
       handlers({
         readings: { list: () => Promise.resolve([makeReading()]) },
       }).apply(makeRequest(AUTH, { ...PLAN, freebieReadingId: 'reading-9' })),
-      rejects('not-found', READING_GONE),
-    );
+    ).rejects.toSatisfy(rejects('not-found', READING_GONE));
   });
 
   test('refuses a plan naming one reading twice', async () => {
-    await assert.rejects(
+    await expect(
       handlers({
         readings: { list: () => Promise.resolve([makeReading()]) },
       }).apply(
@@ -398,12 +390,13 @@ describe('optimizerHandlers.apply', () => {
           ],
         }),
       ),
+    ).rejects.toSatisfy(
       rejects('invalid-input', 'A plan cannot name the same reading twice.'),
     );
   });
 
   test('refuses an entry claiming the same tag twice', async () => {
-    await assert.rejects(
+    await expect(
       handlers({
         readings: { list: () => Promise.resolve([makeReading()]) },
       }).apply(
@@ -414,20 +407,22 @@ describe('optimizerHandlers.apply', () => {
           ],
         }),
       ),
+    ).rejects.toSatisfy(
       rejects('invalid-input', 'A tag list cannot use the same tag twice.'),
     );
   });
 
   test('refuses a challenge that is not taking readings', async () => {
-    await assert.rejects(
+    await expect(
       handlers({
         challenges: { get: () => Promise.resolve(makeChallenge('complete')) },
       }).apply(makeRequest(AUTH, PLAN)),
-      rejects('conflict', READINGS_FROZEN),
-    );
+    ).rejects.toSatisfy(rejects('conflict', READINGS_FROZEN));
   });
 
   test('refuses an unauthenticated caller', async () => {
-    await assert.rejects(handlers().apply(makeRequest(undefined)), /signed in/);
+    await expect(handlers().apply(makeRequest(undefined))).rejects.toThrow(
+      /signed in/,
+    );
   });
 });

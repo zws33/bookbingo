@@ -1,5 +1,4 @@
-import { test, describe } from 'vitest';
-import assert from 'node:assert';
+import { test, describe, expect } from 'vitest';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { challengeHandlers } from './handler.js';
 import { DomainError } from '../common/errors.js';
@@ -190,35 +189,30 @@ async function rejectsWith(
     () => undefined,
     (thrown: unknown) => thrown,
   );
-  assert.ok(
-    error instanceof DomainError,
-    `expected a DomainError, got ${String(error)}`,
+  expect(error, `expected a DomainError, got ${String(error)}`).toBeInstanceOf(
+    DomainError,
   );
-  assert.equal(error.kind, kind);
-  assert.equal(error.message, message);
-  return error;
+  expect(error).toMatchObject({ kind, message });
+  return error as DomainError;
 }
 
 describe('challengeHandlers.create', () => {
   test('requires a signed-in caller', async () => {
-    await assert.rejects(
+    await expect(
       handlers().create(makeRequest(undefined, { name: 'A', tagCap: 3 })),
-      /Must be signed in to create a challenge\./,
-    );
+    ).rejects.toThrow(/Must be signed in to create a challenge\./);
   });
 
   test('rejects a missing name', async () => {
-    await assert.rejects(
+    await expect(
       handlers().create(makeRequest(AUTH, { tagCap: 3 })),
-      /expected string, received undefined/,
-    );
+    ).rejects.toThrow(/expected string, received undefined/);
   });
 
   test('rejects a non-positive tag cap', async () => {
-    await assert.rejects(
+    await expect(
       handlers().create(makeRequest(AUTH, { name: 'A', tagCap: 0 })),
-      /expected number to be >0/,
-    );
+    ).rejects.toThrow(/expected number to be >0/);
   });
 
   test('returns the new id and join code, with no permission check', async () => {
@@ -227,7 +221,7 @@ describe('challengeHandlers.create', () => {
         Promise.resolve({ challengeId: CHALLENGE_ID, joinCode: 'ABCD23' }),
     }).create(makeRequest(AUTH, { name: 'Summer Reading', tagCap: 3 }));
 
-    assert.deepEqual(result, {
+    expect(result).toEqual({
       challengeId: CHALLENGE_ID,
       joinCode: 'ABCD23',
     });
@@ -245,18 +239,15 @@ describe('challengeHandlers.create', () => {
       },
     }).create(makeRequest(AUTH, { name: '  Summer Reading  ', tagCap: 3 }));
 
-    assert.deepEqual(calls, [
-      ['user-1', { name: 'Summer Reading', tagCap: 3 }],
-    ]);
+    expect(calls).toEqual([['user-1', { name: 'Summer Reading', tagCap: 3 }]]);
   });
 
   test('rejects an engine this deployment does not implement', async () => {
-    await assert.rejects(
+    await expect(
       handlers().create(
         makeRequest(AUTH, { name: 'A', tagCap: 3, scoringEngine: 'HARMONIC' }),
       ),
-      /scoringEngine/,
-    );
+    ).rejects.toThrow(/scoringEngine/);
   });
 
   test('writes no scoring config when no engine is named', async () => {
@@ -265,7 +256,7 @@ describe('challengeHandlers.create', () => {
         Promise.resolve({ challengeId: CHALLENGE_ID, joinCode: 'ABCD23' }),
     }).create(makeRequest(AUTH, { name: 'Summer Reading', tagCap: 3 }));
 
-    assert.equal(result.challengeId, CHALLENGE_ID);
+    expect(result.challengeId).toBe(CHALLENGE_ID);
   });
 
   test('writes the named engine against the challenge it just created', async () => {
@@ -290,7 +281,7 @@ describe('challengeHandlers.create', () => {
       }),
     );
 
-    assert.deepEqual(calls, [[CHALLENGE_ID, 'SHIFTED_HARMONIC']]);
+    expect(calls).toEqual([[CHALLENGE_ID, 'SHIFTED_HARMONIC']]);
   });
 
   test('still returns the challenge when the engine write fails', async () => {
@@ -309,7 +300,7 @@ describe('challengeHandlers.create', () => {
       }),
     );
 
-    assert.deepEqual(result, {
+    expect(result).toEqual({
       challengeId: CHALLENGE_ID,
       joinCode: 'ABCD23',
     });
@@ -320,19 +311,17 @@ describe('challengeHandlers.setScoringEngine', () => {
   const change = { challengeId: CHALLENGE_ID, engine: 'SHIFTED_HARMONIC' };
 
   test('requires a signed-in caller', async () => {
-    await assert.rejects(
+    await expect(
       handlers().setScoringEngine(makeRequest(undefined, change)),
-      /Must be signed in to change the scoring engine\./,
-    );
+    ).rejects.toThrow(/Must be signed in to change the scoring engine\./);
   });
 
   test('rejects an engine this deployment does not implement', async () => {
-    await assert.rejects(
+    await expect(
       handlers().setScoringEngine(
         makeRequest(AUTH, { challengeId: CHALLENGE_ID, engine: 'HARMONIC' }),
       ),
-      /engine/,
-    );
+    ).rejects.toThrow(/engine/);
   });
 
   test('tells a non-member the challenge does not exist', async () => {
@@ -350,7 +339,7 @@ describe('challengeHandlers.setScoringEngine', () => {
       }).setScoringEngine(makeRequest(AUTH, change)),
     );
 
-    assert.deepEqual(error.details, {
+    expect(error.details).toEqual({
       permission: 'config.edit',
       role: 'member',
     });
@@ -368,7 +357,7 @@ describe('challengeHandlers.setScoringEngine', () => {
           }).setScoringEngine(makeRequest(AUTH, change)),
       );
 
-      assert.equal(error.details.status, status);
+      expect(error.details.status).toBe(status);
     });
   }
 
@@ -389,17 +378,16 @@ describe('challengeHandlers.setScoringEngine', () => {
         },
       ).setScoringEngine(makeRequest(AUTH, change));
 
-      assert.deepEqual(calls, [[CHALLENGE_ID, 'SHIFTED_HARMONIC']]);
+      expect(calls).toEqual([[CHALLENGE_ID, 'SHIFTED_HARMONIC']]);
     });
   }
 });
 
 describe('challengeHandlers.get', () => {
   test('requires a signed-in caller', async () => {
-    await assert.rejects(
+    await expect(
       handlers().get(makeRequest(undefined, { challengeId: CHALLENGE_ID })),
-      /Must be signed in to load a challenge\./,
-    );
+    ).rejects.toThrow(/Must be signed in to load a challenge\./);
   });
 
   test('tells a non-member the challenge does not exist', async () => {
@@ -433,11 +421,11 @@ describe('challengeHandlers.get', () => {
         engineOf(),
       ).get(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
 
-      assert.equal(result.challenge.id, CHALLENGE_ID);
-      assert.equal(result.challenge.createdAt, '2026-01-01T00:00:00.000Z');
-      assert.equal(result.joinCode, JOIN_CODE);
-      assert.equal(result.scoringEngine, 'SHIFTED_HARMONIC');
-      assert.deepEqual(result.members, [
+      expect(result.challenge.id).toBe(CHALLENGE_ID);
+      expect(result.challenge.createdAt).toBe('2026-01-01T00:00:00.000Z');
+      expect(result.joinCode).toBe(JOIN_CODE);
+      expect(result.scoringEngine).toBe('SHIFTED_HARMONIC');
+      expect(result.members).toEqual([
         {
           userId: 'user-1',
           role,
@@ -467,10 +455,7 @@ describe('challengeHandlers.get', () => {
       engineOf(),
     ).get(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
 
-    assert.deepEqual(
-      result.members.map((member) => member.userId),
-      ['user-1'],
-    );
+    expect(result.members.map((member) => member.userId)).toEqual(['user-1']);
   });
 
   test('a challenge with no join code is corrupt, and says so without the id', async () => {
@@ -490,8 +475,8 @@ describe('challengeHandlers.get', () => {
         ).get(makeRequest(AUTH, { challengeId: CHALLENGE_ID })),
     );
 
-    assert.ok(!error.message.includes(CHALLENGE_ID));
-    assert.deepEqual(error.details, { challengeId: CHALLENGE_ID });
+    expect(error.message).not.toContain(CHALLENGE_ID);
+    expect(error.details).toEqual({ challengeId: CHALLENGE_ID });
   });
 });
 
@@ -500,8 +485,7 @@ describe('challengeHandlers.updateConfig', () => {
     makeRequest(AUTH, { challengeId: CHALLENGE_ID, ...data });
 
   test('rejects a payload that changes nothing', async () => {
-    await assert.rejects(
-      handlers().updateConfig(request({})),
+    await expect(handlers().updateConfig(request({}))).rejects.toThrow(
       /Provide a name or a tag cap to change\./,
     );
   });
@@ -520,7 +504,7 @@ describe('challengeHandlers.updateConfig', () => {
         getMembership: membershipOf(makeMembership('member')),
       }).updateConfig(request({ name: 'Renamed' })),
     );
-    assert.deepEqual(error.details, {
+    expect(error.details).toEqual({
       permission: 'config.edit',
       role: 'member',
     });
@@ -538,7 +522,7 @@ describe('challengeHandlers.updateConfig', () => {
         },
       }).updateConfig(request({ name: 'Renamed' }));
 
-      assert.deepEqual(calls, [
+      expect(calls).toEqual([
         [CHALLENGE_ID, { name: 'Renamed', tagCap: undefined }],
       ]);
     });
@@ -556,7 +540,7 @@ describe('challengeHandlers.updateConfig', () => {
     const error = await rejectsWith('conflict', CAP_LOCKED, () =>
       handlers(renameOnly).updateConfig(request({ tagCap: 5 })),
     );
-    assert.deepEqual(error.details, { status: 'active' });
+    expect(error.details).toEqual({ status: 'active' });
   });
 
   test('a draft takes both', async () => {
@@ -570,7 +554,7 @@ describe('challengeHandlers.updateConfig', () => {
       },
     }).updateConfig(request({ name: 'Renamed', tagCap: 5 }));
 
-    assert.deepEqual(calls, [{ name: 'Renamed', tagCap: 5 }]);
+    expect(calls).toEqual([{ name: 'Renamed', tagCap: 5 }]);
   });
 
   test('a complete challenge takes neither, and says which half failed', async () => {
@@ -605,17 +589,15 @@ describe('challengeHandlers.join', () => {
   });
 
   test('requires a signed-in caller', async () => {
-    await assert.rejects(
+    await expect(
       handlers().join(makeRequest(undefined, { code: JOIN_CODE })),
-      /Must be signed in to join a challenge\./,
-    );
+    ).rejects.toThrow(/Must be signed in to join a challenge\./);
   });
 
   test('rejects a code the alphabet cannot produce', async () => {
-    await assert.rejects(
+    await expect(
       handlers().join(makeRequest(AUTH, { code: 'ABCD-23' })),
-      /Not a valid join code\./,
-    );
+    ).rejects.toThrow(/Not a valid join code\./);
   });
 
   test('normalizes the code before looking it up', async () => {
@@ -629,7 +611,7 @@ describe('challengeHandlers.join', () => {
       getMembership: membershipOf(makeMembership('member')),
     }).join(makeRequest(AUTH, { code: ' abcd-2345 ' }));
 
-    assert.deepEqual(codes, [JOIN_CODE]);
+    expect(codes).toEqual([JOIN_CODE]);
   });
 
   test('reports an unknown code as not found', async () => {
@@ -662,7 +644,7 @@ describe('challengeHandlers.join', () => {
       makeRequest(AUTH, { code: JOIN_CODE }),
     );
 
-    assert.deepEqual(result, {
+    expect(result).toEqual({
       challengeId: CHALLENGE_ID,
       alreadyMember: true,
     });
@@ -678,11 +660,11 @@ describe('challengeHandlers.join', () => {
       },
     }).join(makeRequest(AUTH, { code: JOIN_CODE }));
 
-    assert.deepEqual(result, {
+    expect(result).toEqual({
       challengeId: CHALLENGE_ID,
       alreadyMember: false,
     });
-    assert.deepEqual(calls, [
+    expect(calls).toEqual([
       [CHALLENGE_ID, 'user-1', { role: 'member', status: 'active' }],
     ]);
   });
@@ -697,7 +679,7 @@ describe('challengeHandlers.join', () => {
       },
     }).join(makeRequest(AUTH, { code: JOIN_CODE }));
 
-    assert.deepEqual(calls, [{ role: 'member', status: 'active' }]);
+    expect(calls).toEqual([{ role: 'member', status: 'active' }]);
   });
 
   test('admits a joiner to a draft challenge', async () => {
@@ -708,16 +690,15 @@ describe('challengeHandlers.join', () => {
       upsertMembership: () => Promise.resolve(),
     }).join(makeRequest(AUTH, { code: JOIN_CODE }));
 
-    assert.equal(result.alreadyMember, false);
+    expect(result.alreadyMember).toBe(false);
   });
 });
 
 describe('challengeHandlers.leave', () => {
   test('requires a signed-in caller', async () => {
-    await assert.rejects(
+    await expect(
       handlers().leave(makeRequest(undefined, { challengeId: CHALLENGE_ID })),
-      /Must be signed in to leave a challenge\./,
-    );
+    ).rejects.toThrow(/Must be signed in to leave a challenge\./);
   });
 
   test('tells a non-member the challenge does not exist', async () => {
@@ -749,7 +730,7 @@ describe('challengeHandlers.leave', () => {
         },
       }).leave(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
 
-      assert.deepEqual(calls, [[CHALLENGE_ID, 'user-1']]);
+      expect(calls).toEqual([[CHALLENGE_ID, 'user-1']]);
     });
   }
 
@@ -771,12 +752,11 @@ describe('challengeHandlers.rotateJoinCode', () => {
   });
 
   test('requires a signed-in caller', async () => {
-    await assert.rejects(
+    await expect(
       handlers().rotateJoinCode(
         makeRequest(undefined, { challengeId: CHALLENGE_ID }),
       ),
-      /Must be signed in to replace a join code\./,
-    );
+    ).rejects.toThrow(/Must be signed in to replace a join code\./);
   });
 
   test('tells a non-member the challenge does not exist', async () => {
@@ -794,7 +774,7 @@ describe('challengeHandlers.rotateJoinCode', () => {
       ),
     );
 
-    assert.deepEqual(error.details, {
+    expect(error.details).toEqual({
       permission: 'joinCode.manage',
       role: 'member',
     });
@@ -820,8 +800,8 @@ describe('challengeHandlers.rotateJoinCode', () => {
         },
       }).rotateJoinCode(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
 
-      assert.deepEqual(result, { joinCode: JOIN_CODE });
-      assert.deepEqual(calls, [[CHALLENGE_ID, 'user-1']]);
+      expect(result).toEqual({ joinCode: JOIN_CODE });
+      expect(calls).toEqual([[CHALLENGE_ID, 'user-1']]);
     });
   }
 });
@@ -838,10 +818,9 @@ describe('challengeHandlers.removeMember', () => {
   const removal = { challengeId: CHALLENGE_ID, userId: TARGET };
 
   test('requires a signed-in caller', async () => {
-    await assert.rejects(
+    await expect(
       handlers().removeMember(makeRequest(undefined, removal)),
-      /Must be signed in to remove a member\./,
-    );
+    ).rejects.toThrow(/Must be signed in to remove a member\./);
   });
 
   test('tells a non-member the challenge does not exist', async () => {
@@ -878,7 +857,7 @@ describe('challengeHandlers.removeMember', () => {
       ).removeMember(makeRequest(AUTH, removal)),
     );
 
-    assert.deepEqual(error.details, {
+    expect(error.details).toEqual({
       permission: 'member.remove',
       role: 'member',
     });
@@ -919,7 +898,7 @@ describe('challengeHandlers.removeMember', () => {
       },
     }).removeMember(makeRequest(AUTH, removal));
 
-    assert.deepEqual(calls, [
+    expect(calls).toEqual([
       [CHALLENGE_ID, TARGET, { role: 'admin', status: 'removed' }],
     ]);
   });
@@ -941,14 +920,13 @@ describe('challengeHandlers.setMemberRole', () => {
   });
 
   test('requires a signed-in caller', async () => {
-    await assert.rejects(
+    await expect(
       handlers().setMemberRole(makeRequest(undefined, change('admin'))),
-      /Must be signed in to change a role\./,
-    );
+    ).rejects.toThrow(/Must be signed in to change a role\./);
   });
 
   test('rejects a role outside the ladder', async () => {
-    await assert.rejects(
+    await expect(
       handlers().setMemberRole(
         makeRequest(AUTH, {
           challengeId: CHALLENGE_ID,
@@ -956,8 +934,7 @@ describe('challengeHandlers.setMemberRole', () => {
           role: 'superadmin',
         }),
       ),
-      /expected one of/,
-    );
+    ).rejects.toThrow(/expected one of/);
   });
 
   test('tells a non-member the challenge does not exist', async () => {
@@ -992,7 +969,7 @@ describe('challengeHandlers.setMemberRole', () => {
       ).setMemberRole(makeRequest(AUTH, change('admin'))),
     );
 
-    assert.deepEqual(error.details, {
+    expect(error.details).toEqual({
       permission: 'member.setRole',
       role: 'member',
     });
@@ -1034,7 +1011,7 @@ describe('challengeHandlers.setMemberRole', () => {
       },
     }).setMemberRole(makeRequest(AUTH, change('member', AUTH.uid)));
 
-    assert.deepEqual(calls, [[CHALLENGE_ID, AUTH.uid, 'member']]);
+    expect(calls).toEqual([[CHALLENGE_ID, AUTH.uid, 'member']]);
   });
 
   test('forwards the last-owner rejection the repository raises', async () => {
@@ -1063,17 +1040,16 @@ describe('challengeHandlers.setMemberRole', () => {
         },
       }).setMemberRole(makeRequest(AUTH, change(to)));
 
-      assert.deepEqual(calls, [[CHALLENGE_ID, TARGET, to]]);
+      expect(calls).toEqual([[CHALLENGE_ID, TARGET, to]]);
     });
   }
 });
 
 describe('challengeHandlers.getMyChallenges', () => {
   test('requires a signed-in caller', async () => {
-    await assert.rejects(
+    await expect(
       handlers().getMyChallenges(makeRequest(undefined, {})),
-      /Must be signed in to load your challenges\./,
-    );
+    ).rejects.toThrow(/Must be signed in to load your challenges\./);
   });
 
   test('returns each challenge with the caller’s membership, encoded', async () => {
@@ -1087,7 +1063,7 @@ describe('challengeHandlers.getMyChallenges', () => {
         ]),
     }).getMyChallenges(makeRequest(AUTH, {}));
 
-    assert.deepEqual(result, {
+    expect(result).toEqual({
       challenges: [
         {
           challenge: {
@@ -1118,7 +1094,7 @@ describe('challengeHandlers.getMyChallenges', () => {
       },
     }).getMyChallenges(makeRequest(AUTH, {}));
 
-    assert.deepEqual(calls, ['user-1']);
+    expect(calls).toEqual(['user-1']);
   });
 });
 
@@ -1129,10 +1105,9 @@ describe('challengeHandlers.setStatus', () => {
   });
 
   test('requires a signed-in caller', async () => {
-    await assert.rejects(
+    await expect(
       handlers().setStatus(makeRequest(undefined, transition('active'))),
-      /Must be signed in to change a challenge status\./,
-    );
+    ).rejects.toThrow(/Must be signed in to change a challenge status\./);
   });
 
   test('tells a non-member the challenge does not exist', async () => {
@@ -1151,7 +1126,7 @@ describe('challengeHandlers.setStatus', () => {
         }).setStatus(makeRequest(AUTH, transition('complete'))),
       );
 
-      assert.deepEqual(error.details, {
+      expect(error.details).toEqual({
         permission: 'status.change',
         role,
       });
@@ -1172,7 +1147,7 @@ describe('challengeHandlers.setStatus', () => {
         }).setStatus(makeRequest(AUTH, transition(to))),
       );
 
-      assert.deepEqual(error.details, { from, to });
+      expect(error.details).toEqual({ from, to });
     });
   }
 
@@ -1194,7 +1169,7 @@ describe('challengeHandlers.setStatus', () => {
         { listByChallenge: () => Promise.resolve(vocabulary(3)) },
       ).setStatus(makeRequest(AUTH, transition(to)));
 
-      assert.deepEqual(calls, [[CHALLENGE_ID, to]]);
+      expect(calls).toEqual([[CHALLENGE_ID, to]]);
     });
   }
 
@@ -1222,7 +1197,7 @@ describe('challengeHandlers.setStatus', () => {
           ).setStatus(makeRequest(AUTH, transition('active'))),
       );
 
-      assert.deepEqual(error.details, { tagCount, tagCap: 1 });
+      expect(error.details).toEqual({ tagCount, tagCap: 1 });
     });
   }
 
@@ -1241,7 +1216,7 @@ describe('challengeHandlers.setStatus', () => {
         ).setStatus(makeRequest(AUTH, transition('active'))),
     );
 
-    assert.deepEqual(error.details, { tagCount: 3, tagCap: 4 });
+    expect(error.details).toEqual({ tagCount: 3, tagCap: 4 });
   });
 
   test('starts a challenge whose cap equals its vocabulary', async () => {
@@ -1259,7 +1234,7 @@ describe('challengeHandlers.setStatus', () => {
       { listByChallenge: () => Promise.resolve(vocabulary(2)) },
     ).setStatus(makeRequest(AUTH, transition('active')));
 
-    assert.deepEqual(calls, [[CHALLENGE_ID, 'active']]);
+    expect(calls).toEqual([[CHALLENGE_ID, 'active']]);
   });
 });
 
@@ -1267,10 +1242,9 @@ describe('challengeHandlers.remove', () => {
   const deletion = { challengeId: CHALLENGE_ID };
 
   test('requires a signed-in caller', async () => {
-    await assert.rejects(
+    await expect(
       handlers().remove(makeRequest(undefined, deletion)),
-      /Must be signed in to delete a challenge\./,
-    );
+    ).rejects.toThrow(/Must be signed in to delete a challenge\./);
   });
 
   test('tells a non-member the challenge does not exist', async () => {
@@ -1289,7 +1263,7 @@ describe('challengeHandlers.remove', () => {
         }).remove(makeRequest(AUTH, deletion)),
       );
 
-      assert.deepEqual(error.details, {
+      expect(error.details).toEqual({
         permission: 'challenge.delete',
         role,
       });
@@ -1306,7 +1280,7 @@ describe('challengeHandlers.remove', () => {
       },
     }).remove(makeRequest(AUTH, deletion));
 
-    assert.deepEqual(calls, [CHALLENGE_ID]);
+    expect(calls).toEqual([CHALLENGE_ID]);
   });
 
   test('forwards the repository’s refusal when history still exists', async () => {

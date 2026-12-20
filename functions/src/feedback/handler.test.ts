@@ -1,5 +1,4 @@
-import { describe, it, vi, beforeEach, afterEach } from 'vitest';
-import assert from 'node:assert/strict';
+import { describe, it, vi, beforeEach, afterEach, expect } from 'vitest';
 import { submitFeedbackHandler, GITHUB_API_URL } from './handler.js';
 import { TITLE_MAX_LENGTH, DESCRIPTION_MAX_LENGTH } from './schema.js';
 import type { FeedbackDeps } from './handler.js';
@@ -53,13 +52,9 @@ describe('submitFeedbackHandler', () => {
         title: 'oops',
         description: 'it broke',
       });
-      await assert.rejects(
-        () => submitFeedbackHandler(req as never, TEST_DEPS),
-        (err: HttpsErrorLike) => {
-          assert.equal(err.code, 'unauthenticated');
-          return true;
-        },
-      );
+      await expect(
+        submitFeedbackHandler(req as never, TEST_DEPS),
+      ).rejects.toMatchObject({ code: 'unauthenticated' });
     });
   });
 
@@ -68,46 +63,31 @@ describe('submitFeedbackHandler', () => {
       makeRequest({ uid: 'user-1', token: {} }, data) as never;
 
     it('throws invalid-argument for an unrecognised type', async () => {
-      await assert.rejects(
-        () =>
-          submitFeedbackHandler(
-            authedReq({ type: 'unknown', title: 'a', description: 'b' }),
-            TEST_DEPS,
-          ),
-        (err: HttpsErrorLike) => {
-          assert.equal(err.code, 'invalid-argument');
-          return true;
-        },
-      );
+      await expect(
+        submitFeedbackHandler(
+          authedReq({ type: 'unknown', title: 'a', description: 'b' }),
+          TEST_DEPS,
+        ),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
     });
 
     it('throws invalid-argument for an empty title', async () => {
-      await assert.rejects(
-        () =>
-          submitFeedbackHandler(
-            authedReq({ type: 'bug', title: '  ', description: 'b' }),
-            TEST_DEPS,
-          ),
-        (err: HttpsErrorLike) => {
-          assert.equal(err.code, 'invalid-argument');
-          return true;
-        },
-      );
+      await expect(
+        submitFeedbackHandler(
+          authedReq({ type: 'bug', title: '  ', description: 'b' }),
+          TEST_DEPS,
+        ),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
     });
 
     it('throws invalid-argument when title exceeds max length', async () => {
       const longTitle = 'a'.repeat(TITLE_MAX_LENGTH + 1);
-      await assert.rejects(
-        () =>
-          submitFeedbackHandler(
-            authedReq({ type: 'bug', title: longTitle, description: 'b' }),
-            TEST_DEPS,
-          ),
-        (err: HttpsErrorLike) => {
-          assert.equal(err.code, 'invalid-argument');
-          return true;
-        },
-      );
+      await expect(
+        submitFeedbackHandler(
+          authedReq({ type: 'bug', title: longTitle, description: 'b' }),
+          TEST_DEPS,
+        ),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
     });
 
     it('accepts a title exactly at the max length', async () => {
@@ -121,40 +101,30 @@ describe('submitFeedbackHandler', () => {
         }),
         TEST_DEPS,
       );
-      assert.equal(result.issueNumber, 1);
+      expect(result.issueNumber).toBe(1);
     });
 
     it('throws invalid-argument for an empty description', async () => {
-      await assert.rejects(
-        () =>
-          submitFeedbackHandler(
-            authedReq({ type: 'bug', title: 'a title', description: '' }),
-            TEST_DEPS,
-          ),
-        (err: HttpsErrorLike) => {
-          assert.equal(err.code, 'invalid-argument');
-          return true;
-        },
-      );
+      await expect(
+        submitFeedbackHandler(
+          authedReq({ type: 'bug', title: 'a title', description: '' }),
+          TEST_DEPS,
+        ),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
     });
 
     it('throws invalid-argument when description exceeds max length', async () => {
       const longDesc = 'a'.repeat(DESCRIPTION_MAX_LENGTH + 1);
-      await assert.rejects(
-        () =>
-          submitFeedbackHandler(
-            authedReq({
-              type: 'feature',
-              title: 'a title',
-              description: longDesc,
-            }),
-            TEST_DEPS,
-          ),
-        (err: HttpsErrorLike) => {
-          assert.equal(err.code, 'invalid-argument');
-          return true;
-        },
-      );
+      await expect(
+        submitFeedbackHandler(
+          authedReq({
+            type: 'feature',
+            title: 'a title',
+            description: longDesc,
+          }),
+          TEST_DEPS,
+        ),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
     });
 
     it('accepts a description exactly at the max length', async () => {
@@ -164,7 +134,7 @@ describe('submitFeedbackHandler', () => {
         authedReq({ type: 'bug', title: 'a title', description: maxDesc }),
         TEST_DEPS,
       );
-      assert.equal(result.issueNumber, 2);
+      expect(result.issueNumber).toBe(2);
     });
   });
 
@@ -187,11 +157,10 @@ describe('submitFeedbackHandler', () => {
         TEST_DEPS,
       );
 
-      assert.equal(
-        result.issueUrl,
+      expect(result.issueUrl).toBe(
         'https://github.com/zws33/bookbingo/issues/42',
       );
-      assert.equal(result.issueNumber, 42);
+      expect(result.issueNumber).toBe(42);
     });
 
     it('sends the correct labels for a bug report', async () => {
@@ -211,7 +180,7 @@ describe('submitFeedbackHandler', () => {
       const body = JSON.parse(init.body!) as {
         labels: string[];
       };
-      assert.deepEqual(body.labels, ['user-feedback', 'bug']);
+      expect(body.labels).toStrictEqual(['user-feedback', 'bug']);
     });
 
     it('sends the correct labels for a feature request', async () => {
@@ -231,7 +200,7 @@ describe('submitFeedbackHandler', () => {
       const body = JSON.parse(init.body!) as {
         labels: string[];
       };
-      assert.deepEqual(body.labels, ['user-feedback', 'enhancement']);
+      expect(body.labels).toStrictEqual(['user-feedback', 'enhancement']);
     });
 
     it('trims title and description before sending', async () => {
@@ -252,8 +221,8 @@ describe('submitFeedbackHandler', () => {
         title: string;
         body: string;
       };
-      assert.equal(body.title, 'whitespace');
-      assert.equal(body.body, 'spaces');
+      expect(body.title).toBe('whitespace');
+      expect(body.body).toBe('spaces');
     });
 
     it('throws internal error when GitHub API returns a non-OK response', async () => {
@@ -262,21 +231,16 @@ describe('submitFeedbackHandler', () => {
         '{"message":"Validation Failed"}',
       ) as never;
 
-      await assert.rejects(
-        () =>
-          submitFeedbackHandler(
-            authedReq({
-              type: 'bug',
-              title: 'A title',
-              description: 'A description',
-            }),
-            TEST_DEPS,
-          ),
-        (err: HttpsErrorLike) => {
-          assert.equal(err.code, 'internal');
-          return true;
-        },
-      );
+      await expect(
+        submitFeedbackHandler(
+          authedReq({
+            type: 'bug',
+            title: 'A title',
+            description: 'A description',
+          }),
+          TEST_DEPS,
+        ),
+      ).rejects.toMatchObject({ code: 'internal' });
     });
 
     it('throws when the GitHub response is missing required fields', async () => {
@@ -288,7 +252,7 @@ describe('submitFeedbackHandler', () => {
         }),
       ) as never;
 
-      await assert.rejects(() =>
+      await expect(
         submitFeedbackHandler(
           authedReq({
             type: 'bug',
@@ -297,7 +261,7 @@ describe('submitFeedbackHandler', () => {
           }),
           TEST_DEPS,
         ),
-      );
+      ).rejects.toThrow();
     });
 
     it('does not leak the GitHub error body in the thrown error', async () => {
@@ -305,25 +269,23 @@ describe('submitFeedbackHandler', () => {
         'PAT is not configured correctly — secret error details';
       globalThis.fetch = makeFetchFail(403, secretBody) as never;
 
-      await assert.rejects(
-        () =>
-          submitFeedbackHandler(
-            authedReq({
-              type: 'bug',
-              title: 'A title',
-              description: 'A description',
-            }),
-            TEST_DEPS,
-          ),
-        (err: HttpsErrorLike) => {
-          assert.equal(err.code, 'internal');
-          assert.ok(
-            !err.message.includes(secretBody),
-            'error message must not contain the raw GitHub response body',
-          );
-          return true;
-        },
-      );
+      await expect(
+        submitFeedbackHandler(
+          authedReq({
+            type: 'bug',
+            title: 'A title',
+            description: 'A description',
+          }),
+          TEST_DEPS,
+        ),
+      ).rejects.toSatisfy((err: HttpsErrorLike) => {
+        expect(err.code).toBe('internal');
+        expect(
+          err.message,
+          'error message must not contain the raw GitHub response body',
+        ).not.toContain(secretBody);
+        return true;
+      });
     });
   });
 });

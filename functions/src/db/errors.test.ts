@@ -1,5 +1,4 @@
-import { test, describe } from 'vitest';
-import assert from 'node:assert';
+import { test, describe, expect } from 'vitest';
 import { classifyDbFailure } from './errors.js';
 import { DomainError } from '../common/errors.js';
 import { toDomainError } from '../common/pgErrors.js';
@@ -29,8 +28,8 @@ describe('classifyDbFailure', () => {
       pgError('23503', 'memberships_challenge_id_fkey'),
     );
 
-    assert.equal(level, 'rejected');
-    assert.deepEqual(fields, {
+    expect(level).toBe('rejected');
+    expect(fields).toEqual({
       ...FIELDS,
       sqlstate: '23503',
       constraint: 'memberships_challenge_id_fkey',
@@ -41,17 +40,17 @@ describe('classifyDbFailure', () => {
   test('a malformed id is a rejection even though no constraint names it', () => {
     const { level, fields } = classify(pgError('22P02'));
 
-    assert.equal(level, 'rejected');
-    assert.equal(fields.sqlstate, '22P02');
-    assert.equal(fields.constraint, undefined);
-    assert.equal(fields.kind, 'not-found');
+    expect(level).toBe('rejected');
+    expect(fields.sqlstate).toBe('22P02');
+    expect(fields.constraint).toBeUndefined();
+    expect(fields.kind).toBe('not-found');
   });
 
   test('a violation no rule claims is a failure, not a rejection', () => {
     const { level, fields } = classify(pgError('23505', 'tags_label_key'));
 
-    assert.equal(level, 'failed');
-    assert.deepEqual(fields, {
+    expect(level).toBe('failed');
+    expect(fields).toEqual({
       ...FIELDS,
       sqlstate: '23505',
       constraint: 'tags_label_key',
@@ -61,8 +60,8 @@ describe('classifyDbFailure', () => {
   test('an infrastructure error is a failure', () => {
     const { level, fields } = classify(pgError('ECONNREFUSED'));
 
-    assert.equal(level, 'failed');
-    assert.equal(fields.sqlstate, 'ECONNREFUSED');
+    expect(level).toBe('failed');
+    expect(fields.sqlstate).toBe('ECONNREFUSED');
   });
 
   test("the repository's own DomainError is silent — nothing broke", () => {
@@ -70,14 +69,14 @@ describe('classifyDbFailure', () => {
 
     const { level, fields } = classifyDbFailure(own, own, FIELDS);
 
-    assert.equal(level, 'silent');
-    assert.deepEqual(fields, FIELDS);
+    expect(level).toBe('silent');
+    expect(fields).toEqual(FIELDS);
   });
 
   test('a throw that is not an Error at all is silent here', () => {
     const { level } = classifyDbFailure('boom', 'boom', FIELDS);
 
-    assert.equal(level, 'silent');
+    expect(level).toBe('silent');
   });
 
   test('an Error with no code is silent — it did not come from pg', () => {
@@ -85,6 +84,6 @@ describe('classifyDbFailure', () => {
 
     const { level } = classifyDbFailure(plain, plain, FIELDS);
 
-    assert.equal(level, 'silent');
+    expect(level).toBe('silent');
   });
 });

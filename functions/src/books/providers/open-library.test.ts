@@ -1,5 +1,11 @@
-import { test, describe, beforeAll, afterAll, beforeEach } from 'vitest';
-import assert from 'node:assert';
+import {
+  test,
+  describe,
+  beforeAll,
+  afterAll,
+  beforeEach,
+  expect,
+} from 'vitest';
 import { OpenLibraryProvider } from './open-library.js';
 import { ProviderError } from '../types.js';
 
@@ -87,9 +93,9 @@ describe('OpenLibraryProvider', () => {
       clock = 999;
       const second = await provider.search('dune');
 
-      assert.equal(requestedUrls.length, 1);
-      assert.deepEqual(first, second);
-      assert.equal(first[0]?.title, 'Dune');
+      expect(requestedUrls.length).toBe(1);
+      expect(first).toEqual(second);
+      expect(first[0]?.title).toBe('Dune');
     });
 
     test('collapses concurrent identical queries onto one request', async () => {
@@ -106,8 +112,8 @@ describe('OpenLibraryProvider', () => {
         provider.search('dune'),
       ]);
 
-      assert.equal(requestedUrls.length, 1);
-      assert.deepEqual(results[0], results[2]);
+      expect(requestedUrls.length).toBe(1);
+      expect(results[0]).toEqual(results[2]);
     });
 
     test('refetches once the TTL has elapsed', async () => {
@@ -118,7 +124,7 @@ describe('OpenLibraryProvider', () => {
       clock = 1001;
       await provider.search('dune');
 
-      assert.equal(requestedUrls.length, 2);
+      expect(requestedUrls.length).toBe(2);
     });
 
     test('treats the TTL boundary as expired', async () => {
@@ -129,7 +135,7 @@ describe('OpenLibraryProvider', () => {
       clock = 1000;
       await provider.search('dune');
 
-      assert.equal(requestedUrls.length, 2);
+      expect(requestedUrls.length).toBe(2);
     });
 
     test('does not cache a failed request', async () => {
@@ -141,16 +147,15 @@ describe('OpenLibraryProvider', () => {
       );
       const provider = makeProvider({ searchCacheTtlMs: 1000 });
 
-      await assert.rejects(
-        provider.search('dune'),
+      await expect(provider.search('dune')).rejects.toThrow(
         /OpenLibrary search failed/,
       );
 
       shouldFail = false;
       const retried = await provider.search('dune');
 
-      assert.equal(requestedUrls.length, 2);
-      assert.equal(retried[0]?.title, 'Dune');
+      expect(requestedUrls.length).toBe(2);
+      expect(retried[0]?.title).toBe('Dune');
     });
 
     test('expires an empty result on the shortened TTL', async () => {
@@ -161,15 +166,15 @@ describe('OpenLibraryProvider', () => {
       });
 
       const first = await provider.search('nonesuch');
-      assert.deepEqual(first, []);
+      expect(first).toEqual([]);
 
       clock = 99;
       await provider.search('nonesuch');
-      assert.equal(requestedUrls.length, 1, 'still within the shortened TTL');
+      expect(requestedUrls.length, 'still within the shortened TTL').toBe(1);
 
       clock = 100;
       await provider.search('nonesuch');
-      assert.equal(requestedUrls.length, 2, 'shortened TTL has elapsed');
+      expect(requestedUrls.length, 'shortened TTL has elapsed').toBe(2);
     });
 
     test('keeps the full TTL for a non-empty result', async () => {
@@ -184,7 +189,7 @@ describe('OpenLibraryProvider', () => {
       clock = 5000;
       await provider.search('dune');
 
-      assert.equal(requestedUrls.length, 1);
+      expect(requestedUrls.length).toBe(1);
     });
 
     test('rejects every concurrent caller and caches nothing', async () => {
@@ -204,18 +209,17 @@ describe('OpenLibraryProvider', () => {
         provider.search('dune'),
       ]);
 
-      assert.equal(
+      expect(
         settled.filter((s) => s.status === 'rejected').length,
-        3,
         'the shared failure reaches every coalesced caller',
-      );
-      assert.equal(requestedUrls.length, 1);
+      ).toBe(3);
+      expect(requestedUrls.length).toBe(1);
 
       // The failed entry must have been evicted, not left to occupy the TTL.
       shouldFail = false;
       const retried = await provider.search('dune');
-      assert.equal(requestedUrls.length, 2);
-      assert.equal(retried[0]?.title, 'Dune');
+      expect(requestedUrls.length).toBe(2);
+      expect(retried[0]?.title).toBe('Dune');
     });
 
     test('keys distinct queries separately', async () => {
@@ -225,9 +229,9 @@ describe('OpenLibraryProvider', () => {
       await provider.search('dune');
       await provider.search('neuromancer');
 
-      assert.equal(requestedUrls.length, 2);
-      assert.ok(requestedUrls[0]?.includes('q=dune'));
-      assert.ok(requestedUrls[1]?.includes('q=neuromancer'));
+      expect(requestedUrls.length).toBe(2);
+      expect(requestedUrls[0]).toContain('q=dune');
+      expect(requestedUrls[1]).toContain('q=neuromancer');
     });
 
     test('shares one entry across case and whitespace variants', async () => {
@@ -237,7 +241,7 @@ describe('OpenLibraryProvider', () => {
       await provider.search('Dune  Herbert');
       await provider.search('  dune herbert ');
 
-      assert.equal(requestedUrls.length, 1);
+      expect(requestedUrls.length).toBe(1);
     });
 
     test('evicts the oldest entry when over the size cap', async () => {
@@ -253,7 +257,7 @@ describe('OpenLibraryProvider', () => {
       await provider.search('two'); // still cached
       await provider.search('one'); // evicted, refetches
 
-      assert.equal(requestedUrls.length, 4);
+      expect(requestedUrls.length).toBe(4);
     });
   });
 
@@ -281,13 +285,12 @@ describe('OpenLibraryProvider', () => {
 
       const result = await makeProvider().getDetails('/works/OL1W');
 
-      assert.equal(
+      expect(
         authorSawEditionsStarted,
-        true,
         'editions request should start before the author request settles',
-      );
-      assert.equal(result.author, 'Frank Herbert');
-      assert.equal(result.pageCount, 412);
+      ).toBe(true);
+      expect(result.author).toBe('Frank Herbert');
+      expect(result.pageCount).toBe(412);
     });
 
     test('still resolves when the author and editions lookups fail', async () => {
@@ -302,25 +305,23 @@ describe('OpenLibraryProvider', () => {
 
       const result = await makeProvider().getDetails('/works/OL1W');
 
-      assert.equal(result.author, '');
-      assert.equal(result.pageCount, null);
-      assert.equal(result.thumbnailUrl?.includes('42'), true);
+      expect(result.author).toBe('');
+      expect(result.pageCount).toBeNull();
+      expect(result.thumbnailUrl?.includes('42')).toBe(true);
     });
 
     test('refuses a work key that would move the request host', async () => {
       installSearchFetch();
-      await assert.rejects(
+      await expect(
         makeProvider().getDetails('@evil.example/x?'),
-        /Not an Open Library work key/,
-      );
-      assert.deepEqual(requestedUrls, []);
+      ).rejects.toThrow(/Not an Open Library work key/);
+      expect(requestedUrls).toEqual([]);
     });
 
     test('throws when the work lookup fails', async () => {
       installSearchFetch(() => errorResponse('Not Found'));
 
-      await assert.rejects(
-        makeProvider().getDetails('/works/OL1W'),
+      await expect(makeProvider().getDetails('/works/OL1W')).rejects.toThrow(
         /OpenLibrary work lookup failed/,
       );
     });
@@ -328,12 +329,13 @@ describe('OpenLibraryProvider', () => {
     test('surfaces the upstream status and url on the thrown ProviderError', async () => {
       installSearchFetch(() => errorResponse('Not Found', 404));
 
-      await assert.rejects(
-        makeProvider().getDetails('/works/OL1W'),
+      await expect(makeProvider().getDetails('/works/OL1W')).rejects.toSatisfy(
         (error) => {
-          assert.ok(error instanceof ProviderError);
-          assert.equal(error.status, 404);
-          assert.equal(error.url, 'https://openlibrary.org/works/OL1W.json');
+          expect(error).toBeInstanceOf(ProviderError);
+          expect(error).toMatchObject({
+            status: 404,
+            url: 'https://openlibrary.org/works/OL1W.json',
+          });
           return true;
         },
       );
@@ -349,12 +351,10 @@ describe('OpenLibraryProvider', () => {
         throw transportError;
       }) as typeof fetch;
 
-      await assert.rejects(
-        makeProvider().getDetails('/works/OL1W'),
+      await expect(makeProvider().getDetails('/works/OL1W')).rejects.toSatisfy(
         (error) => {
-          assert.ok(error instanceof ProviderError);
-          assert.equal(error.status, null);
-          assert.equal(error.cause, transportError);
+          expect(error).toBeInstanceOf(ProviderError);
+          expect(error).toMatchObject({ status: null, cause: transportError });
           return true;
         },
       );
@@ -372,12 +372,13 @@ describe('OpenLibraryProvider', () => {
         } as unknown as Response;
       }) as typeof fetch;
 
-      await assert.rejects(
-        makeProvider().getDetails('/works/OL1W'),
+      await expect(makeProvider().getDetails('/works/OL1W')).rejects.toSatisfy(
         (error) => {
-          assert.ok(error instanceof ProviderError);
-          assert.equal(error.status, 200);
-          assert.match(error.message, /malformed JSON/);
+          expect(error).toBeInstanceOf(ProviderError);
+          expect(error).toMatchObject({
+            status: 200,
+            message: expect.stringMatching(/malformed JSON/),
+          });
           return true;
         },
       );

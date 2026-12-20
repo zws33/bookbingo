@@ -1,5 +1,4 @@
-import { test, describe } from 'vitest';
-import assert from 'node:assert';
+import { test, describe, expect } from 'vitest';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { MissingBookError } from '../books/errors.js';
 import type { Book, BookRepository } from '../books/store.js';
@@ -166,26 +165,22 @@ async function rejectsWith(
     () => undefined,
     (thrown: unknown) => thrown,
   );
-  assert.ok(
-    error instanceof DomainError,
-    `expected a DomainError, got ${String(error)}`,
+  expect(error, `expected a DomainError, got ${String(error)}`).toBeInstanceOf(
+    DomainError,
   );
-  assert.equal(error.kind, kind);
-  assert.equal(error.message, message);
-  return error;
+  expect(error).toMatchObject({ kind, message });
+  return error as DomainError;
 }
 
 describe('libraryHandlers.get access', () => {
   test('requires a signed-in caller', async () => {
-    await assert.rejects(
-      handlers().get(makeRequest(undefined)),
+    await expect(handlers().get(makeRequest(undefined))).rejects.toThrow(
       /Must be signed in to load the library\./,
     );
   });
 
   test('rejects a missing challenge id', async () => {
-    await assert.rejects(
-      handlers().get(makeRequest(AUTH, {})),
+    await expect(handlers().get(makeRequest(AUTH, {}))).rejects.toThrow(
       /expected string, received undefined/,
     );
   });
@@ -220,7 +215,7 @@ describe('libraryHandlers.get access', () => {
         { getByIds: () => Promise.resolve(new Map()) },
       ).get(makeRequest(AUTH));
 
-      assert.deepEqual(books, []);
+      expect(books).toEqual([]);
     });
   }
 });
@@ -258,10 +253,10 @@ describe('libraryHandlers.get aggregation', () => {
       },
     ).get(makeRequest(AUTH));
 
-    assert.equal(books.length, 1);
-    assert.equal(books[0]?.readCount, 2);
-    assert.deepEqual(books[0]?.uniqueTagIds.sort(), ['tag-1', 'tag-2']);
-    assert.deepEqual(books[0]?.readers, [
+    expect(books.length).toBe(1);
+    expect(books[0]?.readCount).toBe(2);
+    expect(books[0]?.uniqueTagIds.sort()).toEqual(['tag-1', 'tag-2']);
+    expect(books[0]?.readers).toEqual([
       {
         userId: AUTH.uid,
         name: `name-${AUTH.uid}`,
@@ -305,8 +300,8 @@ describe('libraryHandlers.get aggregation', () => {
       },
     ).get(makeRequest(AUTH));
 
-    assert.deepEqual(books[0]?.uniqueTagIds, ['tag-1']);
-    assert.deepEqual(books[0]?.readers[0]?.tagIds, ['tag-1']);
+    expect(books[0]?.uniqueTagIds).toEqual(['tag-1']);
+    expect(books[0]?.readers[0]?.tagIds).toEqual(['tag-1']);
   });
 
   test('sorts by title', async () => {
@@ -337,10 +332,10 @@ describe('libraryHandlers.get aggregation', () => {
       },
     ).get(makeRequest(AUTH));
 
-    assert.deepEqual(
-      books.map((entry) => entry.book.title),
-      ['Anathem', 'Piranesi'],
-    );
+    expect(books.map((entry) => entry.book.title)).toEqual([
+      'Anathem',
+      'Piranesi',
+    ]);
   });
 
   test('returns the nested book, with no metadata', async () => {
@@ -356,7 +351,7 @@ describe('libraryHandlers.get aggregation', () => {
       },
     ).get(makeRequest(AUTH));
 
-    assert.deepEqual(books[0]?.book, {
+    expect(books[0]?.book).toEqual({
       id: PIRANESI,
       title: 'Piranesi',
       author: 'Someone',
@@ -380,11 +375,11 @@ describe('libraryHandlers.get aggregation', () => {
         ).get(makeRequest(AUTH)),
     );
 
-    assert.equal(error.details.userId, OTHER);
+    expect(error.details.userId).toBe(OTHER);
   });
 
   test('logs the missing book ids and rethrows', async () => {
-    await assert.rejects(
+    await expect(
       handlers(
         {
           listByChallenge: () =>
@@ -393,6 +388,7 @@ describe('libraryHandlers.get aggregation', () => {
         { ...asMember, listMembers: () => Promise.resolve([makeMember()]) },
         { getByIds: () => Promise.resolve(new Map()) },
       ).get(makeRequest(AUTH)),
+    ).rejects.toSatisfy(
       (error: unknown) =>
         error instanceof MissingBookError && error.bookIds[0] === PIRANESI,
     );

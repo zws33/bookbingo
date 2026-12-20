@@ -1,11 +1,10 @@
-import { test, describe } from 'vitest';
-import assert from 'node:assert/strict';
+import { test, describe, expect } from 'vitest';
 import { Engines, parseEngine, scoringEngine } from './scoringEngines.js';
 
 describe('parseEngine', () => {
   test('accepts every registered name', () => {
     for (const engine of Engines) {
-      assert.equal(parseEngine(engine), engine);
+      expect(parseEngine(engine)).toBe(engine);
     }
   });
 
@@ -20,7 +19,7 @@ describe('parseEngine', () => {
       0,
       {},
     ]) {
-      assert.equal(parseEngine(value), undefined);
+      expect(parseEngine(value)).toBeUndefined();
     }
   });
 });
@@ -28,7 +27,7 @@ describe('parseEngine', () => {
 describe('scoringEngine', () => {
   test('builds every registered engine', () => {
     for (const engine of Engines) {
-      assert.equal(typeof scoringEngine(25, engine), 'function');
+      expect(typeof scoringEngine(25, engine)).toBe('function');
     }
   });
 });

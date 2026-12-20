@@ -1,5 +1,4 @@
-import { test, describe } from 'vitest';
-import assert from 'node:assert';
+import { test, describe, expect } from 'vitest';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import {
   CHALLENGE_GONE,
@@ -124,13 +123,11 @@ async function rejectsWith(
     () => undefined,
     (thrown: unknown) => thrown,
   );
-  assert.ok(
-    error instanceof DomainError,
-    `expected a DomainError, got ${String(error)}`,
+  expect(error, `expected a DomainError, got ${String(error)}`).toBeInstanceOf(
+    DomainError,
   );
-  assert.equal(error.kind, kind);
-  assert.equal(error.message, message);
-  return error;
+  expect(error).toMatchObject({ kind, message });
+  return error as DomainError;
 }
 
 /**
@@ -178,17 +175,15 @@ const METHODS = [
 for (const { name, action, data, call } of METHODS) {
   describe(`tagHandlers.${name} access`, () => {
     test('requires a signed-in caller', async () => {
-      await assert.rejects(
+      await expect(
         call(handlers(), makeRequest(undefined, data)),
-        new RegExp(`Must be signed in to ${action}\\.`),
-      );
+      ).rejects.toThrow(new RegExp(`Must be signed in to ${action}\\.`));
     });
 
     test('rejects a missing challenge id', async () => {
-      await assert.rejects(
+      await expect(
         call(handlers(), makeRequest(AUTH, { ...data, challengeId: '' })),
-        /Too small: expected string to have >=1 characters/,
-      );
+      ).rejects.toThrow(/Too small: expected string to have >=1 characters/);
     });
 
     test('tells a non-member the challenge does not exist', async () => {
@@ -224,15 +219,14 @@ describe('tagHandlers write permissions', () => {
       const error = await rejectsWith('forbidden', DENIED, () =>
         call(handlers({}, asRole('member')), makeRequest(AUTH, data)),
       );
-      assert.equal(error.details.role, 'member');
+      expect(error.details.role).toBe('member');
     });
 
     test(`${name} names the permission it wanted`, async () => {
       const error = await rejectsWith('forbidden', DENIED, () =>
         call(handlers({}, asRole('member')), makeRequest(AUTH, data)),
       );
-      assert.equal(
-        error.details.permission,
+      expect(error.details.permission).toBe(
         name === 'remove' ? 'tag.delete' : 'tag.write',
       );
     });
@@ -254,7 +248,7 @@ describe('tagHandlers write permissions', () => {
         const error = await rejectsWith('conflict', VOCABULARY_LOCKED, () =>
           call(handlers({}, asRole('admin', status)), makeRequest(AUTH, data)),
         );
-        assert.equal(error.details.status, status);
+        expect(error.details.status).toBe(status);
       });
     }
   }
@@ -271,7 +265,7 @@ describe('tagHandlers.list', () => {
         { getMembership: membershipOf(makeMembership(role)) },
       ).list(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
 
-      assert.deepEqual(result, { tags: [{ id: TAG_ID, label: 'Mystery' }] });
+      expect(result).toEqual({ tags: [{ id: TAG_ID, label: 'Mystery' }] });
     });
   }
 
@@ -281,30 +275,28 @@ describe('tagHandlers.list', () => {
       { getMembership: membershipOf(makeMembership('member')) },
     ).list(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
 
-    assert.deepEqual(result, { tags: [] });
+    expect(result).toEqual({ tags: [] });
   });
 });
 
 describe('tagHandlers.create', () => {
   test('rejects a blank label', async () => {
-    await assert.rejects(
+    await expect(
       handlers().create(
         makeRequest(AUTH, { challengeId: CHALLENGE_ID, label: '   ' }),
       ),
-      /Too small: expected string to have >=1 characters/,
-    );
+    ).rejects.toThrow(/Too small: expected string to have >=1 characters/);
   });
 
   test('rejects a label over 100 characters', async () => {
-    await assert.rejects(
+    await expect(
       handlers().create(
         makeRequest(AUTH, {
           challengeId: CHALLENGE_ID,
           label: 'x'.repeat(101),
         }),
       ),
-      /Too big: expected string to have <=100 characters/,
-    );
+    ).rejects.toThrow(/Too big: expected string to have <=100 characters/);
   });
 
   for (const role of ['owner', 'admin'] as const) {
@@ -322,8 +314,8 @@ describe('tagHandlers.create', () => {
         makeRequest(AUTH, { challengeId: CHALLENGE_ID, label: '  Mystery  ' }),
       );
 
-      assert.deepEqual(result, { tagId: TAG_ID });
-      assert.deepEqual(calls, [[CHALLENGE_ID, 'Mystery']]);
+      expect(result).toEqual({ tagId: TAG_ID });
+      expect(calls).toEqual([[CHALLENGE_ID, 'Mystery']]);
     });
   }
 
@@ -355,33 +347,29 @@ describe('tagHandlers.setTags', () => {
     makeRequest(AUTH, { challengeId: CHALLENGE_ID, labels });
 
   test('rejects a vocabulary of one tag', async () => {
-    await assert.rejects(
-      handlers().setTags(request(['Mystery'])),
+    await expect(handlers().setTags(request(['Mystery']))).rejects.toThrow(
       /A challenge needs at least 2 tags\./,
     );
   });
 
   test('rejects a vocabulary past the cap', async () => {
-    await assert.rejects(
+    await expect(
       handlers().setTags(
         request(Array.from({ length: 201 }, (_u, i) => `Tag ${i}`)),
       ),
-      /A challenge holds at most 200 tags\./,
-    );
+    ).rejects.toThrow(/A challenge holds at most 200 tags\./);
   });
 
   test('names the label that repeats, rather than the constraint', async () => {
-    await assert.rejects(
+    await expect(
       handlers().setTags(request(['Mystery', 'Debut', 'MYSTERY'])),
-      /"MYSTERY" is listed twice/,
-    );
+    ).rejects.toThrow(/"MYSTERY" is listed twice/);
   });
 
   test('rejects a blank label', async () => {
-    await assert.rejects(
+    await expect(
       handlers().setTags(request(['Mystery', '   '])),
-      /Too small: expected string to have >=1 characters/,
-    );
+    ).rejects.toThrow(/Too small: expected string to have >=1 characters/);
   });
 
   for (const role of ['owner', 'admin'] as const) {
@@ -400,8 +388,8 @@ describe('tagHandlers.setTags', () => {
         asRole(role),
       ).setTags(request(['  Mystery  ', 'Debut']));
 
-      assert.deepEqual(calls, [[CHALLENGE_ID, ['Mystery', 'Debut']]]);
-      assert.deepEqual(result, {
+      expect(calls).toEqual([[CHALLENGE_ID, ['Mystery', 'Debut']]]);
+      expect(result).toEqual({
         tags: [
           { id: 'tag-1', label: 'Debut' },
           { id: 'tag-2', label: 'Mystery' },
@@ -444,7 +432,7 @@ describe('tagHandlers.update', () => {
       }),
     );
 
-    assert.deepEqual(calls, [[CHALLENGE_ID, TAG_ID, 'Thriller']]);
+    expect(calls).toEqual([[CHALLENGE_ID, TAG_ID, 'Thriller']]);
   });
 
   test('forwards an unknown tag as not-found', async () => {
@@ -481,7 +469,7 @@ describe('tagHandlers.remove', () => {
       asRole('admin'),
     ).remove(makeRequest(AUTH, { challengeId: CHALLENGE_ID, tagId: TAG_ID }));
 
-    assert.deepEqual(calls, [[CHALLENGE_ID, TAG_ID]]);
+    expect(calls).toEqual([[CHALLENGE_ID, TAG_ID]]);
   });
 
   test('forwards a tag with readings as a conflict', async () => {

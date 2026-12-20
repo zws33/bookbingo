@@ -1,5 +1,4 @@
-import { test, describe, beforeAll, afterAll } from 'vitest';
-import assert from 'node:assert/strict';
+import { test, describe, beforeAll, afterAll, expect } from 'vitest';
 import { connectTestDatabase, type TestDatabase } from '../testing/db.js';
 
 const APP_ROLE = 'bookbingo_app';
@@ -31,7 +30,7 @@ describe('bookbingo_app privileges', () => {
       [WRITES, APP_ROLE],
     );
 
-    assert.deepEqual(rows, []);
+    expect(rows).toStrictEqual([]);
   });
 
   test('never truncates', async () => {
@@ -44,7 +43,7 @@ describe('bookbingo_app privileges', () => {
       [APP_ROLE],
     );
 
-    assert.deepEqual(rows, []);
+    expect(rows).toStrictEqual([]);
   });
 
   test('cannot reach dbmate bookkeeping', async () => {
@@ -54,7 +53,7 @@ describe('bookbingo_app privileges', () => {
       [APP_ROLE],
     );
 
-    assert.equal(rows[0]?.reachable, false);
+    expect(rows[0]?.reachable).toBe(false);
   });
 
   test('creates nothing', async () => {
@@ -64,6 +63,6 @@ describe('bookbingo_app privileges', () => {
       [APP_ROLE],
     );
 
-    assert.deepEqual(rows[0], { create: false, usage: true });
+    expect(rows[0]).toStrictEqual({ create: false, usage: true });
   });
 });

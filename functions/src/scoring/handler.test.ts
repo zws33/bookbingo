@@ -1,5 +1,4 @@
-import { test, describe } from 'vitest';
-import assert from 'node:assert';
+import { test, describe, expect } from 'vitest';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import {
   CHALLENGE_GONE,
@@ -168,12 +167,10 @@ async function rejectsWith(
     () => undefined,
     (thrown: unknown) => thrown,
   );
-  assert.ok(
-    error instanceof DomainError,
-    `expected a DomainError, got ${String(error)}`,
+  expect(error, `expected a DomainError, got ${String(error)}`).toBeInstanceOf(
+    DomainError,
   );
-  assert.equal(error.kind, kind);
-  assert.equal(error.message, message);
+  expect(error).toMatchObject({ kind, message });
 }
 
 const readingsOf = (readings: Reading[]) => ({
@@ -182,24 +179,21 @@ const readingsOf = (readings: Reading[]) => ({
 
 describe('scoringHandlers.get access', () => {
   test('requires a signed-in caller', async () => {
-    await assert.rejects(
-      handlers().get(makeRequest(undefined, DATA)),
+    await expect(handlers().get(makeRequest(undefined, DATA))).rejects.toThrow(
       /Must be signed in to load a score\./,
     );
   });
 
   test('rejects a missing challenge id', async () => {
-    await assert.rejects(
+    await expect(
       handlers().get(makeRequest(AUTH, { ...DATA, challengeId: '' })),
-      /Too small: expected string to have >=1 characters/,
-    );
+    ).rejects.toThrow(/Too small: expected string to have >=1 characters/);
   });
 
   test('rejects a missing user id', async () => {
-    await assert.rejects(
+    await expect(
       handlers().get(makeRequest(AUTH, { challengeId: CHALLENGE_ID })),
-      /Invalid input/,
-    );
+    ).rejects.toThrow(/Invalid input/);
   });
 
   test('tells a non-member the challenge does not exist', async () => {
@@ -255,15 +249,15 @@ describe('scoringHandlers.get', () => {
       { getMembership: membershipOf(makeMembership('member')) },
     ).get(makeRequest(AUTH, DATA));
 
-    assert.deepEqual(result.tileCounts, {
+    expect(result.tileCounts).toEqual({
       'tag-1': 2,
       'tag-2': 1,
       'tag-3': 1,
     });
-    assert.equal(result.varietyPoints, 3);
-    assert.equal(result.totalBooks, 3);
-    assert.ok(result.volumePoints > 0);
-    assert.equal(result.score, result.varietyPoints + result.volumePoints);
+    expect(result.varietyPoints).toBe(3);
+    expect(result.totalBooks).toBe(3);
+    expect(result.volumePoints).toBeGreaterThan(0);
+    expect(result.score).toBe(result.varietyPoints + result.volumePoints);
   });
 
   test('returns zeros for a member with no readings', async () => {
@@ -271,7 +265,7 @@ describe('scoringHandlers.get', () => {
       getMembership: membershipOf(makeMembership('member')),
     }).get(makeRequest(AUTH, DATA));
 
-    assert.deepEqual(result, {
+    expect(result).toEqual({
       score: 0,
       varietyPoints: 0,
       volumePoints: 0,
@@ -291,7 +285,7 @@ describe('scoringHandlers.get', () => {
       },
     ).get(makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: OTHER }));
 
-    assert.equal(result.score, 1);
+    expect(result.score).toBe(1);
   });
 
   test('skips a reading with nothing selected for scoring', async () => {
@@ -307,8 +301,8 @@ describe('scoringHandlers.get', () => {
       { getMembership: membershipOf(makeMembership('member')) },
     ).get(makeRequest(AUTH, DATA));
 
-    assert.equal(result.totalBooks, 1);
-    assert.deepEqual(result.tileCounts, { 'tag-1': 1 });
+    expect(result.totalBooks).toBe(1);
+    expect(result.tileCounts).toEqual({ 'tag-1': 1 });
   });
 
   test('decays against the challenge vocabulary, not the catalog', async () => {
@@ -336,8 +330,8 @@ describe('scoringHandlers.get', () => {
 
     // Two tiles is full coverage of a two-tag vocabulary and almost none of a
     // 25-tag one, so the repeat is worth more in the narrow challenge.
-    assert.ok(narrow.volumePoints > wide.volumePoints);
-    assert.equal(narrow.varietyPoints, wide.varietyPoints);
+    expect(narrow.volumePoints).toBeGreaterThan(wide.volumePoints);
+    expect(narrow.varietyPoints).toBe(wide.varietyPoints);
   });
 
   test('resolves the engine once per call', async () => {
@@ -349,6 +343,6 @@ describe('scoringHandlers.get', () => {
       config.repo,
     ).get(makeRequest(AUTH, DATA));
 
-    assert.deepEqual(config.calls, [CHALLENGE_ID]);
+    expect(config.calls).toEqual([CHALLENGE_ID]);
   });
 });
