@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { describe, test } from 'vitest';
 import { strict as assert } from 'node:assert';
 import { Engines } from '../domain/scoringEngines.js';
 import { scoreCalculator } from './scoreCalculator.js';
@@ -11,8 +11,8 @@ const readings = (counts: number[]) =>
     })),
   );
 
-test('scoreCalculator', async (t) => {
-  await t.test('takes N from the challenge, not from the catalog', () => {
+describe('scoreCalculator', () => {
+  test('takes N from the challenge, not from the catalog', () => {
     const same = readings([4, 1, 1]);
     const narrow = scoreCalculator('SHIFTED_HARMONIC', 3);
     const wide = scoreCalculator('SHIFTED_HARMONIC', 40);
@@ -22,7 +22,7 @@ test('scoreCalculator', async (t) => {
     assert.ok(narrow(same).score > wide(same).score);
   });
 
-  await t.test('scores every input list independently', () => {
+  test('scores every input list independently', () => {
     const first = readings([1, 1]);
     const second = readings([3]);
     const firstFromFreshEngine = scoreCalculator('SHIFTED_HARMONIC', 25)(first);
@@ -34,13 +34,13 @@ test('scoreCalculator', async (t) => {
     assert.deepEqual(scoreOf(first), firstFromFreshEngine);
   });
 
-  await t.test('scores a challenge with no tags at all', () => {
+  test('scores a challenge with no tags at all', () => {
     // A draft challenge before its vocabulary exists: N = 0, and no reading can
     // reference a tag that is not there, so there is nothing to score.
     assert.equal(scoreCalculator('SHIFTED_HARMONIC', 0)([]).score, 0);
   });
 
-  await t.test('every engine scores an empty list as zero', () => {
+  test('every engine scores an empty list as zero', () => {
     for (const engine of Engines) {
       assert.deepEqual(scoreCalculator(engine, 25)([]), {
         score: 0,
@@ -52,7 +52,7 @@ test('scoreCalculator', async (t) => {
     }
   });
 
-  await t.test('every engine counts books and tags the same way', () => {
+  test('every engine counts books and tags the same way', () => {
     for (const engine of Engines) {
       const dto = scoreCalculator(engine, 25)(readings([2, 1]));
       assert.deepEqual(dto.tileCounts, { t0: 2, t1: 1 });

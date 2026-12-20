@@ -1,4 +1,4 @@
-import { test, describe, before, beforeEach, after } from 'node:test';
+import { test, describe, beforeAll, beforeEach, afterAll } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -71,11 +71,11 @@ describe('backfill_tbr_into_readings', () => {
   let testDb: TestDatabase;
   let db: Db;
 
-  before(async () => {
+  beforeAll(async () => {
     testDb = await connectTestDatabase();
     db = testDb.db;
   });
-  after(() => testDb.close());
+  afterAll(() => testDb.close());
   beforeEach(() => testDb.reset());
 
   async function seedChallengeWithMember(): Promise<Fixture> {

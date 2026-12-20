@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { describe, test } from 'vitest';
 import { strict as assert } from 'node:assert';
 import type { ScoringInput } from '@bookbingo/lib-types';
 import { DomainError } from '../common/errors.js';
@@ -58,8 +58,8 @@ function bump(counts: number[], tags: number[]): number[] {
   return next;
 }
 
-test('shiftedHarmonic', async (t) => {
-  await t.test('scores an empty reading list as zero', () => {
+describe('shiftedHarmonic', () => {
+  test('scores an empty reading list as zero', () => {
     const b = shiftedHarmonic(N)([]);
     assert.equal(b.score, 0);
     assert.equal(b.varietyPoints, 0);
@@ -68,19 +68,19 @@ test('shiftedHarmonic', async (t) => {
     assert.equal(b.tagCounts.size, 0);
   });
 
-  await t.test('counts a book that claims no tag, and scores it zero', () => {
+  test('counts a book that claims no tag, and scores it zero', () => {
     const b = shiftedHarmonic(N)([{ tags: [], isFreebie: false }]);
     assert.equal(b.totalBooks, 1);
     assert.equal(b.score, 0);
   });
 
-  await t.test('a freebie scores as the single-tag books it claims', () => {
+  test('a freebie scores as the single-tag books it claims', () => {
     const engine = shiftedHarmonic(N);
     const freebie = engine([{ tags: ['t0', 't1', 't2'], isFreebie: true }]);
     assert.equal(freebie.score, engine(state([1, 1, 1])).score);
   });
 
-  await t.test('counts every tag a book claims', () => {
+  test('counts every tag a book claims', () => {
     const b = shiftedHarmonic(N)([
       { tags: ['a', 'b'], isFreebie: false },
       { tags: ['b', 'c'], isFreebie: false },
@@ -92,8 +92,8 @@ test('shiftedHarmonic', async (t) => {
     assert.equal(b.totalBooks, 2);
   });
 
-  await t.test('calibration', async (t) => {
-    await t.test('rho(2) is exactly y, at every coverage', () => {
+  describe('calibration', () => {
+    test('rho(2) is exactly y, at every coverage', () => {
       // (y * shift) / shift with shift = 2: both steps are exact in binary.
       for (const k of [1, 2, 5, 30, N]) {
         const b = shiftedHarmonic(N)(atCoverage(k, 2));
@@ -101,7 +101,7 @@ test('shiftedHarmonic', async (t) => {
       }
     });
 
-    await t.test('rho(shift + 2) is half of rho(2)', () => {
+    test('rho(shift + 2) is half of rho(2)', () => {
       const engine = shiftedHarmonic(N);
       for (const k of [1, 5, 30, N]) {
         const y = expectedY(k, N);
@@ -112,7 +112,7 @@ test('shiftedHarmonic', async (t) => {
       }
     });
 
-    await t.test('the 30-tag reader hits the agreed targets', () => {
+    test('the 30-tag reader hits the agreed targets', () => {
       const engine = shiftedHarmonic(N);
       const expected = [0.631, 0.421, 0.316, 0.253];
       expected.forEach((want, index) => {
@@ -124,7 +124,7 @@ test('shiftedHarmonic', async (t) => {
       });
     });
 
-    await t.test('the ratios between repeats do not move with coverage', () => {
+    test('the ratios between repeats do not move with coverage', () => {
       // rho(j) = y*a/(j-2+a), so rho(3)/rho(2) = a/(1+a) whatever y is.
       const engine = shiftedHarmonic(N);
       for (const k of [1, 5, 30, N]) {
@@ -136,7 +136,7 @@ test('shiftedHarmonic', async (t) => {
       }
     });
 
-    await t.test('one tag of depth d sums to 2y(H(d) - 1)', () => {
+    test('one tag of depth d sums to 2y(H(d) - 1)', () => {
       const engine = shiftedHarmonic(N);
       for (const depth of [2, 5, 31, 200]) {
         const b = engine(atCoverage(1, depth));
@@ -148,7 +148,7 @@ test('shiftedHarmonic', async (t) => {
       }
     });
 
-    await t.test('no ceiling: volume keeps growing with depth', () => {
+    test('no ceiling: volume keeps growing with depth', () => {
       // A power-law rho(j) = 1/j^p converges at p > 1 however deep the tag
       // goes. The harmonic tail is what removes that ceiling.
       const engine = shiftedHarmonic(N);
@@ -158,7 +158,7 @@ test('shiftedHarmonic', async (t) => {
       assert.ok(deep > 9, `got ${deep}`);
     });
 
-    await t.test('coverage beats depth at every scale', () => {
+    test('coverage beats depth at every scale', () => {
       // Volume is logarithmic in depth, variety linear in coverage, so a
       // single tag read 1000 deep stays behind 30 tags touched once.
       const engine = shiftedHarmonic(N);
@@ -168,7 +168,7 @@ test('shiftedHarmonic', async (t) => {
     });
   });
 
-  await t.test('I1 — every book strictly increases the score', () => {
+  test('I1 — every book strictly increases the score', () => {
     const engine = shiftedHarmonic(25);
     let smallest = Infinity;
 
@@ -201,7 +201,7 @@ test('shiftedHarmonic', async (t) => {
     assert.ok(smallest > 0, `smallest score change was ${smallest}`);
   });
 
-  await t.test('I2 — repeats pay less each time, and never zero', () => {
+  test('I2 — repeats pay less each time, and never zero', () => {
     const engine = shiftedHarmonic(N);
     for (const k of [1, 2, 5, 30, N]) {
       let previous = Infinity;
@@ -214,7 +214,7 @@ test('shiftedHarmonic', async (t) => {
     }
   });
 
-  await t.test('I3 — broader coverage decays slower', () => {
+  test('I3 — broader coverage decays slower', () => {
     const engine = shiftedHarmonic(N);
     for (let j = 2; j <= 6; j++) {
       for (let k = 2; k <= N; k++) {
@@ -226,7 +226,7 @@ test('shiftedHarmonic', async (t) => {
     }
   });
 
-  await t.test('a one-tag vocabulary scores off y_min', () => {
+  test('a one-tag vocabulary scores off y_min', () => {
     const single = shiftedHarmonic(1);
     const wide = shiftedHarmonic(N);
     const b = single(state([4]));
@@ -235,7 +235,7 @@ test('shiftedHarmonic', async (t) => {
     assert.equal(b.volumePoints, wide(atCoverage(1, 4)).volumePoints);
   });
 
-  await t.test('rejects parameters the invariants rule out', () => {
+  test('rejects parameters the invariants rule out', () => {
     for (const [yMin, yMax, shift] of [
       [0.2, 1, 2],
       [0.2, 1.4, 2],
@@ -257,7 +257,7 @@ test('shiftedHarmonic', async (t) => {
     }
   });
 
-  await t.test('accepts the parameter space the curve is defined on', () => {
+  test('accepts the parameter space the curve is defined on', () => {
     // shift >= 1 is a preference, not an invariant, so a fractional shift and
     // a flat ramp both have to pass.
     requireParamsInBounds(0.45, 0.75, 2);

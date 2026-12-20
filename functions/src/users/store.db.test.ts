@@ -1,4 +1,4 @@
-import { test, describe, before, beforeEach, after } from 'node:test';
+import { test, describe, beforeAll, beforeEach, afterAll } from 'vitest';
 import assert from 'node:assert/strict';
 import { connectTestDatabase, type TestDatabase } from '../testing/db.js';
 import { seedBook, seedUser } from '../testing/factories.js';
@@ -7,11 +7,11 @@ import { userProfileRepository } from './store.js';
 describe('userProfileRepository', () => {
   let testDb: TestDatabase;
 
-  before(async () => {
+  beforeAll(async () => {
     testDb = await connectTestDatabase();
   });
   beforeEach(() => testDb.reset());
-  after(() => testDb.close());
+  afterAll(() => testDb.close());
 
   const repository = () => userProfileRepository(testDb.db);
 

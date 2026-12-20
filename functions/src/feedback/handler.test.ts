@@ -1,4 +1,4 @@
-import { describe, it, mock, beforeEach, afterEach } from 'node:test';
+import { describe, it, vi, beforeEach, afterEach } from 'vitest';
 import assert from 'node:assert/strict';
 import { submitFeedbackHandler, GITHUB_API_URL } from './handler.js';
 import { TITLE_MAX_LENGTH, DESCRIPTION_MAX_LENGTH } from './schema.js';
@@ -13,7 +13,7 @@ function makeRequest(auth: MockAuth, data: unknown) {
 }
 
 function makeFetchOk(issueUrl: string, issueNumber: number) {
-  return mock.fn((_url: string, _init: { body?: string }) =>
+  return vi.fn((_url: string, _init: { body?: string }) =>
     Promise.resolve({
       ok: true,
       json: () => Promise.resolve({ html_url: issueUrl, number: issueNumber }),
@@ -23,7 +23,7 @@ function makeFetchOk(issueUrl: string, issueNumber: number) {
 }
 
 function makeFetchFail(status: number, body: string) {
-  return mock.fn(() =>
+  return vi.fn(() =>
     Promise.resolve({
       ok: false,
       status,
@@ -207,7 +207,7 @@ describe('submitFeedbackHandler', () => {
         TEST_DEPS,
       );
 
-      const [, init] = fetchMock.mock.calls[0]!.arguments;
+      const [, init] = fetchMock.mock.calls[0]!;
       const body = JSON.parse(init.body!) as {
         labels: string[];
       };
@@ -227,7 +227,7 @@ describe('submitFeedbackHandler', () => {
         TEST_DEPS,
       );
 
-      const [, init] = fetchMock.mock.calls[0]!.arguments;
+      const [, init] = fetchMock.mock.calls[0]!;
       const body = JSON.parse(init.body!) as {
         labels: string[];
       };
@@ -247,7 +247,7 @@ describe('submitFeedbackHandler', () => {
         TEST_DEPS,
       );
 
-      const [, init] = fetchMock.mock.calls[0]!.arguments;
+      const [, init] = fetchMock.mock.calls[0]!;
       const body = JSON.parse(init.body!) as {
         title: string;
         body: string;
@@ -280,7 +280,7 @@ describe('submitFeedbackHandler', () => {
     });
 
     it('throws when the GitHub response is missing required fields', async () => {
-      globalThis.fetch = mock.fn(() =>
+      globalThis.fetch = vi.fn(() =>
         Promise.resolve({
           ok: true,
           json: () => Promise.resolve({ number: 'not-a-number' }),

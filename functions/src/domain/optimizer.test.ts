@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { describe, test } from 'vitest';
 import { strict as assert } from 'node:assert';
 import type { ScoringInput } from '@bookbingo/lib-types';
 import { DomainError } from '../common/errors.js';
@@ -265,11 +265,11 @@ function toInputs(assignment: Assignment, tagCap: number): ScoringInput[] {
   }));
 }
 
-function describe(instance: Instance): string {
+function formatInstance(instance: Instance): string {
   return JSON.stringify(instance);
 }
 
-test('tag planners', async (t) => {
+describe('tag planners', () => {
   for (const [name, planner] of planners) {
     const plan = (
       candidates: readonly string[][],
@@ -277,15 +277,15 @@ test('tag planners', async (t) => {
       tagCap: number,
     ) => planWith(planner, candidates, tagsCount, tagCap);
 
-    await t.test(`${name} keeps the shared contract`, async (t) => {
-      await t.test('plans nothing for no readings', () => {
+    describe(`${name} keeps the shared contract`, () => {
+      test('plans nothing for no readings', () => {
         const result = plan([], 25, 3);
         assert.equal(result.size, 0);
         assert.equal(freebieIdIn(result, 3), null);
         assert.equal(scoreOf(result, 25), 0);
       });
 
-      await t.test('leaves a reading with no candidate tags unassigned', () => {
+      test('leaves a reading with no candidate tags unassigned', () => {
         const result = plan([[], ['a']], 2, 3);
         assert.deepEqual(
           result,
@@ -297,16 +297,13 @@ test('tag planners', async (t) => {
         assert.equal(scoreOf(result, 2), 1);
       });
 
-      await t.test(
-        'fills every slot, and spends no exemption it cannot use',
-        () => {
-          const result = plan([['a', 'b', 'c']], 3, 3);
-          assert.deepEqual(result, new Map([['r0', ['a', 'b', 'c']]]));
-          assert.equal(freebieIdIn(result, 3), null);
-        },
-      );
+      test('fills every slot, and spends no exemption it cannot use', () => {
+        const result = plan([['a', 'b', 'c']], 3, 3);
+        assert.deepEqual(result, new Map([['r0', ['a', 'b', 'c']]]));
+        assert.equal(freebieIdIn(result, 3), null);
+      });
 
-      await t.test('holds a reading to the cap when another is exempt', () => {
+      test('holds a reading to the cap when another is exempt', () => {
         // Both pools overflow the cap; the exemption is worth more on the wider.
         const result = plan(
           [
@@ -321,7 +318,7 @@ test('tag planners', async (t) => {
         assert.equal(result.get('r1')?.length, 5);
       });
 
-      await t.test('spends the exemption to reach the whole board', () => {
+      test('spends the exemption to reach the whole board', () => {
         // Cap 1 would score 1. The exemption claims all four tags for 4 points.
         const result = plan([['a', 'b', 'c', 'd']], 4, 1);
         assert.equal(freebieIdIn(result, 1), 'r0');
@@ -329,20 +326,17 @@ test('tag planners', async (t) => {
         assert.equal(scoreOf(result, 4), 4);
       });
 
-      await t.test('covers a tag a greedy would strand', () => {
+      test('covers a tag a greedy would strand', () => {
         // Taking `a` for the wider pool leaves the narrow one nothing to claim.
         assert.equal(countTags(plan([['a'], ['a', 'b']], 2, 1)).size, 2);
       });
 
-      await t.test(
-        'prefers an uncovered tag over deepening a covered one',
-        () => {
-          const result = plan([['a'], ['a', 'b'], ['a', 'b', 'c']], 3, 1);
-          assert.equal(countTags(result).size, 3);
-        },
-      );
+      test('prefers an uncovered tag over deepening a covered one', () => {
+        const result = plan([['a'], ['a', 'b'], ['a', 'b', 'c']], 3, 1);
+        assert.equal(countTags(result).size, 3);
+      });
 
-      await t.test('spreads repeats rather than stacking one tag', () => {
+      test('spreads repeats rather than stacking one tag', () => {
         // Eight books over three tags — five capped readings plus the
         // exemption's three — land on 3/3/2, not 6/1/1.
         const pools = Array.from({ length: 6 }, () => ['a', 'b', 'c']);
@@ -352,7 +346,7 @@ test('tag planners', async (t) => {
         );
       });
 
-      await t.test('moves a book off a tag a constrained reading needs', () => {
+      test('moves a book off a tag a constrained reading needs', () => {
         // The matching can hand t1 to the first reading, which forces the third
         // (pool {t1} only) to duplicate it for depths 1/3/1. 2/2/1 scores more.
         const result = plan([['t0', 't1'], ['t0', 't1', 't2'], ['t1']], 3, 1);
@@ -362,7 +356,7 @@ test('tag planners', async (t) => {
         );
       });
 
-      await t.test('rejects arguments the model rules out', () => {
+      test('rejects arguments the model rules out', () => {
         const corrupt = (error: unknown) =>
           error instanceof DomainError && error.kind === 'corrupt';
 
@@ -373,7 +367,7 @@ test('tag planners', async (t) => {
         assert.throws(() => plan([['a', 'b', 'c']], 2, 3), corrupt);
       });
 
-      await t.test('agrees with the engine on the score', () => {
+      test('agrees with the engine on the score', () => {
         // Pins `scoreCounts`, which the oracle and the ceiling both read, to
         // the engine that scores a plan in production.
         for (let trial = 0; trial < 600; trial++) {
@@ -389,17 +383,17 @@ test('tag planners', async (t) => {
           const counted = scoreOf(result, instance.tagsCount);
           assert.ok(
             Math.abs(counted - engine) < 1e-12,
-            `suite scored ${counted}, engine scored ${engine} for ${describe(instance)}`,
+            `suite scored ${counted}, engine scored ${engine} for ${formatInstance(instance)}`,
           );
         }
       });
 
-      await t.test('returns an assignment the challenge rules allow', () => {
+      test('returns an assignment the challenge rules allow', () => {
         for (let trial = 0; trial < 600; trial++) {
           const instance = randomInstance(12, 10, 8);
           const { candidates, tagsCount, tagCap } = instance;
           const result = plan(candidates, tagsCount, tagCap);
-          const why = describe(instance);
+          const why = formatInstance(instance);
 
           assert.equal(result.size, candidates.length);
 
@@ -436,7 +430,7 @@ test('tag planners', async (t) => {
         }
       });
 
-      await t.test('never beats the unconstrained ceiling', () => {
+      test('never beats the unconstrained ceiling', () => {
         for (let trial = 0; trial < 600; trial++) {
           const instance = randomInstance(12, 10, 8);
           const result = plan(
@@ -448,14 +442,14 @@ test('tag planners', async (t) => {
           const scored = scoreOf(result, instance.tagsCount);
           assert.ok(
             scored <= bound + 1e-9,
-            `scored ${scored} over a ceiling of ${bound} for ${describe(instance)}`,
+            `scored ${scored} over a ceiling of ${bound} for ${formatInstance(instance)}`,
           );
         }
       });
     });
   }
 
-  await t.test('optimizeTagPlanExactly reaches the exhaustive optimum', () => {
+  test('optimizeTagPlanExactly reaches the exhaustive optimum', () => {
     // Every regime, including the sparse one the heuristic loses points in.
     for (const [trials, generate] of [
       [400, () => randomInstance(5, 3, 4)],
@@ -476,17 +470,19 @@ test('tag planners', async (t) => {
 
         assert.ok(
           gap < 1e-9,
-          `fell ${gap} short of ${exact.score} for ${describe(instance)}`,
+          `fell ${gap} short of ${exact.score} for ${formatInstance(instance)}`,
         );
         assert.ok(
           exact.coveragesAtBest.has(counts.size),
-          `covered ${counts.size} tags, no optimal plan does for ${describe(instance)}`,
+          `covered ${counts.size} tags, no optimal plan does for ${formatInstance(instance)}`,
         );
       }
     }
   });
 
-  await t.test('optimizeTagPlan stays inside its measured gap', (t) => {
+  test('optimizeTagPlan stays inside its measured gap', async ({
+    annotate,
+  }) => {
     // The heuristic is not exact in any regime, so no tier here asserts that it
     // is. 30k instances per tier put the worst gap at 0.25 and the rate at
     // 0.08% for wide pools and 0.66% for sparse ones.
@@ -514,7 +510,7 @@ test('tag planners', async (t) => {
           short += 1;
           if (gap > worst) {
             worst = gap;
-            worstCase = describe(instance);
+            worstCase = formatInstance(instance);
           }
         }
       }
@@ -523,82 +519,75 @@ test('tag planners', async (t) => {
         worst < 1,
         `lost ${worst} points, a whole tag or more, worst at ${worstCase}`,
       );
-      t.diagnostic(
+      await annotate(
         `${label}: ${short} of ${trials} suboptimal, worst gap ${worst}`,
       );
     }
   });
 
-  await t.test(
-    'optimizeTagPlan stalls on a plateau the exact planner crosses',
-    () => {
-      // Shrunk from the sparse regime, and the whole of the heuristic's gap.
-      // Reaching 6.25 needs r1 t7->t6 and then r4 t3->t7; each move alone is
-      // worth exactly zero, so `repairBySwapping` takes neither. Delete this case
-      // if the heuristic ever closes the gap.
-      const candidates = [
-        ['t3', 't5', 't6'],
-        ['t6', 't7'],
-        ['t3'],
-        ['t7'],
-        ['t3', 't7'],
-      ];
-      const instance: Instance = { candidates, tagsCount: 4, tagCap: 1 };
+  test('optimizeTagPlan stalls on a plateau the exact planner crosses', () => {
+    // Shrunk from the sparse regime, and the whole of the heuristic's gap.
+    // Reaching 6.25 needs r1 t7->t6 and then r4 t3->t7; each move alone is
+    // worth exactly zero, so `repairBySwapping` takes neither. Delete this case
+    // if the heuristic ever closes the gap.
+    const candidates = [
+      ['t3', 't5', 't6'],
+      ['t6', 't7'],
+      ['t3'],
+      ['t7'],
+      ['t3', 't7'],
+    ];
+    const instance: Instance = { candidates, tagsCount: 4, tagCap: 1 };
 
-      const heuristic = scoreOf(planFor(candidates, 4, 1), 4);
-      const exact = scoreOf(
-        planWith(optimizeTagPlanExactly, candidates, 4, 1),
-        4,
-      );
+    const heuristic = scoreOf(planFor(candidates, 4, 1), 4);
+    const exact = scoreOf(
+      planWith(optimizeTagPlanExactly, candidates, 4, 1),
+      4,
+    );
 
-      assert.equal(exhaustive(instance).score, 6.25);
-      assert.equal(exact, 6.25);
-      assert.equal(heuristic, 6);
-    },
-  );
+    assert.equal(exhaustive(instance).score, 6.25);
+    assert.equal(exact, 6.25);
+    assert.equal(heuristic, 6);
+  });
 
-  await t.test(
-    'optimizeTagPlan does not lose score when a candidate tag is added',
-    (t) => {
-      // Diagnostic, not a guarantee: phase 2 is a greedy, so a wider pool can
-      // reorder its picks. Recorded to size the effect, never to fail the build.
-      let regressions = 0;
-      let worst = 0;
+  test('optimizeTagPlan does not lose score when a candidate tag is added', async ({
+    annotate,
+  }) => {
+    // Diagnostic, not a guarantee: phase 2 is a greedy, so a wider pool can
+    // reorder its picks. Recorded to size the effect, never to fail the build.
+    let regressions = 0;
+    let worst = 0;
 
-      for (let trial = 0; trial < 2000; trial++) {
-        const instance = randomInstance(12, 8, 6);
-        const { candidates, tagsCount, tagCap } = instance;
-        const before = scoreOf(
-          planFor(candidates, tagsCount, tagCap),
-          tagsCount,
-        );
+    for (let trial = 0; trial < 2000; trial++) {
+      const instance = randomInstance(12, 8, 6);
+      const { candidates, tagsCount, tagCap } = instance;
+      const before = scoreOf(planFor(candidates, tagsCount, tagCap), tagsCount);
 
-        const reading = randomInt(candidates.length);
-        const pool = new Set(candidates[reading]);
-        const missing = Array.from(
-          { length: tagsCount },
-          (_, i) => `t${i}`,
-        ).filter((id) => !pool.has(id));
-        if (missing.length === 0) {
-          continue;
-        }
-
-        const widened = candidates.map((tags, index) =>
-          index === reading
-            ? [...tags, missing[randomInt(missing.length)]!]
-            : tags,
-        );
-        const after = scoreOf(planFor(widened, tagsCount, tagCap), tagsCount);
-
-        if (after < before - 1e-9) {
-          regressions += 1;
-          worst = Math.max(worst, before - after);
-        }
+      const reading = randomInt(candidates.length);
+      const pool = new Set(candidates[reading]);
+      const missing = Array.from(
+        { length: tagsCount },
+        (_, i) => `t${i}`,
+      ).filter((id) => !pool.has(id));
+      if (missing.length === 0) {
+        continue;
       }
 
-      t.diagnostic(
-        `widening a pool lowered the score in ${regressions} of 2000 cases, worst by ${worst}`,
+      const widened = candidates.map((tags, index) =>
+        index === reading
+          ? [...tags, missing[randomInt(missing.length)]!]
+          : tags,
       );
-    },
-  );
+      const after = scoreOf(planFor(widened, tagsCount, tagCap), tagsCount);
+
+      if (after < before - 1e-9) {
+        regressions += 1;
+        worst = Math.max(worst, before - after);
+      }
+    }
+
+    await annotate(
+      `widening a pool lowered the score in ${regressions} of 2000 cases, worst by ${worst}`,
+    );
+  });
 });

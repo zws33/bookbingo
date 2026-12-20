@@ -1,4 +1,4 @@
-import { test, describe, before, after, beforeEach } from 'node:test';
+import { test, describe, beforeAll, afterAll, beforeEach } from 'vitest';
 import assert from 'node:assert';
 import { OpenLibraryProvider } from './open-library.js';
 import { ProviderError } from '../types.js';
@@ -47,7 +47,7 @@ describe('OpenLibraryProvider', () => {
   let requestedUrls: string[];
   let clock: number;
 
-  before(() => {
+  beforeAll(() => {
     clock = 0;
   });
 
@@ -56,7 +56,7 @@ describe('OpenLibraryProvider', () => {
     clock = 0;
   });
 
-  after(() => {
+  afterAll(() => {
     global.fetch = originalFetch;
   });
 
