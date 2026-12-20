@@ -1,5 +1,4 @@
-import { test, describe } from 'vitest';
-import assert from 'node:assert';
+import { test, describe, expect } from 'vitest';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { MissingBookError } from '../books/errors.js';
 import type { Book, BookRepository } from '../books/store.js';
@@ -249,13 +248,11 @@ async function rejectsWith(
     () => undefined,
     (thrown: unknown) => thrown,
   );
-  assert.ok(
-    error instanceof DomainError,
-    `expected a DomainError, got ${String(error)}`,
+  expect(error, `expected a DomainError, got ${String(error)}`).toBeInstanceOf(
+    DomainError,
   );
-  assert.equal(error.kind, kind);
-  assert.equal(error.message, message);
-  return error;
+  expect(error).toMatchObject({ kind, message });
+  return error as DomainError;
 }
 
 const CREATE = {
@@ -317,17 +314,15 @@ const METHODS = [
 for (const { name, action, data, call } of METHODS) {
   describe(`readingHandlers.${name} access`, () => {
     test('requires a signed-in caller', async () => {
-      await assert.rejects(
+      await expect(
         call(handlers(), makeRequest(undefined, data)),
-        new RegExp(`Must be signed in to ${action}\\.`),
-      );
+      ).rejects.toThrow(new RegExp(`Must be signed in to ${action}\\.`));
     });
 
     test('rejects a missing challenge id', async () => {
-      await assert.rejects(
+      await expect(
         call(handlers(), makeRequest(AUTH, { ...data, challengeId: '' })),
-        /Too small: expected string to have >=1 characters/,
-      );
+      ).rejects.toThrow(/Too small: expected string to have >=1 characters/);
     });
 
     test('tells a non-member the challenge does not exist', async () => {
@@ -366,7 +361,7 @@ describe('readingHandlers write lifecycle', () => {
         const error = await rejectsWith('conflict', READINGS_FROZEN, () =>
           call(handlers({}, asRole('member', status)), makeRequest(AUTH, data)),
         );
-        assert.equal(error.details.status, status);
+        expect(error.details.status).toBe(status);
       });
     }
   }
@@ -380,11 +375,11 @@ describe('readingHandlers.list', () => {
       { getByIds: () => Promise.resolve(new Map([[BOOK_ID, BOOK]])) },
     ).list(makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: AUTH.uid }));
 
-    assert.equal(result.readings.length, 1);
-    assert.deepEqual(result.readings[0]?.book, BOOK);
-    assert.deepEqual(result.readings[0]?.scoringTagIds, ['tag-1']);
-    assert.equal(result.readings[0]?.readAt, '2026-03-01T00:00:00.000Z');
-    assert.equal(result.score.totalBooks, 1);
+    expect(result.readings.length).toBe(1);
+    expect(result.readings[0]?.book).toEqual(BOOK);
+    expect(result.readings[0]?.scoringTagIds).toEqual(['tag-1']);
+    expect(result.readings[0]?.readAt).toBe('2026-03-01T00:00:00.000Z');
+    expect(result.score.totalBooks).toBe(1);
   });
 
   // The eligible set is the member's own working judgment. It belongs to the
@@ -397,10 +392,10 @@ describe('readingHandlers.list', () => {
     ).list(makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: AUTH.uid }));
 
     const reading = result.readings[0];
-    assert.ok(reading);
-    assert.ok(!('eligibleTagIds' in reading));
-    assert.ok(!('commitment' in reading));
-    assert.ok(!('tagBudget' in reading));
+    expect(reading).toBeTruthy();
+    expect(reading).not.toHaveProperty('eligibleTagIds');
+    expect(reading).not.toHaveProperty('commitment');
+    expect(reading).not.toHaveProperty('tagBudget');
   });
 
   test('leaves out a reading that has claimed no tags', async () => {
@@ -420,11 +415,8 @@ describe('readingHandlers.list', () => {
       { getByIds: () => Promise.resolve(new Map([[BOOK_ID, BOOK]])) },
     ).list(makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: AUTH.uid }));
 
-    assert.deepEqual(
-      result.readings.map((reading) => reading.id),
-      ['claimed'],
-    );
-    assert.equal(result.score.totalBooks, 1);
+    expect(result.readings.map((reading) => reading.id)).toEqual(['claimed']);
+    expect(result.score.totalBooks).toBe(1);
   });
 
   test('scores from the scoring tags, so a tag counts as a tile', async () => {
@@ -447,7 +439,7 @@ describe('readingHandlers.list', () => {
       { getByIds: () => Promise.resolve(new Map([[BOOK_ID, BOOK]])) },
     ).list(makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: AUTH.uid }));
 
-    assert.deepEqual(result.score.tileCounts, { 'tag-1': 1, 'tag-2': 1 });
+    expect(result.score.tileCounts).toEqual({ 'tag-1': 1, 'tag-2': 1 });
   });
 
   test("hides a left member's readings from another member", async () => {
@@ -477,11 +469,11 @@ describe('readingHandlers.list', () => {
       },
     ).list(makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: AUTH.uid }));
 
-    assert.deepEqual(calls, [AUTH.uid]);
+    expect(calls).toEqual([AUTH.uid]);
   });
 
   test('logs the missing book ids and rethrows', async () => {
-    await assert.rejects(
+    await expect(
       handlers(
         { list: () => Promise.resolve([makeReading()]) },
         asRole('member'),
@@ -489,6 +481,7 @@ describe('readingHandlers.list', () => {
       ).list(
         makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: AUTH.uid }),
       ),
+    ).rejects.toSatisfy(
       (error: unknown) =>
         error instanceof MissingBookError && error.bookIds[0] === BOOK_ID,
     );
@@ -541,14 +534,8 @@ describe('readingHandlers.leaderboard', () => {
       },
     ).leaderboard(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
 
-    assert.deepEqual(
-      rows.map((row) => row.userId),
-      [AUTHOR, AUTH.uid],
-    );
-    assert.deepEqual(
-      rows.map((row) => row.bookCount),
-      [2, 1],
-    );
+    expect(rows.map((row) => row.userId)).toEqual([AUTHOR, AUTH.uid]);
+    expect(rows.map((row) => row.bookCount)).toEqual([2, 1]);
   });
 
   test('leaves a reading with nothing selected out of bookCount', async () => {
@@ -580,10 +567,7 @@ describe('readingHandlers.leaderboard', () => {
       },
     ).leaderboard(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
 
-    assert.deepEqual(
-      rows.map((row) => row.bookCount),
-      [1],
-    );
+    expect(rows.map((row) => row.bookCount)).toEqual([1]);
   });
 
   test('includes a member with no readings at zero', async () => {
@@ -595,7 +579,7 @@ describe('readingHandlers.leaderboard', () => {
       },
     ).leaderboard(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
 
-    assert.deepEqual(rows, [
+    expect(rows).toEqual([
       {
         userId: AUTH.uid,
         name: `name-${AUTH.uid}`,
@@ -622,7 +606,7 @@ describe('readingHandlers.leaderboard', () => {
       fakeTagRepo(() => calls++),
     ).leaderboard(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
 
-    assert.equal(calls, 1);
+    expect(calls).toBe(1);
   });
 
   test('resolves the engine once, not once per member', async () => {
@@ -642,7 +626,7 @@ describe('readingHandlers.leaderboard', () => {
       config.repo,
     ).leaderboard(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
 
-    assert.deepEqual(config.calls, [CHALLENGE_ID]);
+    expect(config.calls).toEqual([CHALLENGE_ID]);
   });
 
   for (const status of ['left', 'removed'] as const) {
@@ -659,10 +643,7 @@ describe('readingHandlers.leaderboard', () => {
         },
       ).leaderboard(makeRequest(AUTH, { challengeId: CHALLENGE_ID }));
 
-      assert.deepEqual(
-        rows.map((row) => row.userId),
-        [AUTH.uid],
-      );
+      expect(rows.map((row) => row.userId)).toEqual([AUTH.uid]);
     });
   }
 });
@@ -682,8 +663,8 @@ describe('readingHandlers.create', () => {
       makeRequest(AUTH, { ...CREATE, eligibleTagIds: ['tag-1', 'tag-2'] }),
     );
 
-    assert.deepEqual(result, { readingId: READING_ID });
-    assert.deepEqual(calls, [
+    expect(result).toEqual({ readingId: READING_ID });
+    expect(calls).toEqual([
       [
         CHALLENGE_ID,
         AUTH.uid,
@@ -709,7 +690,7 @@ describe('readingHandlers.create', () => {
       makeRequest(AUTH, { ...CREATE, eligibleTagIds: ['tag-1', 'tag-2'] }),
     );
 
-    assert.deepEqual(result, { readingId: READING_ID });
+    expect(result).toEqual({ readingId: READING_ID });
   });
 
   test('rejects a duplicate tag', async () => {
@@ -738,7 +719,7 @@ describe('readingHandlers.create', () => {
       }),
     );
 
-    assert.deepEqual(result, { readingId: READING_ID });
+    expect(result).toEqual({ readingId: READING_ID });
   });
 
   test('forwards a second freebie as a conflict', async () => {
@@ -815,7 +796,7 @@ describe('readingHandlers tag-edit rank rules', () => {
           await run();
         } else {
           const error = await rejectsWith('forbidden', DENIED, run);
-          assert.equal(error.details.permission, 'reading.write.any');
+          expect(error.details.permission).toBe('reading.write.any');
         }
       });
     }
@@ -854,7 +835,7 @@ describe('readingHandlers.remove', () => {
       asRole('member'),
     ).remove(makeRequest(AUTH, DELETE));
 
-    assert.deepEqual(calls, [[CHALLENGE_ID, READING_ID]]);
+    expect(calls).toEqual([[CHALLENGE_ID, READING_ID]]);
   });
 
   test("a member cannot delete another member's reading", async () => {
@@ -890,7 +871,7 @@ describe('reading completion', () => {
   const planned = () => makeReading({ readAt: undefined, scoringTagIds: [] });
 
   test('a planned book refuses a scoring tag', async () => {
-    await assert.rejects(
+    await expect(
       handlers(
         { get: () => Promise.resolve(planned()) },
         asRole('member'),
@@ -901,12 +882,10 @@ describe('reading completion', () => {
           tagId: 'tag-1',
         }),
       ),
-      (error: DomainError) => {
-        assert.equal(error.kind, 'conflict');
-        assert.match(error.message, /mark this book as read/i);
-        return true;
-      },
-    );
+    ).rejects.toMatchObject({
+      kind: 'conflict',
+      message: expect.stringMatching(/mark this book as read/i),
+    });
   });
 
   test('a planned book takes an empty selection, which clears a claim', async () => {
@@ -929,8 +908,8 @@ describe('reading completion', () => {
       }),
     );
 
-    assert.ok(wrote);
-    assert.deepEqual(result.scoringTagIds, []);
+    expect(wrote).toBeTruthy();
+    expect(result.scoringTagIds).toEqual([]);
   });
 
   test('marking a book read lets it claim a tile', async () => {
@@ -938,7 +917,7 @@ describe('reading completion', () => {
       {
         get: () => Promise.resolve(planned()),
         setCompletion: (_c, _r, completed) => {
-          assert.equal(completed, true);
+          expect(completed).toBe(true);
           return Promise.resolve(makeReading({ scoringTagIds: [] }));
         },
       },
@@ -952,12 +931,12 @@ describe('reading completion', () => {
       }),
     );
 
-    assert.equal(result.readAt, '2026-03-01T00:00:00.000Z');
+    expect(result.readAt).toBe('2026-03-01T00:00:00.000Z');
   });
 
   // Nothing a member chose is dropped for them.
   test('a book that still counts refuses to go back to planned', async () => {
-    await assert.rejects(
+    await expect(
       handlers(
         {
           get: () => Promise.resolve(makeReading({ scoringTagIds: ['tag-1'] })),
@@ -970,12 +949,10 @@ describe('reading completion', () => {
           completed: false,
         }),
       ),
-      (error: DomainError) => {
-        assert.equal(error.kind, 'conflict');
-        assert.match(error.message, /clear its counting tiles/i);
-        return true;
-      },
-    );
+    ).rejects.toMatchObject({
+      kind: 'conflict',
+      message: expect.stringMatching(/clear its counting tiles/i),
+    });
   });
 
   test('a planned book scores nothing even when tags survive on it', async () => {
@@ -990,7 +967,7 @@ describe('reading completion', () => {
       { getByIds: () => Promise.resolve(new Map([[BOOK_ID, BOOK]])) },
     ).list(makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: AUTH.uid }));
 
-    assert.equal(result.score.totalBooks, 0);
-    assert.equal(result.score.score, 0);
+    expect(result.score.totalBooks).toBe(0);
+    expect(result.score.score).toBe(0);
   });
 });

@@ -1,5 +1,4 @@
-import { test, describe } from 'vitest';
-import assert from 'node:assert/strict';
+import { test, describe, expect } from 'vitest';
 import type pg from 'pg';
 import { DomainError } from '../common/errors.js';
 import type { Db } from '../db/transaction.js';
@@ -18,23 +17,24 @@ const returning = (rows: { engine: string }[]): Db => ({
 describe('scoringConfigRepository.getEngine', () => {
   test('defaults when the challenge has no row', async () => {
     const engine = await scoringConfigRepository(returning([])).getEngine('c1');
-    assert.equal(engine, 'SHIFTED_HARMONIC');
+    expect(engine).toBe('SHIFTED_HARMONIC');
   });
 
   test('returns a registered engine', async () => {
     const engine = await scoringConfigRepository(
       returning([{ engine: 'SHIFTED_HARMONIC' }]),
     ).getEngine('c1');
-    assert.equal(engine, 'SHIFTED_HARMONIC');
+    expect(engine).toBe('SHIFTED_HARMONIC');
   });
 
   test('refuses an engine this deployment does not implement', async () => {
     // A row written by a newer deployment. Defaulting would score the
     // challenge with an engine its owner did not choose.
-    await assert.rejects(
+    await expect(
       scoringConfigRepository(
         returning([{ engine: 'FUTURE_ENGINE' }]),
       ).getEngine('c1'),
+    ).rejects.toSatisfy(
       (error: unknown) =>
         error instanceof DomainError && error.kind === 'corrupt',
     );

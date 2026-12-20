@@ -1,5 +1,11 @@
-import { test, describe, beforeAll, beforeEach, afterAll } from 'vitest';
-import assert from 'node:assert/strict';
+import {
+  test,
+  describe,
+  beforeAll,
+  beforeEach,
+  afterAll,
+  expect,
+} from 'vitest';
 import { DomainError } from '../common/errors.js';
 import { inTransaction } from '../db/transaction.js';
 import { connectTestDatabase, type TestDatabase } from '../testing/db.js';
@@ -19,11 +25,10 @@ import { challengeRepository } from './store.js';
 const ABSENT_ID = '00000000-0000-0000-0000-000000000000';
 
 const rejectsWith = (kind: string) => (error: unknown) => {
-  assert.ok(
-    error instanceof DomainError,
-    `expected a DomainError, got ${String(error)}`,
+  expect(error, `expected a DomainError, got ${String(error)}`).toBeInstanceOf(
+    DomainError,
   );
-  assert.equal(error.kind, kind);
+  expect(error).toMatchObject({ kind });
   return true;
 };
 
@@ -48,65 +53,64 @@ describe('challengeRepository', () => {
       });
 
       const challenge = await repository().get(challengeId);
-      assert.deepEqual(
-        {
-          name: challenge.name,
-          status: challenge.status,
-          tagCap: challenge.tagCap,
-          createdBy: challenge.createdBy,
-        },
-        { name: 'Summer 2026', status: 'draft', tagCap: 4, createdBy: userId },
-      );
-      assert.ok(challenge.createdAt instanceof Date);
-      assert.ok(
+      expect({
+        name: challenge.name,
+        status: challenge.status,
+        tagCap: challenge.tagCap,
+        createdBy: challenge.createdBy,
+      }).toStrictEqual({
+        name: 'Summer 2026',
+        status: 'draft',
+        tagCap: 4,
+        createdBy: userId,
+      });
+      expect(challenge.createdAt).toBeInstanceOf(Date);
+      expect(
         JOIN_CODE_PATTERN.test(joinCode),
         `${joinCode} is not a join code`,
-      );
+      ).toBeTruthy();
 
-      assert.deepEqual(await repository().getMembership(challengeId, userId), {
+      expect(
+        await repository().getMembership(challengeId, userId),
+      ).toStrictEqual({
         userId,
         role: 'owner',
         status: 'active',
         joinedAt: (await repository().getMembership(challengeId, userId))
           ?.joinedAt,
       });
-      assert.equal(
+      expect(
         (await repository().getMembership(challengeId, userId))?.role,
-        'owner',
-      );
+      ).toBe('owner');
     });
 
     test('rejects a creator who does not exist', async () => {
-      await assert.rejects(
+      await expect(
         repository().create('nobody', { name: 'Summer', tagCap: 3 }),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
 
     test('rejects a blank name', async () => {
       const userId = await seedUser(testDb.db);
-      await assert.rejects(
+      await expect(
         repository().create(userId, { name: '   ', tagCap: 3 }),
-        rejectsWith('invalid-input'),
-      );
+      ).rejects.toSatisfy(rejectsWith('invalid-input'));
     });
 
     test('rejects a tag cap of zero', async () => {
       const userId = await seedUser(testDb.db);
-      await assert.rejects(
+      await expect(
         repository().create(userId, { name: 'Summer', tagCap: 0 }),
-        rejectsWith('invalid-input'),
-      );
+      ).rejects.toSatisfy(rejectsWith('invalid-input'));
     });
 
     test('writes nothing when the challenge insert fails', async () => {
-      await assert.rejects(
+      await expect(
         repository().create('nobody', { name: 'Summer', tagCap: 3 }),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
 
       const { rowCount } = await testDb.db.query('select 1 from join_codes');
-      assert.equal(rowCount, 0);
+      expect(rowCount).toBe(0);
     });
 
     test('tries another code when the generated one is taken', async () => {
@@ -125,7 +129,7 @@ describe('challengeRepository', () => {
         tagCap: 3,
       });
 
-      assert.equal(joinCode, 'JKMNPQRS');
+      expect(joinCode).toBe('JKMNPQRS');
     });
 
     test('gives up after repeated collisions rather than looping', async () => {
@@ -134,24 +138,21 @@ describe('challengeRepository', () => {
       const colliding = challengeRepository(pool, () => 'ABCDEFGH');
       await colliding.create(userId, { name: 'First', tagCap: 3 });
 
-      await assert.rejects(
+      await expect(
         colliding.create(userId, { name: 'Second', tagCap: 3 }),
-        rejectsWith('conflict'),
-      );
+      ).rejects.toSatisfy(rejectsWith('conflict'));
     });
   });
 
   describe('get', () => {
     test('rejects an id no challenge has', async () => {
-      await assert.rejects(
-        repository().get(ABSENT_ID),
+      await expect(repository().get(ABSENT_ID)).rejects.toSatisfy(
         rejectsWith('not-found'),
       );
     });
 
     test('reports a malformed id as not found rather than failing', async () => {
-      await assert.rejects(
-        repository().get('not-a-uuid'),
+      await expect(repository().get('not-a-uuid')).rejects.toSatisfy(
         rejectsWith('not-found'),
       );
     });
@@ -160,10 +161,16 @@ describe('challengeRepository', () => {
       const userId = await seedUser(testDb.db);
       const challengeId = await seedChallenge(testDb.db, { createdBy: userId });
 
-      assert.deepEqual(
+      expect(
         Object.keys(await repository().get(challengeId)).sort(),
-        ['createdAt', 'createdBy', 'id', 'name', 'status', 'tagCap'],
-      );
+      ).toStrictEqual([
+        'createdAt',
+        'createdBy',
+        'id',
+        'name',
+        'status',
+        'tagCap',
+      ]);
     });
   });
 
@@ -180,8 +187,8 @@ describe('challengeRepository', () => {
       await repository().update(challengeId, { name: 'New' });
 
       const challenge = await repository().get(challengeId);
-      assert.equal(challenge.name, 'New');
-      assert.equal(challenge.tagCap, 4);
+      expect(challenge.name).toBe('New');
+      expect(challenge.tagCap).toBe(4);
     });
 
     test('changes the cap without touching the name', async () => {
@@ -196,8 +203,8 @@ describe('challengeRepository', () => {
       await repository().update(challengeId, { tagCap: 2 });
 
       const challenge = await repository().get(challengeId);
-      assert.equal(challenge.name, 'Old');
-      assert.equal(challenge.tagCap, 2);
+      expect(challenge.name).toBe('Old');
+      expect(challenge.tagCap).toBe(2);
     });
 
     test('stamps updated_at', async () => {
@@ -211,14 +218,13 @@ describe('challengeRepository', () => {
         'select updated_at from challenges where id = $1',
         [challengeId],
       );
-      assert.ok(rows[0]?.updated_at instanceof Date);
+      expect(rows[0]?.updated_at).toBeInstanceOf(Date);
     });
 
     test('rejects an update to a challenge that is gone', async () => {
-      await assert.rejects(
+      await expect(
         repository().update(ABSENT_ID, { name: 'New' }),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
 
     test('rejects a name longer than the column allows', async () => {
@@ -226,10 +232,9 @@ describe('challengeRepository', () => {
       const userId = await seedUser(pool);
       const challengeId = await seedChallenge(pool, { createdBy: userId });
 
-      await assert.rejects(
+      await expect(
         repository().update(challengeId, { name: 'x'.repeat(101) }),
-        rejectsWith('invalid-input'),
-      );
+      ).rejects.toSatisfy(rejectsWith('invalid-input'));
     });
   });
 
@@ -244,12 +249,9 @@ describe('challengeRepository', () => {
       await seedTag(pool, { challengeId, label: 'One' });
       await seedTag(pool, { challengeId, label: 'Two' });
 
-      assert.equal(
-        await repository().setStatus(challengeId, 'active'),
-        'draft',
-      );
+      expect(await repository().setStatus(challengeId, 'active')).toBe('draft');
 
-      assert.equal((await repository().get(challengeId)).status, 'active');
+      expect((await repository().get(challengeId)).status).toBe('active');
     });
 
     test('rejects a status the challenge already holds', async () => {
@@ -260,12 +262,11 @@ describe('challengeRepository', () => {
         status: 'active',
       });
 
-      await assert.rejects(
+      await expect(
         repository().setStatus(challengeId, 'active'),
-        rejectsWith('conflict'),
-      );
+      ).rejects.toSatisfy(rejectsWith('conflict'));
 
-      assert.equal((await repository().get(challengeId)).status, 'active');
+      expect((await repository().get(challengeId)).status).toBe('active');
     });
 
     test('rejects a step that skips a status', async () => {
@@ -273,12 +274,11 @@ describe('challengeRepository', () => {
       const userId = await seedUser(pool);
       const challengeId = await seedChallenge(pool, { createdBy: userId });
 
-      await assert.rejects(
+      await expect(
         repository().setStatus(challengeId, 'complete'),
-        rejectsWith('conflict'),
-      );
+      ).rejects.toSatisfy(rejectsWith('conflict'));
 
-      assert.equal((await repository().get(challengeId)).status, 'draft');
+      expect((await repository().get(challengeId)).status).toBe('draft');
     });
 
     test('rejects a move back down the lifecycle', async () => {
@@ -289,19 +289,17 @@ describe('challengeRepository', () => {
         status: 'complete',
       });
 
-      await assert.rejects(
+      await expect(
         repository().setStatus(challengeId, 'active'),
-        rejectsWith('conflict'),
-      );
+      ).rejects.toSatisfy(rejectsWith('conflict'));
 
-      assert.equal((await repository().get(challengeId)).status, 'complete');
+      expect((await repository().get(challengeId)).status).toBe('complete');
     });
 
     test('rejects a challenge that is gone', async () => {
-      await assert.rejects(
+      await expect(
         repository().setStatus(ABSENT_ID, 'active'),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
 
     describe('the activation guard', () => {
@@ -322,12 +320,11 @@ describe('challengeRepository', () => {
             await seedTag(pool, { challengeId, label: `Tag ${i}` });
           }
 
-          await assert.rejects(
+          await expect(
             repository().setStatus(challengeId, 'active'),
-            rejectsWith('conflict'),
-          );
+          ).rejects.toSatisfy(rejectsWith('conflict'));
 
-          assert.equal((await repository().get(challengeId)).status, 'draft');
+          expect((await repository().get(challengeId)).status).toBe('draft');
         });
       }
 
@@ -336,12 +333,11 @@ describe('challengeRepository', () => {
         await seedTag(pool, { challengeId, label: 'One' });
         await seedTag(pool, { challengeId, label: 'Two' });
 
-        await assert.rejects(
+        await expect(
           repository().setStatus(challengeId, 'active'),
-          rejectsWith('conflict'),
-        );
+        ).rejects.toSatisfy(rejectsWith('conflict'));
 
-        assert.equal((await repository().get(challengeId)).status, 'draft');
+        expect((await repository().get(challengeId)).status).toBe('draft');
       });
 
       test('activates when the cap equals the vocabulary', async () => {
@@ -349,8 +345,7 @@ describe('challengeRepository', () => {
         await seedTag(pool, { challengeId, label: 'One' });
         await seedTag(pool, { challengeId, label: 'Two' });
 
-        assert.equal(
-          await repository().setStatus(challengeId, 'active'),
+        expect(await repository().setStatus(challengeId, 'active')).toBe(
           'draft',
         );
       });
@@ -363,8 +358,7 @@ describe('challengeRepository', () => {
           status: 'active',
         });
 
-        assert.equal(
-          await repository().setStatus(challengeId, 'complete'),
+        expect(await repository().setStatus(challengeId, 'complete')).toBe(
           'active',
         );
       });
@@ -385,7 +379,7 @@ describe('challengeRepository', () => {
 
       for (const table of ['tags', 'memberships', 'join_codes']) {
         const { rowCount } = await pool.query(`select 1 from ${table}`);
-        assert.equal(rowCount, 0, `${table} should have been deleted`);
+        expect(rowCount, `${table} should have been deleted`).toBe(0);
       }
     });
 
@@ -400,8 +394,8 @@ describe('challengeRepository', () => {
 
       await repository().remove(challengeId);
 
-      assert.equal((await pool.query('select 1 from users')).rowCount, 1);
-      assert.equal((await pool.query('select 1 from books')).rowCount, 1);
+      expect((await pool.query('select 1 from users')).rowCount).toBe(1);
+      expect((await pool.query('select 1 from books')).rowCount).toBe(1);
     });
 
     test('refuses a challenge holding an untagged reading', async () => {
@@ -414,12 +408,11 @@ describe('challengeRepository', () => {
       });
       await seedReading(pool, { challengeId, userId, bookId });
 
-      await assert.rejects(
-        repository().remove(challengeId),
+      await expect(repository().remove(challengeId)).rejects.toSatisfy(
         rejectsWith('conflict'),
       );
-      assert.equal((await pool.query('select 1 from challenges')).rowCount, 1);
-      assert.equal((await pool.query('select 1 from readings')).rowCount, 1);
+      expect((await pool.query('select 1 from challenges')).rowCount).toBe(1);
+      expect((await pool.query('select 1 from readings')).rowCount).toBe(1);
     });
 
     test('refuses a challenge holding a tagged reading', async () => {
@@ -438,14 +431,10 @@ describe('challengeRepository', () => {
       });
       await seedReadingTag(pool, { readingId, tagId, challengeId });
 
-      await assert.rejects(
-        repository().remove(challengeId),
+      await expect(repository().remove(challengeId)).rejects.toSatisfy(
         rejectsWith('conflict'),
       );
-      assert.equal(
-        (await pool.query('select 1 from reading_tags')).rowCount,
-        1,
-      );
+      expect((await pool.query('select 1 from reading_tags')).rowCount).toBe(1);
     });
 
     test('refuses a challenge holding only a reading list entry', async () => {
@@ -458,11 +447,10 @@ describe('challengeRepository', () => {
       });
       await seedTbrEntry(pool, { challengeId, userId, bookId });
 
-      await assert.rejects(
-        repository().remove(challengeId),
+      await expect(repository().remove(challengeId)).rejects.toSatisfy(
         rejectsWith('conflict'),
       );
-      assert.equal((await pool.query('select 1 from tbr_entries')).rowCount, 1);
+      expect((await pool.query('select 1 from tbr_entries')).rowCount).toBe(1);
     });
 
     // Nothing in the subtree cascades, so a delete that skips the ordered
@@ -476,25 +464,24 @@ describe('challengeRepository', () => {
         tagCap: 3,
       });
 
-      await assert.rejects(
+      await expect(
         pool.query('delete from challenges where id = $1', [challengeId]),
-        (error: unknown) => {
-          const { code, constraint } = error as {
-            code?: string;
-            constraint?: string;
-          };
-          assert.equal(code, '23001');
-          assert.ok(
-            [
-              'memberships_challenge_id_fkey',
-              'tags_challenge_id_fkey',
-              'join_codes_challenge_id_fkey',
-            ].includes(constraint ?? ''),
-            `unexpected constraint: ${constraint}`,
-          );
-          return true;
-        },
-      );
+      ).rejects.toSatisfy((error: unknown) => {
+        const { code, constraint } = error as {
+          code?: string;
+          constraint?: string;
+        };
+        expect(code).toBe('23001');
+        expect(
+          [
+            'memberships_challenge_id_fkey',
+            'tags_challenge_id_fkey',
+            'join_codes_challenge_id_fkey',
+          ].includes(constraint ?? ''),
+          `unexpected constraint: ${constraint}`,
+        ).toBeTruthy();
+        return true;
+      });
     });
 
     // A reading's tag rows no longer vanish with it either.
@@ -514,18 +501,16 @@ describe('challengeRepository', () => {
       });
       await seedReadingTag(pool, { readingId, tagId, challengeId });
 
-      await assert.rejects(
+      await expect(
         pool.query('delete from readings where id = $1', [readingId]),
-        {
-          code: '23001',
-          constraint: 'reading_tags_reading_id_challenge_id_fkey',
-        },
-      );
+      ).rejects.toMatchObject({
+        code: '23001',
+        constraint: 'reading_tags_reading_id_challenge_id_fkey',
+      });
     });
 
     test('rejects a challenge that is already gone', async () => {
-      await assert.rejects(
-        repository().remove(ABSENT_ID),
+      await expect(repository().remove(ABSENT_ID)).rejects.toSatisfy(
         rejectsWith('not-found'),
       );
     });
@@ -546,8 +531,8 @@ describe('challengeRepository', () => {
 
       const membership = await repository().getMembership(challengeId, left);
 
-      assert.equal(membership?.status, 'left');
-      assert.ok(membership?.joinedAt instanceof Date);
+      expect(membership?.status).toBe('left');
+      expect(membership?.joinedAt).toBeInstanceOf(Date);
     });
 
     test('returns undefined when there is no row', async () => {
@@ -555,17 +540,15 @@ describe('challengeRepository', () => {
       const owner = await seedUser(pool);
       const challengeId = await seedChallenge(pool, { createdBy: owner });
 
-      assert.equal(
+      expect(
         await repository().getMembership(challengeId, 'nobody'),
-        undefined,
-      );
+      ).toBeUndefined();
     });
 
     test('reports a malformed challenge id as no membership', async () => {
-      assert.equal(
+      expect(
         await repository().getMembership('not-a-uuid', 'nobody'),
-        undefined,
-      );
+      ).toBeUndefined();
     });
   });
 
@@ -584,13 +567,10 @@ describe('challengeRepository', () => {
 
       const members = await repository().listMembers(challengeId);
 
-      assert.deepEqual(
-        members.map((m) => [m.userId, m.role, m.status]),
-        [
-          [owner, 'owner', 'active'],
-          [member, 'member', 'removed'],
-        ],
-      );
+      expect(members.map((m) => [m.userId, m.role, m.status])).toStrictEqual([
+        [owner, 'owner', 'active'],
+        [member, 'member', 'removed'],
+      ]);
     });
 
     test('carries each member profile, so the client joins nothing', async () => {
@@ -606,13 +586,10 @@ describe('challengeRepository', () => {
 
       const members = await repository().listMembers(challengeId);
 
-      assert.deepEqual(
-        members.map((m) => [m.name, m.photoURL]),
-        [
-          ['Ada', 'https://example.test/ada.png'],
-          ['Bela', null],
-        ],
-      );
+      expect(members.map((m) => [m.name, m.photoURL])).toStrictEqual([
+        ['Ada', 'https://example.test/ada.png'],
+        ['Bela', null],
+      ]);
     });
 
     test('excludes members of other challenges', async () => {
@@ -623,13 +600,13 @@ describe('challengeRepository', () => {
       await seedMembership(pool, { challengeId: mine, userId: owner });
       await seedMembership(pool, { challengeId: theirs, userId: owner });
 
-      assert.equal((await repository().listMembers(mine)).length, 1);
+      expect((await repository().listMembers(mine)).length).toBe(1);
     });
 
     test('reports a malformed id as not found rather than failing', async () => {
-      await assert.rejects(repository().listMembers('not-a-uuid'), {
-        kind: 'not-found',
-      });
+      await expect(
+        repository().listMembers('not-a-uuid'),
+      ).rejects.toMatchObject({ kind: 'not-found' });
     });
   });
 
@@ -648,8 +625,10 @@ describe('challengeRepository', () => {
 
       const byChallenge = await repository().listActiveMemberships(userId);
 
-      assert.deepEqual([...byChallenge.keys()].sort(), [first, second].sort());
-      assert.equal(byChallenge.get(first)?.role, 'owner');
+      expect([...byChallenge.keys()].sort()).toStrictEqual(
+        [first, second].sort(),
+      );
+      expect(byChallenge.get(first)?.role).toBe('owner');
     });
 
     test('omits memberships that are not active', async () => {
@@ -664,7 +643,7 @@ describe('challengeRepository', () => {
         status: 'removed',
       });
 
-      assert.equal((await repository().listActiveMemberships(userId)).size, 0);
+      expect((await repository().listActiveMemberships(userId)).size).toBe(0);
     });
 
     test('omits other people’s memberships', async () => {
@@ -674,7 +653,7 @@ describe('challengeRepository', () => {
       const challengeId = await seedChallenge(pool, { createdBy: mine });
       await seedMembership(pool, { challengeId, userId: theirs });
 
-      assert.equal((await repository().listActiveMemberships(mine)).size, 0);
+      expect((await repository().listActiveMemberships(mine)).size).toBe(0);
     });
   });
 
@@ -696,7 +675,7 @@ describe('challengeRepository', () => {
 
       const rows = await repository().getChallengesByUserId(userId);
 
-      assert.deepEqual(
+      expect(
         rows
           .map((row) => ({
             id: row.challenge.id,
@@ -706,25 +685,24 @@ describe('challengeRepository', () => {
             memberStatus: row.membership.status,
           }))
           .sort((a, b) => a.name.localeCompare(b.name)),
-        [
-          {
-            id: joined,
-            name: 'Joined',
-            status: 'draft',
-            role: 'member',
-            memberStatus: 'active',
-          },
-          {
-            id: owned,
-            name: 'Owned',
-            status: 'active',
-            role: 'owner',
-            memberStatus: 'active',
-          },
-        ],
-      );
-      assert.ok(rows[0]?.challenge.createdAt instanceof Date);
-      assert.ok(rows[0]?.membership.joinedAt instanceof Date);
+      ).toStrictEqual([
+        {
+          id: joined,
+          name: 'Joined',
+          status: 'draft',
+          role: 'member',
+          memberStatus: 'active',
+        },
+        {
+          id: owned,
+          name: 'Owned',
+          status: 'active',
+          role: 'owner',
+          memberStatus: 'active',
+        },
+      ]);
+      expect(rows[0]?.challenge.createdAt).toBeInstanceOf(Date);
+      expect(rows[0]?.membership.joinedAt).toBeInstanceOf(Date);
     });
 
     test('omits memberships that are not active', async () => {
@@ -739,7 +717,9 @@ describe('challengeRepository', () => {
         status: 'removed',
       });
 
-      assert.deepEqual(await repository().getChallengesByUserId(userId), []);
+      expect(await repository().getChallengesByUserId(userId)).toStrictEqual(
+        [],
+      );
     });
 
     test('omits other people\u2019s memberships', async () => {
@@ -749,7 +729,7 @@ describe('challengeRepository', () => {
       const challengeId = await seedChallenge(pool, { createdBy: mine });
       await seedMembership(pool, { challengeId, userId: theirs });
 
-      assert.deepEqual(await repository().getChallengesByUserId(mine), []);
+      expect(await repository().getChallengesByUserId(mine)).toStrictEqual([]);
     });
   });
 
@@ -765,10 +745,9 @@ describe('challengeRepository', () => {
         status: 'active',
       });
 
-      assert.equal(
+      expect(
         (await repository().getMembership(challengeId, joiner))?.status,
-        'active',
-      );
+      ).toBe('active');
     });
 
     test('changes the role and status of an existing membership', async () => {
@@ -784,13 +763,13 @@ describe('challengeRepository', () => {
       });
 
       const membership = await repository().getMembership(challengeId, member);
-      assert.equal(membership?.role, 'admin');
+      expect(membership?.role).toBe('admin');
 
       const { rows } = await pool.query<{ updated_at: Date | null }>(
         'select updated_at from memberships where challenge_id = $1 and user_id = $2',
         [challengeId, member],
       );
-      assert.ok(rows[0]?.updated_at instanceof Date);
+      expect(rows[0]?.updated_at).toBeInstanceOf(Date);
     });
 
     test('keeps the original joined_at when a member rejoins', async () => {
@@ -811,10 +790,9 @@ describe('challengeRepository', () => {
         status: 'active',
       });
 
-      assert.deepEqual(
+      expect(
         (await repository().getMembership(challengeId, member))?.joinedAt,
-        joinedAt,
-      );
+      ).toStrictEqual(joinedAt);
     });
 
     test('rejects a user who does not exist', async () => {
@@ -822,26 +800,24 @@ describe('challengeRepository', () => {
       const owner = await seedUser(pool);
       const challengeId = await seedChallenge(pool, { createdBy: owner });
 
-      await assert.rejects(
+      await expect(
         repository().upsertMembership(challengeId, 'nobody', {
           role: 'member',
           status: 'active',
         }),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
 
     test('rejects a challenge that does not exist', async () => {
       const pool = testDb.db;
       const userId = await seedUser(pool);
 
-      await assert.rejects(
+      await expect(
         repository().upsertMembership(ABSENT_ID, userId, {
           role: 'member',
           status: 'active',
         }),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
   });
 
@@ -865,16 +841,15 @@ describe('challengeRepository', () => {
         challengeRepository(client).listActiveOwners(challengeId),
       );
 
-      assert.deepEqual(owners, [first]);
+      expect(owners).toStrictEqual([first]);
     });
 
     test('reports a malformed id as not found rather than failing', async () => {
-      await assert.rejects(
+      await expect(
         inTransaction(testDb.db, (client) =>
           challengeRepository(client).listActiveOwners('not-a-uuid'),
         ),
-        { kind: 'not-found' },
-      );
+      ).rejects.toMatchObject({ kind: 'not-found' });
     });
   });
 
@@ -890,8 +865,8 @@ describe('challengeRepository', () => {
       await repository().leave(challengeId, member);
 
       const membership = await repository().getMembership(challengeId, member);
-      assert.equal(membership?.status, 'left');
-      assert.equal(membership?.role, 'member');
+      expect(membership?.status).toBe('left');
+      expect(membership?.role).toBe('member');
     });
 
     test('lets an owner leave while another owner remains', async () => {
@@ -908,12 +883,11 @@ describe('challengeRepository', () => {
 
       await repository().leave(challengeId, first);
 
-      assert.deepEqual(
+      expect(
         await inTransaction(testDb.db, (client) =>
           challengeRepository(client).listActiveOwners(challengeId),
         ),
-        [second],
-      );
+      ).toStrictEqual([second]);
     });
 
     test('refuses the last active owner', async () => {
@@ -924,14 +898,12 @@ describe('challengeRepository', () => {
       await seedMembership(pool, { challengeId, userId: owner, role: 'owner' });
       await seedMembership(pool, { challengeId, userId: member });
 
-      await assert.rejects(
-        repository().leave(challengeId, owner),
+      await expect(repository().leave(challengeId, owner)).rejects.toSatisfy(
         rejectsWith('conflict'),
       );
-      assert.equal(
+      expect(
         (await repository().getMembership(challengeId, owner))?.status,
-        'active',
-      );
+      ).toBe('active');
     });
 
     test('counts only active owners against the last-owner rule', async () => {
@@ -947,8 +919,7 @@ describe('challengeRepository', () => {
         status: 'left',
       });
 
-      await assert.rejects(
-        repository().leave(challengeId, owner),
+      await expect(repository().leave(challengeId, owner)).rejects.toSatisfy(
         rejectsWith('conflict'),
       );
     });
@@ -965,17 +936,15 @@ describe('challengeRepository', () => {
         status: 'left',
       });
 
-      await assert.rejects(
-        repository().leave(challengeId, member),
+      await expect(repository().leave(challengeId, member)).rejects.toSatisfy(
         rejectsWith('not-found'),
       );
     });
 
     test('reports a malformed id as not found rather than failing', async () => {
-      await assert.rejects(
+      await expect(
         repository().leave('not-a-uuid', 'nobody'),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
   });
 
@@ -990,10 +959,9 @@ describe('challengeRepository', () => {
 
       await repository().setRole(challengeId, member, 'admin');
 
-      assert.equal(
+      expect(
         (await repository().getMembership(challengeId, member))?.role,
-        'admin',
-      );
+      ).toBe('admin');
     });
 
     test('refuses the last owner stepping down', async () => {
@@ -1002,12 +970,10 @@ describe('challengeRepository', () => {
       const challengeId = await seedChallenge(pool, { createdBy: owner });
       await seedMembership(pool, { challengeId, userId: owner, role: 'owner' });
 
-      await assert.rejects(
+      await expect(
         repository().setRole(challengeId, owner, 'admin'),
-        rejectsWith('conflict'),
-      );
-      assert.equal(
-        (await repository().getMembership(challengeId, owner))?.role,
+      ).rejects.toSatisfy(rejectsWith('conflict'));
+      expect((await repository().getMembership(challengeId, owner))?.role).toBe(
         'owner',
       );
     });
@@ -1026,8 +992,7 @@ describe('challengeRepository', () => {
 
       await repository().setRole(challengeId, first, 'member');
 
-      assert.equal(
-        (await repository().getMembership(challengeId, first))?.role,
+      expect((await repository().getMembership(challengeId, first))?.role).toBe(
         'member',
       );
     });
@@ -1040,8 +1005,7 @@ describe('challengeRepository', () => {
 
       await repository().setRole(challengeId, owner, 'owner');
 
-      assert.equal(
-        (await repository().getMembership(challengeId, owner))?.role,
+      expect((await repository().getMembership(challengeId, owner))?.role).toBe(
         'owner',
       );
     });
@@ -1058,17 +1022,15 @@ describe('challengeRepository', () => {
         status: 'removed',
       });
 
-      await assert.rejects(
+      await expect(
         repository().setRole(challengeId, member, 'admin'),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
 
     test('reports a malformed id as not found rather than failing', async () => {
-      await assert.rejects(
+      await expect(
         repository().setRole('not-a-uuid', 'nobody', 'admin'),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
   });
 
@@ -1081,13 +1043,13 @@ describe('challengeRepository', () => {
         tagCap: 3,
       });
 
-      assert.deepEqual(await repository().findByJoinCode(joinCode), {
+      expect(await repository().findByJoinCode(joinCode)).toStrictEqual({
         challengeId,
       });
     });
 
     test('findByJoinCode returns undefined for a code nobody holds', async () => {
-      assert.equal(await repository().findByJoinCode('ABCDEFGH'), undefined);
+      expect(await repository().findByJoinCode('ABCDEFGH')).toBeUndefined();
     });
 
     test('getJoinCode returns the live code', async () => {
@@ -1098,7 +1060,7 @@ describe('challengeRepository', () => {
         tagCap: 3,
       });
 
-      assert.equal(await repository().getJoinCode(challengeId), joinCode);
+      expect(await repository().getJoinCode(challengeId)).toBe(joinCode);
     });
 
     test('rotate replaces the code, leaving exactly one live row', async () => {
@@ -1111,26 +1073,25 @@ describe('challengeRepository', () => {
 
       const rotated = await repository().rotateJoinCode(challengeId, userId);
 
-      assert.notEqual(rotated, joinCode);
-      assert.equal(await repository().findByJoinCode(joinCode), undefined);
-      assert.deepEqual(await repository().findByJoinCode(rotated), {
+      expect(rotated).not.toBe(joinCode);
+      expect(await repository().findByJoinCode(joinCode)).toBeUndefined();
+      expect(await repository().findByJoinCode(rotated)).toStrictEqual({
         challengeId,
       });
       const { rowCount } = await pool.query(
         'select 1 from join_codes where challenge_id = $1',
         [challengeId],
       );
-      assert.equal(rowCount, 1);
+      expect(rowCount).toBe(1);
     });
 
     test('rotate rejects a challenge that is gone', async () => {
       const pool = testDb.db;
       const userId = await seedUser(pool);
 
-      await assert.rejects(
+      await expect(
         repository().rotateJoinCode(ABSENT_ID, userId),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
   });
 });

@@ -1,5 +1,4 @@
-import { describe, test } from 'vitest';
-import { strict as assert } from 'node:assert';
+import { describe, test, expect } from 'vitest';
 import type { ScoringInput } from '@bookbingo/lib-types';
 import { DomainError } from '../common/errors.js';
 import { optimizeTagPlan } from './optimizer.js';
@@ -280,27 +279,26 @@ describe('tag planners', () => {
     describe(`${name} keeps the shared contract`, () => {
       test('plans nothing for no readings', () => {
         const result = plan([], 25, 3);
-        assert.equal(result.size, 0);
-        assert.equal(freebieIdIn(result, 3), null);
-        assert.equal(scoreOf(result, 25), 0);
+        expect(result.size).toBe(0);
+        expect(freebieIdIn(result, 3)).toBeNull();
+        expect(scoreOf(result, 25)).toBe(0);
       });
 
       test('leaves a reading with no candidate tags unassigned', () => {
         const result = plan([[], ['a']], 2, 3);
-        assert.deepEqual(
-          result,
+        expect(result).toStrictEqual(
           new Map([
             ['r0', []],
             ['r1', ['a']],
           ]),
         );
-        assert.equal(scoreOf(result, 2), 1);
+        expect(scoreOf(result, 2)).toBe(1);
       });
 
       test('fills every slot, and spends no exemption it cannot use', () => {
         const result = plan([['a', 'b', 'c']], 3, 3);
-        assert.deepEqual(result, new Map([['r0', ['a', 'b', 'c']]]));
-        assert.equal(freebieIdIn(result, 3), null);
+        expect(result).toStrictEqual(new Map([['r0', ['a', 'b', 'c']]]));
+        expect(freebieIdIn(result, 3)).toBeNull();
       });
 
       test('holds a reading to the cap when another is exempt', () => {
@@ -313,58 +311,58 @@ describe('tag planners', () => {
           5,
           3,
         );
-        assert.equal(freebieIdIn(result, 3), 'r1');
-        assert.equal(result.get('r0')?.length, 3);
-        assert.equal(result.get('r1')?.length, 5);
+        expect(freebieIdIn(result, 3)).toBe('r1');
+        expect(result.get('r0')?.length).toBe(3);
+        expect(result.get('r1')?.length).toBe(5);
       });
 
       test('spends the exemption to reach the whole board', () => {
         // Cap 1 would score 1. The exemption claims all four tags for 4 points.
         const result = plan([['a', 'b', 'c', 'd']], 4, 1);
-        assert.equal(freebieIdIn(result, 1), 'r0');
-        assert.deepEqual(result.get('r0'), ['a', 'b', 'c', 'd']);
-        assert.equal(scoreOf(result, 4), 4);
+        expect(freebieIdIn(result, 1)).toBe('r0');
+        expect(result.get('r0')).toStrictEqual(['a', 'b', 'c', 'd']);
+        expect(scoreOf(result, 4)).toBe(4);
       });
 
       test('covers a tag a greedy would strand', () => {
         // Taking `a` for the wider pool leaves the narrow one nothing to claim.
-        assert.equal(countTags(plan([['a'], ['a', 'b']], 2, 1)).size, 2);
+        expect(countTags(plan([['a'], ['a', 'b']], 2, 1)).size).toBe(2);
       });
 
       test('prefers an uncovered tag over deepening a covered one', () => {
         const result = plan([['a'], ['a', 'b'], ['a', 'b', 'c']], 3, 1);
-        assert.equal(countTags(result).size, 3);
+        expect(countTags(result).size).toBe(3);
       });
 
       test('spreads repeats rather than stacking one tag', () => {
         // Eight books over three tags — five capped readings plus the
         // exemption's three — land on 3/3/2, not 6/1/1.
         const pools = Array.from({ length: 6 }, () => ['a', 'b', 'c']);
-        assert.deepEqual(
+        expect(
           [...countTags(plan(pools, 3, 1)).values()].sort((a, b) => a - b),
-          [2, 3, 3],
-        );
+        ).toStrictEqual([2, 3, 3]);
       });
 
       test('moves a book off a tag a constrained reading needs', () => {
         // The matching can hand t1 to the first reading, which forces the third
         // (pool {t1} only) to duplicate it for depths 1/3/1. 2/2/1 scores more.
         const result = plan([['t0', 't1'], ['t0', 't1', 't2'], ['t1']], 3, 1);
-        assert.deepEqual(
+        expect(
           [...countTags(result).values()].sort((a, b) => a - b),
-          [1, 2, 2],
-        );
+        ).toStrictEqual([1, 2, 2]);
       });
 
       test('rejects arguments the model rules out', () => {
         const corrupt = (error: unknown) =>
           error instanceof DomainError && error.kind === 'corrupt';
 
-        assert.throws(() => plan([['a']], 0, 3), corrupt);
-        assert.throws(() => plan([['a']], 2.5, 3), corrupt);
-        assert.throws(() => plan([['a']], 25, 0), corrupt);
-        assert.throws(() => plan([['a']], 25, 1.5), corrupt);
-        assert.throws(() => plan([['a', 'b', 'c']], 2, 3), corrupt);
+        expect(() => plan([['a']], 0, 3)).toThrow(expect.toSatisfy(corrupt));
+        expect(() => plan([['a']], 2.5, 3)).toThrow(expect.toSatisfy(corrupt));
+        expect(() => plan([['a']], 25, 0)).toThrow(expect.toSatisfy(corrupt));
+        expect(() => plan([['a']], 25, 1.5)).toThrow(expect.toSatisfy(corrupt));
+        expect(() => plan([['a', 'b', 'c']], 2, 3)).toThrow(
+          expect.toSatisfy(corrupt),
+        );
       });
 
       test('agrees with the engine on the score', () => {
@@ -381,10 +379,10 @@ describe('tag planners', () => {
             toInputs(result, instance.tagCap),
           ).score;
           const counted = scoreOf(result, instance.tagsCount);
-          assert.ok(
-            Math.abs(counted - engine) < 1e-12,
+          expect(
+            Math.abs(counted - engine),
             `suite scored ${counted}, engine scored ${engine} for ${formatInstance(instance)}`,
-          );
+          ).toBeLessThan(1e-12);
         }
       });
 
@@ -395,36 +393,38 @@ describe('tag planners', () => {
           const result = plan(candidates, tagsCount, tagCap);
           const why = formatInstance(instance);
 
-          assert.equal(result.size, candidates.length);
+          expect(result.size).toBe(candidates.length);
 
           // The exemption is what `freebieIdIn` reads off the assignment, so
           // uniqueness is asserted rather than assumed.
           const overCap = [...result].filter(
             ([, tags]) => tags.length > tagCap,
           );
-          assert.ok(
-            overCap.length <= 1,
+          expect(
+            overCap.length,
             `${overCap.length} readings over the cap: ${why}`,
-          );
+          ).toBeLessThanOrEqual(1);
           const freebieId = freebieIdIn(result, tagCap);
 
           candidates.forEach((candidate, index) => {
             const id = readingId(index);
             const tags = result.get(id);
-            assert.ok(tags !== undefined, `no assignment for ${id}: ${why}`);
+            if (tags === undefined)
+              return expect.unreachable(`no assignment for ${id}: ${why}`);
 
             const pool = new Set(candidate);
             const wanted =
               id === freebieId ? pool.size : Math.min(tagCap, pool.size);
 
-            assert.equal(
-              new Set(tags).size,
+            expect(new Set(tags).size, `duplicate tag: ${why}`).toBe(
               tags.length,
-              `duplicate tag: ${why}`,
             );
-            assert.equal(tags.length, wanted, `wrong slot count: ${why}`);
+            expect(tags.length, `wrong slot count: ${why}`).toBe(wanted);
             for (const tag of tags) {
-              assert.ok(pool.has(tag), `tag ${tag} not a candidate: ${why}`);
+              expect(
+                pool.has(tag),
+                `tag ${tag} not a candidate: ${why}`,
+              ).toBeTruthy();
             }
           });
         }
@@ -440,10 +440,10 @@ describe('tag planners', () => {
           );
           const bound = ceiling(instance);
           const scored = scoreOf(result, instance.tagsCount);
-          assert.ok(
-            scored <= bound + 1e-9,
+          expect(
+            scored,
             `scored ${scored} over a ceiling of ${bound} for ${formatInstance(instance)}`,
-          );
+          ).toBeLessThanOrEqual(bound + 1e-9);
         }
       });
     });
@@ -468,14 +468,14 @@ describe('tag planners', () => {
         const exact = exhaustive(instance);
         const gap = exact.score - scoreCounts(counts, instance.tagsCount);
 
-        assert.ok(
-          gap < 1e-9,
+        expect(
+          gap,
           `fell ${gap} short of ${exact.score} for ${formatInstance(instance)}`,
-        );
-        assert.ok(
+        ).toBeLessThan(1e-9);
+        expect(
           exact.coveragesAtBest.has(counts.size),
           `covered ${counts.size} tags, no optimal plan does for ${formatInstance(instance)}`,
-        );
+        ).toBeTruthy();
       }
     }
   });
@@ -515,10 +515,10 @@ describe('tag planners', () => {
         }
       }
 
-      assert.ok(
-        worst < 1,
+      expect(
+        worst,
         `lost ${worst} points, a whole tag or more, worst at ${worstCase}`,
-      );
+      ).toBeLessThan(1);
       await annotate(
         `${label}: ${short} of ${trials} suboptimal, worst gap ${worst}`,
       );
@@ -545,9 +545,9 @@ describe('tag planners', () => {
       4,
     );
 
-    assert.equal(exhaustive(instance).score, 6.25);
-    assert.equal(exact, 6.25);
-    assert.equal(heuristic, 6);
+    expect(exhaustive(instance).score).toBe(6.25);
+    expect(exact).toBe(6.25);
+    expect(heuristic).toBe(6);
   });
 
   test('optimizeTagPlan does not lose score when a candidate tag is added', async ({

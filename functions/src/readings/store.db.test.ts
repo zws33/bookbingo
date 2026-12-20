@@ -1,5 +1,11 @@
-import { test, describe, beforeAll, beforeEach, afterAll } from 'vitest';
-import assert from 'node:assert/strict';
+import {
+  test,
+  describe,
+  beforeAll,
+  beforeEach,
+  afterAll,
+  expect,
+} from 'vitest';
 import pg from 'pg';
 import { DomainError } from '../common/errors.js';
 import {
@@ -19,11 +25,10 @@ import { readingRepository } from './store.js';
 const ABSENT_ID = '00000000-0000-0000-0000-000000000000';
 
 const rejectsWith = (kind: string) => (error: unknown) => {
-  assert.ok(
-    error instanceof DomainError,
-    `expected a DomainError, got ${String(error)}`,
+  expect(error, `expected a DomainError, got ${String(error)}`).toBeInstanceOf(
+    DomainError,
   );
-  assert.equal(error.kind, kind);
+  expect(error).toMatchObject({ kind });
   return true;
 };
 
@@ -60,23 +65,23 @@ describe('readingRepository', () => {
       });
 
       const [reading] = await repository().list(challengeId, userId);
-      assert.equal(reading?.id, readingId);
-      assert.equal(reading?.userId, userId);
-      assert.equal(reading?.bookId, bookId);
-      assert.deepEqual(reading?.eligibleTagIds.sort(), [first, second].sort());
-      assert.deepEqual(
+      expect(reading?.id).toBe(readingId);
+      expect(reading?.userId).toBe(userId);
+      expect(reading?.bookId).toBe(bookId);
+      expect(reading?.eligibleTagIds.sort()).toStrictEqual(
+        [first, second].sort(),
+      );
+      expect(
         reading?.scoringTagIds,
-        [],
         'creation records eligibility only; nothing is selected yet',
-      );
-      assert.equal(reading?.isFreebie, false);
-      assert.equal(
+      ).toStrictEqual([]);
+      expect(reading?.isFreebie).toBe(false);
+      expect(
         reading?.readAt,
-        undefined,
         'a new book is planned; marking it read is a separate act',
-      );
-      assert.ok(reading?.createdAt instanceof Date);
-      assert.equal(reading?.updatedAt, undefined);
+      ).toBeUndefined();
+      expect(reading?.createdAt).toBeInstanceOf(Date);
+      expect(reading?.updatedAt).toBeUndefined();
     });
 
     test('refuses a second reading for the same book', async () => {
@@ -87,14 +92,13 @@ describe('readingRepository', () => {
         isFreebie: false,
       });
 
-      await assert.rejects(
+      await expect(
         repository().create(challengeId, userId, {
           bookId,
           eligibleTagIds: [],
           isFreebie: false,
         }),
-        rejectsWith('conflict'),
-      );
+      ).rejects.toSatisfy(rejectsWith('conflict'));
     });
 
     test('allows the same book for another member of the challenge', async () => {
@@ -113,7 +117,7 @@ describe('readingRepository', () => {
         isFreebie: false,
       });
 
-      assert.equal((await repository().list(challengeId, other)).length, 1);
+      expect((await repository().list(challengeId, other)).length).toBe(1);
     });
 
     test('stores a freebie with no tags', async () => {
@@ -126,8 +130,8 @@ describe('readingRepository', () => {
       });
 
       const [reading] = await repository().list(challengeId, userId);
-      assert.deepEqual(reading?.eligibleTagIds, []);
-      assert.equal(reading?.isFreebie, true);
+      expect(reading?.eligibleTagIds).toStrictEqual([]);
+      expect(reading?.isFreebie).toBe(true);
     });
 
     test('refuses a second freebie for the same member', async () => {
@@ -139,14 +143,13 @@ describe('readingRepository', () => {
       });
       const other = await seedBook(testDb.db);
 
-      await assert.rejects(
+      await expect(
         repository().create(challengeId, userId, {
           bookId: other,
           eligibleTagIds: [],
           isFreebie: true,
         }),
-        rejectsWith('conflict'),
-      );
+      ).rejects.toSatisfy(rejectsWith('conflict'));
     });
 
     test('allows a freebie in each of two challenges', async () => {
@@ -165,34 +168,32 @@ describe('readingRepository', () => {
         isFreebie: true,
       });
 
-      assert.equal((await repository().list(second, userId)).length, 1);
+      expect((await repository().list(second, userId)).length).toBe(1);
     });
 
     test('refuses a book that is not in the catalog', async () => {
       const { userId, challengeId } = await challenge();
 
-      await assert.rejects(
+      await expect(
         repository().create(challengeId, userId, {
           bookId: 'f'.repeat(32),
           eligibleTagIds: [],
           isFreebie: false,
         }),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
 
     test('refuses a reading for someone who was never a member', async () => {
       const { pool, challengeId, bookId } = await challenge();
       const stranger = await seedUser(pool);
 
-      await assert.rejects(
+      await expect(
         repository().create(challengeId, stranger, {
           bookId,
           eligibleTagIds: [],
           isFreebie: false,
         }),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
 
     test('refuses a tag from another challenge’s vocabulary', async () => {
@@ -200,48 +201,44 @@ describe('readingRepository', () => {
       const other = await seedChallenge(pool, { createdBy: userId });
       const theirTag = await seedTag(pool, { challengeId: other });
 
-      await assert.rejects(
+      await expect(
         repository().create(challengeId, userId, {
           bookId,
           eligibleTagIds: [theirTag],
           isFreebie: false,
         }),
-        rejectsWith('invalid-input'),
-      );
+      ).rejects.toSatisfy(rejectsWith('invalid-input'));
 
-      assert.deepEqual(await repository().list(challengeId, userId), []);
+      expect(await repository().list(challengeId, userId)).toStrictEqual([]);
     });
 
     test('names the challenge, not a reading, for a malformed challenge id', async () => {
       const { bookId, userId } = await challenge();
 
-      await assert.rejects(
+      await expect(
         repository().create('not-a-uuid', userId, {
           bookId,
           eligibleTagIds: [],
           isFreebie: false,
         }),
-        {
-          kind: 'not-found',
-          message: 'You are not a member of that challenge.',
-        },
-      );
+      ).rejects.toMatchObject({
+        kind: 'not-found',
+        message: 'You are not a member of that challenge.',
+      });
     });
 
     test('writes no reading when a tag is rejected', async () => {
       const { userId, challengeId, bookId } = await challenge();
 
-      await assert.rejects(
+      await expect(
         repository().create(challengeId, userId, {
           bookId,
           eligibleTagIds: [ABSENT_ID],
           isFreebie: false,
         }),
-        rejectsWith('invalid-input'),
-      );
+      ).rejects.toSatisfy(rejectsWith('invalid-input'));
 
-      assert.equal(
-        (await testDb.db.query('select 1 from readings')).rowCount,
+      expect((await testDb.db.query('select 1 from readings')).rowCount).toBe(
         0,
       );
     });
@@ -262,10 +259,9 @@ describe('readingRepository', () => {
         [challengeId, userId, bookId],
       );
 
-      assert.deepEqual(
+      expect(
         (await repository().list(challengeId, userId)).map((r) => r.bookId),
-        [bookId, older],
-      );
+      ).toStrictEqual([bookId, older]);
     });
 
     // `read_at desc nulls last`: what the member has read leads the list and
@@ -284,10 +280,9 @@ describe('readingRepository', () => {
         [challengeId, userId, read],
       );
 
-      assert.deepEqual(
+      expect(
         (await repository().list(challengeId, userId)).map((r) => r.bookId),
-        [read, bookId],
-      );
+      ).toStrictEqual([read, bookId]);
     });
 
     test('marks a reading read and returns it to planned', async () => {
@@ -303,14 +298,14 @@ describe('readingRepository', () => {
         readingId,
         true,
       );
-      assert.ok(read.readAt instanceof Date);
+      expect(read.readAt).toBeInstanceOf(Date);
 
       const planned = await repository().setCompletion(
         challengeId,
         readingId,
         false,
       );
-      assert.equal(planned.readAt, undefined);
+      expect(planned.readAt).toBeUndefined();
     });
 
     test('excludes another member’s readings', async () => {
@@ -323,7 +318,7 @@ describe('readingRepository', () => {
         isFreebie: false,
       });
 
-      assert.deepEqual(await repository().list(challengeId, userId), []);
+      expect(await repository().list(challengeId, userId)).toStrictEqual([]);
     });
 
     test('excludes the same member’s readings in another challenge', async () => {
@@ -336,11 +331,11 @@ describe('readingRepository', () => {
         isFreebie: false,
       });
 
-      assert.deepEqual(await repository().list(challengeId, userId), []);
+      expect(await repository().list(challengeId, userId)).toStrictEqual([]);
     });
 
     test('is empty for a malformed challenge id', async () => {
-      assert.deepEqual(await repository().list('not-a-uuid', 'nobody'), []);
+      expect(await repository().list('not-a-uuid', 'nobody')).toStrictEqual([]);
     });
   });
 
@@ -362,8 +357,8 @@ describe('readingRepository', () => {
 
       const byUser = await repository().listByChallenge(challengeId);
 
-      assert.deepEqual([...byUser.keys()].sort(), [userId, second].sort());
-      assert.equal(byUser.get(userId)?.length, 1);
+      expect([...byUser.keys()].sort()).toStrictEqual([userId, second].sort());
+      expect(byUser.get(userId)?.length).toBe(1);
     });
 
     test('omits the readings of a member who left', async () => {
@@ -387,7 +382,7 @@ describe('readingRepository', () => {
 
       const byUser = await repository().listByChallenge(challengeId);
 
-      assert.deepEqual([...byUser.keys()], [userId]);
+      expect([...byUser.keys()]).toStrictEqual([userId]);
     });
 
     test('omits the readings of a removed member', async () => {
@@ -404,7 +399,7 @@ describe('readingRepository', () => {
         isFreebie: false,
       });
 
-      assert.equal((await repository().listByChallenge(challengeId)).size, 0);
+      expect((await repository().listByChallenge(challengeId)).size).toBe(0);
     });
 
     test('carries the tags of each reading', async () => {
@@ -418,7 +413,7 @@ describe('readingRepository', () => {
 
       const byUser = await repository().listByChallenge(challengeId);
 
-      assert.deepEqual(byUser.get(userId)?.[0]?.eligibleTagIds, [tagId]);
+      expect(byUser.get(userId)?.[0]?.eligibleTagIds).toStrictEqual([tagId]);
     });
   });
 
@@ -433,8 +428,8 @@ describe('readingRepository', () => {
 
       const reading = await repository().get(challengeId, readingId);
 
-      assert.equal(reading?.id, readingId);
-      assert.equal(reading?.userId, userId);
+      expect(reading?.id).toBe(readingId);
+      expect(reading?.userId).toBe(userId);
     });
 
     test('returns undefined for a reading in another challenge', async () => {
@@ -447,12 +442,12 @@ describe('readingRepository', () => {
         isFreebie: false,
       });
 
-      assert.equal(await repository().get(challengeId, readingId), undefined);
+      expect(await repository().get(challengeId, readingId)).toBeUndefined();
     });
 
     test('returns undefined for an id no reading has', async () => {
       const { challengeId } = await challenge();
-      assert.equal(await repository().get(challengeId, ABSENT_ID), undefined);
+      expect(await repository().get(challengeId, ABSENT_ID)).toBeUndefined();
     });
   });
 
@@ -472,9 +467,9 @@ describe('readingRepository', () => {
         tagId,
       );
 
-      assert.deepEqual(reading.eligibleTagIds, [tagId]);
-      assert.deepEqual(reading.scoringTagIds, []);
-      assert.ok(reading.updatedAt instanceof Date);
+      expect(reading.eligibleTagIds).toStrictEqual([tagId]);
+      expect(reading.scoringTagIds).toStrictEqual([]);
+      expect(reading.updatedAt).toBeInstanceOf(Date);
     });
 
     test('is idempotent', async () => {
@@ -492,7 +487,7 @@ describe('readingRepository', () => {
         tagId,
       );
 
-      assert.deepEqual(reading.eligibleTagIds, [tagId]);
+      expect(reading.eligibleTagIds).toStrictEqual([tagId]);
     });
 
     test('keeps a selection when the tag is already scoring', async () => {
@@ -511,7 +506,7 @@ describe('readingRepository', () => {
         tagId,
       );
 
-      assert.deepEqual(reading.scoringTagIds, [tagId]);
+      expect(reading.scoringTagIds).toStrictEqual([tagId]);
     });
 
     test('refuses a tag from another challenge', async () => {
@@ -524,10 +519,9 @@ describe('readingRepository', () => {
         isFreebie: false,
       });
 
-      await assert.rejects(
+      await expect(
         repository().addEligibleTag(challengeId, readingId, theirTag),
-        rejectsWith('invalid-input'),
-      );
+      ).rejects.toSatisfy(rejectsWith('invalid-input'));
     });
 
     test('refuses to reach a reading in another challenge', async () => {
@@ -541,20 +535,18 @@ describe('readingRepository', () => {
         isFreebie: false,
       });
 
-      await assert.rejects(
+      await expect(
         repository().addEligibleTag(challengeId, readingId, tagId),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
 
     test('rejects a reading that is gone', async () => {
       const { pool, challengeId } = await challenge();
       const tagId = await seedTag(pool, { challengeId });
 
-      await assert.rejects(
+      await expect(
         repository().addEligibleTag(challengeId, ABSENT_ID, tagId),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
   });
 
@@ -575,8 +567,8 @@ describe('readingRepository', () => {
         tagId,
       );
 
-      assert.deepEqual(reading.eligibleTagIds, []);
-      assert.deepEqual(reading.scoringTagIds, []);
+      expect(reading.eligibleTagIds).toStrictEqual([]);
+      expect(reading.scoringTagIds).toStrictEqual([]);
     });
 
     test('is silent about a tag the reading never had', async () => {
@@ -594,7 +586,7 @@ describe('readingRepository', () => {
         tagId,
       );
 
-      assert.deepEqual(reading.eligibleTagIds, []);
+      expect(reading.eligibleTagIds).toStrictEqual([]);
     });
   });
 
@@ -618,12 +610,11 @@ describe('readingRepository', () => {
         [kept, added],
       );
 
-      assert.deepEqual(reading.eligibleTagIds.sort(), [added, kept].sort());
-      assert.deepEqual(
+      expect(reading.eligibleTagIds.sort()).toStrictEqual([added, kept].sort());
+      expect(
         reading.scoringTagIds,
-        [kept],
         'the survivor keeps its flag; the departing tag takes its own',
-      );
+      ).toStrictEqual([kept]);
     });
 
     test('clears every tag when given none', async () => {
@@ -641,7 +632,7 @@ describe('readingRepository', () => {
         [],
       );
 
-      assert.deepEqual(reading.eligibleTagIds, []);
+      expect(reading.eligibleTagIds).toStrictEqual([]);
     });
 
     test('leaves the tags alone when one of them is rejected', async () => {
@@ -653,15 +644,13 @@ describe('readingRepository', () => {
         isFreebie: false,
       });
 
-      await assert.rejects(
+      await expect(
         repository().replaceEligibleTags(challengeId, readingId, [ABSENT_ID]),
-        rejectsWith('invalid-input'),
-      );
+      ).rejects.toSatisfy(rejectsWith('invalid-input'));
 
-      assert.deepEqual(
+      expect(
         (await repository().get(challengeId, readingId))?.eligibleTagIds,
-        [tagId],
-      );
+      ).toStrictEqual([tagId]);
     });
   });
 
@@ -681,8 +670,8 @@ describe('readingRepository', () => {
         tagId,
       );
 
-      assert.deepEqual(reading.scoringTagIds, [tagId]);
-      assert.deepEqual(reading.eligibleTagIds, [tagId]);
+      expect(reading.scoringTagIds).toStrictEqual([tagId]);
+      expect(reading.eligibleTagIds).toStrictEqual([tagId]);
     });
 
     test('refuses a tag that is not on the reading', async () => {
@@ -694,10 +683,9 @@ describe('readingRepository', () => {
         isFreebie: false,
       });
 
-      await assert.rejects(
+      await expect(
         repository().addScoringTag(challengeId, readingId, tagId),
-        rejectsWith('invalid-input'),
-      );
+      ).rejects.toSatisfy(rejectsWith('invalid-input'));
     });
 
     test('is idempotent on a tag already selected', async () => {
@@ -716,7 +704,7 @@ describe('readingRepository', () => {
         tagId,
       );
 
-      assert.deepEqual(reading.scoringTagIds, [tagId]);
+      expect(reading.scoringTagIds).toStrictEqual([tagId]);
     });
 
     test('refuses a selection past the challenge tag cap', async () => {
@@ -740,10 +728,9 @@ describe('readingRepository', () => {
       await repository().addScoringTag(challengeId, readingId, tags[0]!);
       await repository().addScoringTag(challengeId, readingId, tags[1]!);
 
-      await assert.rejects(
+      await expect(
         repository().addScoringTag(challengeId, readingId, tags[2]!),
-        rejectsWith('conflict'),
-      );
+      ).rejects.toSatisfy(rejectsWith('conflict'));
     });
 
     test('exempts a freebie from the cap', async () => {
@@ -771,7 +758,7 @@ describe('readingRepository', () => {
         tags[1]!,
       );
 
-      assert.equal(reading.scoringTagIds.length, 2);
+      expect(reading.scoringTagIds.length).toBe(2);
     });
 
     /**
@@ -819,7 +806,7 @@ describe('readingRepository', () => {
         const blocked = select(b, tags[2]!);
         await a.query('commit');
 
-        await assert.rejects(blocked, { code: '23514' });
+        await expect(blocked).rejects.toMatchObject({ code: '23514' });
         await b.query('rollback');
       } finally {
         await a.end();
@@ -827,7 +814,7 @@ describe('readingRepository', () => {
       }
 
       const reading = await repository().get(challengeId, readingId);
-      assert.equal(reading?.scoringTagIds.length, 2);
+      expect(reading?.scoringTagIds.length).toBe(2);
     });
   });
 
@@ -848,8 +835,8 @@ describe('readingRepository', () => {
         tagId,
       );
 
-      assert.deepEqual(reading.scoringTagIds, []);
-      assert.deepEqual(reading.eligibleTagIds, [tagId]);
+      expect(reading.scoringTagIds).toStrictEqual([]);
+      expect(reading.eligibleTagIds).toStrictEqual([tagId]);
     });
   });
 
@@ -871,8 +858,10 @@ describe('readingRepository', () => {
         [second],
       );
 
-      assert.deepEqual(reading.scoringTagIds, [second]);
-      assert.deepEqual(reading.eligibleTagIds.sort(), [first, second].sort());
+      expect(reading.scoringTagIds).toStrictEqual([second]);
+      expect(reading.eligibleTagIds.sort()).toStrictEqual(
+        [first, second].sort(),
+      );
     });
 
     test('refuses a tag that is not eligible on the reading', async () => {
@@ -885,10 +874,9 @@ describe('readingRepository', () => {
         isFreebie: false,
       });
 
-      await assert.rejects(
+      await expect(
         repository().replaceScoringTags(challengeId, readingId, [absent]),
-        rejectsWith('invalid-input'),
-      );
+      ).rejects.toSatisfy(rejectsWith('invalid-input'));
     });
   });
 
@@ -909,10 +897,9 @@ describe('readingRepository', () => {
 
       const reading = await repository().moveFreebie(challengeId, userId, to);
 
-      assert.equal(reading?.id, to);
-      assert.equal(reading?.isFreebie, true);
-      assert.equal(
-        (await repository().get(challengeId, from))?.isFreebie,
+      expect(reading?.id).toBe(to);
+      expect(reading?.isFreebie).toBe(true);
+      expect((await repository().get(challengeId, from))?.isFreebie).toBe(
         false,
       );
     });
@@ -925,12 +912,10 @@ describe('readingRepository', () => {
         isFreebie: true,
       });
 
-      assert.equal(
+      expect(
         await repository().moveFreebie(challengeId, userId, null),
-        undefined,
-      );
-      assert.equal(
-        (await repository().get(challengeId, readingId))?.isFreebie,
+      ).toBeUndefined();
+      expect((await repository().get(challengeId, readingId))?.isFreebie).toBe(
         false,
       );
     });
@@ -954,10 +939,9 @@ describe('readingRepository', () => {
       });
       await repository().replaceScoringTags(challengeId, readingId, tags);
 
-      await assert.rejects(
+      await expect(
         repository().moveFreebie(challengeId, userId, null),
-        rejectsWith('conflict'),
-      );
+      ).rejects.toSatisfy(rejectsWith('conflict'));
     });
   });
 
@@ -1003,12 +987,11 @@ describe('readingRepository', () => {
       );
 
       const plan = await repository().get(challengeId, first);
-      assert.equal(plan?.isFreebie, true);
-      assert.deepEqual(plan?.scoringTagIds.sort(), [one, two].sort());
-      assert.deepEqual(
+      expect(plan?.isFreebie).toBe(true);
+      expect(plan?.scoringTagIds.sort()).toStrictEqual([one, two].sort());
+      expect(
         (await repository().get(challengeId, second))?.scoringTagIds,
-        [two],
-      );
+      ).toStrictEqual([two]);
     });
 
     // The book losing the freebie is over the cap until the plan brings it
@@ -1036,10 +1019,10 @@ describe('readingRepository', () => {
 
       const loser = await repository().get(challengeId, first);
       const winner = await repository().get(challengeId, second);
-      assert.equal(loser?.isFreebie, false);
-      assert.deepEqual(loser?.scoringTagIds, [one]);
-      assert.equal(winner?.isFreebie, true);
-      assert.deepEqual(winner?.scoringTagIds.sort(), [one, two].sort());
+      expect(loser?.isFreebie).toBe(false);
+      expect(loser?.scoringTagIds).toStrictEqual([one]);
+      expect(winner?.isFreebie).toBe(true);
+      expect(winner?.scoringTagIds.sort()).toStrictEqual([one, two].sort());
     });
 
     test('keeps a freebie that stays put and is still over the cap', async () => {
@@ -1063,8 +1046,8 @@ describe('readingRepository', () => {
       );
 
       const held = await repository().get(challengeId, first);
-      assert.equal(held?.isFreebie, true);
-      assert.deepEqual(held?.scoringTagIds.sort(), [one, two].sort());
+      expect(held?.isFreebie).toBe(true);
+      expect(held?.scoringTagIds.sort()).toStrictEqual([one, two].sort());
     });
 
     test('clears a selection the plan leaves out of a reading it names', async () => {
@@ -1079,10 +1062,9 @@ describe('readingRepository', () => {
         null,
       );
 
-      assert.deepEqual(
+      expect(
         (await repository().get(challengeId, first))?.scoringTagIds,
-        [],
-      );
+      ).toStrictEqual([]);
     });
 
     test('clears the previous freebie when the plan names none', async () => {
@@ -1091,8 +1073,7 @@ describe('readingRepository', () => {
 
       await repository().applyPlan(challengeId, userId, [], null);
 
-      assert.equal(
-        (await repository().get(challengeId, first))?.isFreebie,
+      expect((await repository().get(challengeId, first))?.isFreebie).toBe(
         false,
       );
     });
@@ -1101,7 +1082,7 @@ describe('readingRepository', () => {
       const { userId, challengeId, tags, first, second } = await collection();
       const [one, two] = tags as [string, string];
 
-      await assert.rejects(
+      await expect(
         repository().applyPlan(
           challengeId,
           userId,
@@ -1111,14 +1092,12 @@ describe('readingRepository', () => {
           ],
           null,
         ),
-        rejectsWith('conflict'),
-      );
+      ).rejects.toSatisfy(rejectsWith('conflict'));
 
-      assert.deepEqual(
+      expect(
         (await repository().get(challengeId, first))?.scoringTagIds,
-        [],
         'the entry that would have succeeded is undone with the one that failed',
-      );
+      ).toStrictEqual([]);
     });
 
     test('exempts the reading it names as the freebie from the cap', async () => {
@@ -1131,10 +1110,9 @@ describe('readingRepository', () => {
         first,
       );
 
-      assert.deepEqual(
+      expect(
         (await repository().get(challengeId, first))?.scoringTagIds.sort(),
-        [...tags].sort(),
-      );
+      ).toStrictEqual([...tags].sort());
     });
 
     test('rejects a tag the reading does not hold', async () => {
@@ -1145,21 +1123,20 @@ describe('readingRepository', () => {
         [first],
       );
 
-      await assert.rejects(
+      await expect(
         repository().applyPlan(
           challengeId,
           userId,
           [{ readingId: first, scoringTagIds: [unheld] }],
           null,
         ),
-        rejectsWith('invalid-input'),
-      );
+      ).rejects.toSatisfy(rejectsWith('invalid-input'));
 
       const after = await pool.query<{ held: number }>(
         'select count(*)::int as held from reading_tags where reading_id = $1',
         [first],
       );
-      assert.equal(after.rows[0]?.held, rows[0]?.held);
+      expect(after.rows[0]?.held).toBe(rows[0]?.held);
     });
 
     test('reports a reading from another challenge as missing', async () => {
@@ -1172,15 +1149,14 @@ describe('readingRepository', () => {
         isFreebie: false,
       });
 
-      await assert.rejects(
+      await expect(
         repository().applyPlan(
           challengeId,
           userId,
           [{ readingId: stranger, scoringTagIds: [] }],
           null,
         ),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
   });
 
@@ -1196,12 +1172,9 @@ describe('readingRepository', () => {
 
       await repository().remove(challengeId, readingId);
 
-      assert.deepEqual(await repository().list(challengeId, userId), []);
-      assert.equal(
-        (await pool.query('select 1 from reading_tags')).rowCount,
-        0,
-      );
-      assert.equal((await pool.query('select 1 from tags')).rowCount, 1);
+      expect(await repository().list(challengeId, userId)).toStrictEqual([]);
+      expect((await pool.query('select 1 from reading_tags')).rowCount).toBe(0);
+      expect((await pool.query('select 1 from tags')).rowCount).toBe(1);
     });
 
     test('refuses to reach a reading in another challenge, tags intact', async () => {
@@ -1215,25 +1188,22 @@ describe('readingRepository', () => {
         isFreebie: false,
       });
 
-      await assert.rejects(
+      await expect(
         repository().remove(challengeId, readingId),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
 
       // The tag rows matter: `remove` deletes them before it learns the reading
       // is out of scope, so only the rollback keeps them.
-      assert.deepEqual(
+      expect(
         (await repository().get(second, readingId))?.eligibleTagIds,
-        [tagId],
-      );
+      ).toStrictEqual([tagId]);
     });
 
     test('rejects a reading that is already gone', async () => {
       const { challengeId } = await challenge();
-      await assert.rejects(
+      await expect(
         repository().remove(challengeId, ABSENT_ID),
-        rejectsWith('not-found'),
-      );
+      ).rejects.toSatisfy(rejectsWith('not-found'));
     });
   });
 });

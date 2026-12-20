@@ -1,26 +1,25 @@
-import { describe, test } from 'vitest';
-import { strict as assert } from 'node:assert';
+import { describe, test, expect } from 'vitest';
 import { calculateTagCounts, harmonicSum } from './statistics.js';
 import type { ScoringInput } from '@bookbingo/lib-types';
 
 describe('Statistics Core', () => {
   describe('harmonicSum', () => {
     test('should return 0 for n <= 0', () => {
-      assert.equal(harmonicSum(0), 0);
-      assert.equal(harmonicSum(-1), 0);
+      expect(harmonicSum(0)).toBe(0);
+      expect(harmonicSum(-1)).toBe(0);
     });
 
     test('should return 1 for n = 1', () => {
-      assert.equal(harmonicSum(1), 1);
+      expect(harmonicSum(1)).toBe(1);
     });
 
     test('should return 1.5 for n = 2', () => {
-      assert.equal(harmonicSum(2), 1.5);
+      expect(harmonicSum(2)).toBe(1.5);
     });
 
     test('should return correct value for n = 5', () => {
       const expected = 1 + 1 / 2 + 1 / 3 + 1 / 4 + 1 / 5;
-      assert.ok(Math.abs(harmonicSum(5) - expected) < 1e-10);
+      expect(Math.abs(harmonicSum(5) - expected)).toBeLessThan(1e-10);
     });
   });
 
@@ -28,7 +27,7 @@ describe('Statistics Core', () => {
     test('should return an empty map for no books', () => {
       const inputs: ScoringInput[] = [];
       const tagCounts = calculateTagCounts(inputs);
-      assert.equal(tagCounts.size, 0);
+      expect(tagCounts.size).toBe(0);
     });
 
     test('should correctly count tags from a list of books', () => {
@@ -39,11 +38,11 @@ describe('Statistics Core', () => {
         { tags: ['t01'], isFreebie: false },
       ];
       const tagCounts = calculateTagCounts(inputs);
-      assert.equal(tagCounts.get('t01'), 3);
-      assert.equal(tagCounts.get('t02'), 1);
-      assert.equal(tagCounts.get('t03'), 1);
-      assert.equal(tagCounts.get('t04'), 1);
-      assert.equal(tagCounts.size, 4);
+      expect(tagCounts.get('t01')).toBe(3);
+      expect(tagCounts.get('t02')).toBe(1);
+      expect(tagCounts.get('t03')).toBe(1);
+      expect(tagCounts.get('t04')).toBe(1);
+      expect(tagCounts.size).toBe(4);
     });
   });
 });

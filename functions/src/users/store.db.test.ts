@@ -1,5 +1,11 @@
-import { test, describe, beforeAll, beforeEach, afterAll } from 'vitest';
-import assert from 'node:assert/strict';
+import {
+  test,
+  describe,
+  beforeAll,
+  beforeEach,
+  afterAll,
+  expect,
+} from 'vitest';
 import { connectTestDatabase, type TestDatabase } from '../testing/db.js';
 import { seedBook, seedUser } from '../testing/factories.js';
 import { userProfileRepository } from './store.js';
@@ -17,7 +23,7 @@ describe('userProfileRepository', () => {
 
   describe('get', () => {
     test('returns null for an id with no row', async () => {
-      assert.equal(await repository().get('nobody'), null);
+      expect(await repository().get('nobody')).toBeNull();
     });
 
     test('maps a row to its API shape', async () => {
@@ -26,7 +32,7 @@ describe('userProfileRepository', () => {
         ['user-a', 'Ada', 'https://example.com/ada.png'],
       );
 
-      assert.deepEqual(await repository().get('user-a'), {
+      expect(await repository().get('user-a')).toStrictEqual({
         id: 'user-a',
         name: 'Ada',
         photoURL: 'https://example.com/ada.png',
@@ -38,8 +44,12 @@ describe('userProfileRepository', () => {
 
       const profile = await repository().get('user-a');
 
-      assert.deepEqual(profile, { id: 'user-a', name: 'Ada', photoURL: null });
-      assert.ok(profile && 'photoURL' in profile);
+      expect(profile).toStrictEqual({
+        id: 'user-a',
+        name: 'Ada',
+        photoURL: null,
+      });
+      expect(profile && 'photoURL' in profile).toBeTruthy();
     });
 
     test('does not expose stored columns missing from the API type', async () => {
@@ -47,7 +57,7 @@ describe('userProfileRepository', () => {
 
       const profile = await repository().get('user-a');
 
-      assert.deepEqual(Object.keys(profile ?? {}).sort(), [
+      expect(Object.keys(profile ?? {}).sort()).toStrictEqual([
         'id',
         'name',
         'photoURL',
@@ -57,7 +67,7 @@ describe('userProfileRepository', () => {
 
   describe('list', () => {
     test('returns an empty array when there are no users', async () => {
-      assert.deepEqual(await repository().list(), []);
+      expect(await repository().list()).toStrictEqual([]);
     });
 
     test('returns every user ordered by name', async () => {
@@ -66,10 +76,9 @@ describe('userProfileRepository', () => {
       await seedUser(pool, { id: 'user-a', name: 'Ada' });
       await seedUser(pool, { id: 'user-b', name: 'Bela' });
 
-      assert.deepEqual(
+      expect(
         (await repository().list()).map((profile) => profile.name),
-        ['Ada', 'Bela', 'Cleo'],
-      );
+      ).toStrictEqual(['Ada', 'Bela', 'Cleo']);
     });
   });
 
@@ -81,7 +90,7 @@ describe('userProfileRepository', () => {
         photoURL: 'https://example.com/ada.png',
       });
 
-      assert.deepEqual(await repository().get('user-a'), {
+      expect(await repository().get('user-a')).toStrictEqual({
         id: 'user-a',
         name: 'Ada',
         photoURL: 'https://example.com/ada.png',
@@ -97,7 +106,7 @@ describe('userProfileRepository', () => {
         photoURL: 'https://example.com/ada.png',
       });
 
-      assert.deepEqual(await repository().get('user-a'), {
+      expect(await repository().get('user-a')).toStrictEqual({
         id: 'user-a',
         name: 'Ada Lovelace',
         photoURL: 'https://example.com/ada.png',
@@ -112,7 +121,7 @@ describe('userProfileRepository', () => {
 
       await repository().upsert({ id: 'user-a', name: 'Ada', photoURL: null });
 
-      assert.equal((await repository().get('user-a'))?.photoURL, null);
+      expect((await repository().get('user-a'))?.photoURL).toBeNull();
     });
 
     test('stamps updated_at and leaves created_at alone', async () => {
@@ -122,7 +131,7 @@ describe('userProfileRepository', () => {
         created_at: Date;
         updated_at: Date | null;
       }>('select created_at, updated_at from users where id = $1', ['user-a']);
-      assert.equal(before.rows[0]?.updated_at, null);
+      expect(before.rows[0]?.updated_at).toBeNull();
 
       await repository().upsert({ id: 'user-a', name: 'Ada', photoURL: null });
 
@@ -130,8 +139,10 @@ describe('userProfileRepository', () => {
         created_at: Date;
         updated_at: Date | null;
       }>('select created_at, updated_at from users where id = $1', ['user-a']);
-      assert.deepEqual(after.rows[0]?.created_at, before.rows[0]?.created_at);
-      assert.ok(after.rows[0]?.updated_at instanceof Date);
+      expect(after.rows[0]?.created_at).toStrictEqual(
+        before.rows[0]?.created_at,
+      );
+      expect(after.rows[0]?.updated_at).toBeInstanceOf(Date);
     });
   });
 
@@ -145,12 +156,14 @@ describe('userProfileRepository', () => {
 
       // 23001 (restrict_violation), not the 23503 a foreign key usually
       // reports — the distinction `pgErrors` has to map.
-      await assert.rejects(
+      await expect(
         testDb.db.query('delete from users where id = $1', [userId]),
-        { code: '23001', constraint: 'books_created_by_fkey' },
-      );
+      ).rejects.toMatchObject({
+        code: '23001',
+        constraint: 'books_created_by_fkey',
+      });
 
-      assert.ok(await repository().get(userId));
+      expect(await repository().get(userId)).toBeTruthy();
     });
   });
 });

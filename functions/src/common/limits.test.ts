@@ -1,5 +1,4 @@
-import { test, describe } from 'vitest';
-import assert from 'node:assert';
+import { test, describe, expect } from 'vitest';
 import { DomainError } from './errors.js';
 import { requireCompleteScan } from './limits.js';
 
@@ -8,16 +7,17 @@ const docs = (count: number): readonly unknown[] =>
 
 describe('requireCompleteScan', () => {
   test('accepts a read that exactly fills the cap', () => {
-    assert.doesNotThrow(() => requireCompleteScan('readings', docs(10), 10));
+    expect(() => requireCompleteScan('readings', docs(10), 10)).not.toThrow();
   });
 
   test('rejects the cap-plus-one read a caller fetches to detect truncation', () => {
-    assert.throws(
-      () => requireCompleteScan('readings', docs(11), 10),
-      (error: unknown) =>
-        error instanceof DomainError &&
-        error.kind === 'corrupt' &&
-        error.details['collection'] === 'readings',
+    expect(() => requireCompleteScan('readings', docs(11), 10)).toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof DomainError &&
+          error.kind === 'corrupt' &&
+          error.details['collection'] === 'readings',
+      ),
     );
   });
 });

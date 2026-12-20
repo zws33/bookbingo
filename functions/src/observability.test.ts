@@ -1,14 +1,13 @@
-import { test, describe } from 'vitest';
-import assert from 'node:assert';
+import { test, describe, expect } from 'vitest';
 import { describeError } from './observability.js';
 
 describe('describeError', () => {
   test('flattens name and message', () => {
     const fields = describeError(new TypeError('boom'));
 
-    assert.equal(fields.errorName, 'TypeError');
-    assert.equal(fields.errorMessage, 'boom');
-    assert.equal(typeof fields.stack, 'string');
+    expect(fields.errorName).toBe('TypeError');
+    expect(fields.errorMessage).toBe('boom');
+    expect(typeof fields.stack).toBe('string');
   });
 
   test('lifts an Error cause, including its diagnostic code', () => {
@@ -21,23 +20,23 @@ describe('describeError', () => {
 
     const fields = describeError(error);
 
-    assert.equal(fields.errorMessage, 'fetch failed');
-    assert.equal(fields.causeName, 'Error');
-    assert.equal(fields.causeMessage, 'connect ETIMEDOUT 1.2.3.4:443');
-    assert.equal(fields.causeCode, 'UND_ERR_CONNECT_TIMEOUT');
+    expect(fields.errorMessage).toBe('fetch failed');
+    expect(fields.causeName).toBe('Error');
+    expect(fields.causeMessage).toBe('connect ETIMEDOUT 1.2.3.4:443');
+    expect(fields.causeCode).toBe('UND_ERR_CONNECT_TIMEOUT');
   });
 
   test('stringifies a non-Error cause', () => {
     const fields = describeError(new Error('outer', { cause: 'plain string' }));
 
-    assert.equal(fields.causeMessage, 'plain string');
-    assert.equal(fields.causeName, undefined);
+    expect(fields.causeMessage).toBe('plain string');
+    expect(fields.causeName).toBeUndefined();
   });
 
   test('handles a thrown non-Error', () => {
     const fields = describeError('just a string');
 
-    assert.equal(fields.errorName, 'NonError');
-    assert.equal(fields.errorMessage, 'just a string');
+    expect(fields.errorName).toBe('NonError');
+    expect(fields.errorMessage).toBe('just a string');
   });
 });

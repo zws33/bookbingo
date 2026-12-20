@@ -1,5 +1,4 @@
-import { test } from 'vitest';
-import { strict as assert } from 'node:assert';
+import { test, expect } from 'vitest';
 import { log, initLogger } from './logger.js';
 
 // Each test calls initLogger to reset module state before asserting.
@@ -18,9 +17,9 @@ test('log.event calls dispatch with name and params', () => {
 
   log.event('add_book', { book_id: '123' });
 
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0]![0], 'add_book');
-  assert.deepEqual(calls[0]![1], { book_id: '123' });
+  expect(calls.length).toBe(1);
+  expect(calls[0]![0]).toBe('add_book');
+  expect(calls[0]![1]).toStrictEqual({ book_id: '123' });
 });
 
 test('log.event calls dispatch with no params when omitted', () => {
@@ -32,9 +31,9 @@ test('log.event calls dispatch with no params when omitted', () => {
 
   log.event('delete_book');
 
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0]![0], 'delete_book');
-  assert.equal(calls[0]![1], undefined);
+  expect(calls.length).toBe(1);
+  expect(calls[0]![0]).toBe('delete_book');
+  expect(calls[0]![1]).toBeUndefined();
 });
 
 test('log.error dispatches app_error event with label and message', () => {
@@ -49,9 +48,9 @@ test('log.error dispatches app_error event with label and message', () => {
   log.error('books', new Error('database unavailable'));
   console.error = originalError;
 
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0]![0], 'app_error');
-  assert.deepEqual(calls[0]![1], {
+  expect(calls.length).toBe(1);
+  expect(calls[0]![0]).toBe('app_error');
+  expect(calls[0]![1]).toStrictEqual({
     label: 'books',
     message: 'database unavailable',
   });
@@ -69,7 +68,7 @@ test('log.error dispatches app_error with string message', () => {
   log.error('auth', 'token expired');
   console.error = originalError;
 
-  assert.equal(calls[0]![1]?.message, 'token expired');
+  expect(calls[0]![1]?.message).toBe('token expired');
 });
 
 test('log.error is safe when dispatch is null', () => {
@@ -89,8 +88,8 @@ test('log.warn writes to console regardless of isDev', () => {
   log.warn('books', 'dropping invalid thumbnailUrl');
 
   console.warn = originalWarn;
-  assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0], ['[books]', 'dropping invalid thumbnailUrl']);
+  expect(calls.length).toBe(1);
+  expect(calls[0]).toStrictEqual(['[books]', 'dropping invalid thumbnailUrl']);
 });
 
 test('log.debug writes to console when isDev is true', () => {
@@ -102,7 +101,7 @@ test('log.debug writes to console when isDev is true', () => {
   log.debug('firebase', 'initializing');
 
   console.debug = originalDebug;
-  assert.equal(calls.length, 1);
+  expect(calls.length).toBe(1);
 });
 
 test('log.debug is a no-op when isDev is false', () => {
@@ -114,5 +113,5 @@ test('log.debug is a no-op when isDev is false', () => {
   log.debug('firebase', 'initializing');
 
   console.debug = originalDebug;
-  assert.equal(calls.length, 0);
+  expect(calls.length).toBe(0);
 });

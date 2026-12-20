@@ -1,5 +1,4 @@
-import { describe, test } from 'vitest';
-import { strict as assert } from 'node:assert';
+import { describe, test, expect } from 'vitest';
 import { Engines } from '../domain/scoringEngines.js';
 import { scoreCalculator } from './scoreCalculator.js';
 
@@ -19,7 +18,7 @@ describe('scoreCalculator', () => {
 
     // Coverage of 3 is full in a 3-tag vocabulary and barely any of a 40-tag
     // one, so the same readings decay differently.
-    assert.ok(narrow(same).score > wide(same).score);
+    expect(narrow(same).score).toBeGreaterThan(wide(same).score);
   });
 
   test('scores every input list independently', () => {
@@ -31,18 +30,18 @@ describe('scoreCalculator', () => {
     scoreOf(second);
 
     // A reused calculator must not carry the previous list's tile counts.
-    assert.deepEqual(scoreOf(first), firstFromFreshEngine);
+    expect(scoreOf(first)).toStrictEqual(firstFromFreshEngine);
   });
 
   test('scores a challenge with no tags at all', () => {
     // A draft challenge before its vocabulary exists: N = 0, and no reading can
     // reference a tag that is not there, so there is nothing to score.
-    assert.equal(scoreCalculator('SHIFTED_HARMONIC', 0)([]).score, 0);
+    expect(scoreCalculator('SHIFTED_HARMONIC', 0)([]).score).toBe(0);
   });
 
   test('every engine scores an empty list as zero', () => {
     for (const engine of Engines) {
-      assert.deepEqual(scoreCalculator(engine, 25)([]), {
+      expect(scoreCalculator(engine, 25)([])).toStrictEqual({
         score: 0,
         varietyPoints: 0,
         volumePoints: 0,
@@ -55,9 +54,9 @@ describe('scoreCalculator', () => {
   test('every engine counts books and tags the same way', () => {
     for (const engine of Engines) {
       const dto = scoreCalculator(engine, 25)(readings([2, 1]));
-      assert.deepEqual(dto.tileCounts, { t0: 2, t1: 1 });
-      assert.equal(dto.varietyPoints, 2);
-      assert.equal(dto.totalBooks, 3);
+      expect(dto.tileCounts).toStrictEqual({ t0: 2, t1: 1 });
+      expect(dto.varietyPoints).toBe(2);
+      expect(dto.totalBooks).toBe(3);
     }
   });
 });

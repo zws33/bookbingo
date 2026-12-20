@@ -1,5 +1,4 @@
-import { describe, it } from 'vitest';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'vitest';
 import * as api from './index.js';
 
 /**
@@ -61,20 +60,18 @@ const CALLABLES = [
 
 describe('the deployed callables', () => {
   it('are exactly the committed list', () => {
-    assert.deepEqual(
+    expect(
       Object.keys(api).sort(),
-      CALLABLES,
       'A name added, removed or renamed here changes what `firebase deploy` ' +
         'creates and deletes. Update CALLABLES deliberately, and the client ' +
         'call site with it.',
-    );
+    ).toStrictEqual(CALLABLES);
   });
 
   it('carries no V2 suffix', () => {
-    assert.deepEqual(
+    expect(
       CALLABLES.filter((name) => /V\d$/.test(name)),
-      [],
       'The suffix marked the Firestore-to-Postgres migration and is retired.',
-    );
+    ).toStrictEqual([]);
   });
 });

@@ -1,5 +1,4 @@
-import { test, describe } from 'vitest';
-import assert from 'node:assert';
+import { test, describe, expect } from 'vitest';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { bookHandlers, OPEN_LIBRARY } from './handler.js';
 import type { BookRepository, NewBook } from './store.js';
@@ -68,10 +67,9 @@ const wrote = (sink: { book?: NewBook; refs?: unknown }) => ({
 
 describe('bookHandlers.fetchDetails', () => {
   test('requires a signed-in caller', async () => {
-    await assert.rejects(
+    await expect(
       handlers().fetchDetails(makeRequest(undefined, { externalId: WORK_KEY })),
-      { code: 'unauthenticated' },
-    );
+    ).rejects.toMatchObject({ code: 'unauthenticated' });
   });
 
   for (const externalId of [
@@ -83,10 +81,9 @@ describe('bookHandlers.fetchDetails', () => {
     '',
   ]) {
     test(`rejects ${JSON.stringify(externalId)} as an external id`, async () => {
-      await assert.rejects(
+      await expect(
         handlers().fetchDetails(makeRequest(AUTH, { externalId })),
-        { code: 'invalid-argument' },
-      );
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
     });
   }
 
@@ -96,11 +93,11 @@ describe('bookHandlers.fetchDetails', () => {
       getDetails: () => Promise.resolve(DETAILS),
     }).fetchDetails(makeRequest(AUTH, { externalId: WORK_KEY }));
 
-    assert.equal(book.title, 'Piranesi');
-    assert.equal(book.author, 'Susanna Clarke');
-    assert.equal(book.thumbnailUrl, 'https://covers.example/1.jpg');
-    assert.match(book.id, /^[0-9a-f]{32}$/);
-    assert.deepEqual(Object.keys(book).sort(), [
+    expect(book.title).toBe('Piranesi');
+    expect(book.author).toBe('Susanna Clarke');
+    expect(book.thumbnailUrl).toBe('https://covers.example/1.jpg');
+    expect(book.id).toMatch(/^[0-9a-f]{32}$/);
+    expect(Object.keys(book).sort()).toEqual([
       'author',
       'id',
       'thumbnailUrl',
@@ -114,7 +111,7 @@ describe('bookHandlers.fetchDetails', () => {
       getDetails: () => Promise.resolve(DETAILS),
     }).fetchDetails(makeRequest(AUTH, { externalId: WORK_KEY }));
 
-    assert.equal(sink.book?.createdBy, null);
+    expect(sink.book?.createdBy).toBeNull();
   });
 
   test('writes the work key as an external ref', async () => {
@@ -123,13 +120,13 @@ describe('bookHandlers.fetchDetails', () => {
       getDetails: () => Promise.resolve(DETAILS),
     }).fetchDetails(makeRequest(AUTH, { externalId: WORK_KEY }));
 
-    assert.deepEqual(sink.refs, [
+    expect(sink.refs).toEqual([
       { source: OPEN_LIBRARY, externalId: WORK_KEY, details: {} },
     ]);
   });
 
   test('maps a 404 to not-found', async () => {
-    await assert.rejects(
+    await expect(
       handlers(
         {},
         {
@@ -139,13 +136,12 @@ describe('bookHandlers.fetchDetails', () => {
             ),
         },
       ).fetchDetails(makeRequest(AUTH, { externalId: WORK_KEY })),
-      { code: 'not-found' },
-    );
+    ).rejects.toMatchObject({ code: 'not-found' });
   });
 
   for (const status of [500, 503, 429] as const) {
     test(`maps a ${status} to unavailable`, async () => {
-      await assert.rejects(
+      await expect(
         handlers(
           {},
           {
@@ -155,19 +151,20 @@ describe('bookHandlers.fetchDetails', () => {
               ),
           },
         ).fetchDetails(makeRequest(AUTH, { externalId: WORK_KEY })),
-        { code: 'unavailable' },
-      );
+      ).rejects.toMatchObject({ code: 'unavailable' });
     });
   }
 
   test('withholds a write failure from the caller', async () => {
-    await assert.rejects(
+    await expect(
       handlers(
         { createIfAbsent: () => Promise.reject(new Error('unique violation')) },
         { getDetails: () => Promise.resolve(DETAILS) },
       ).fetchDetails(makeRequest(AUTH, { externalId: WORK_KEY })),
-      { code: 'internal', message: 'Failed to create book.' },
-    );
+    ).rejects.toMatchObject({
+      code: 'internal',
+      message: 'Failed to create book.',
+    });
   });
 });
 
@@ -179,19 +176,17 @@ describe('bookHandlers.createManual', () => {
   };
 
   test('requires a signed-in caller', async () => {
-    await assert.rejects(
+    await expect(
       handlers().createManual(makeRequest(undefined, MANUAL)),
-      { code: 'unauthenticated' },
-    );
+    ).rejects.toMatchObject({ code: 'unauthenticated' });
   });
 
   test('accepts no metadata fields', async () => {
-    await assert.rejects(
+    await expect(
       handlers().createManual(
         makeRequest(AUTH, { title: 'A', author: 'B', metadata: {} }),
       ),
-      /thumbnailUrl/,
-    );
+    ).rejects.toThrow(/thumbnailUrl/);
   });
 
   test('attributes a manual book to its creator', async () => {
@@ -200,10 +195,10 @@ describe('bookHandlers.createManual', () => {
       makeRequest(AUTH, MANUAL),
     );
 
-    assert.equal(sink.book?.createdBy, AUTH.uid);
-    assert.equal(sink.refs, undefined);
-    assert.equal(book.title, 'Piranesi');
-    assert.equal(book.thumbnailUrl, null);
+    expect(sink.book?.createdBy).toBe(AUTH.uid);
+    expect(sink.refs).toBeUndefined();
+    expect(book.title).toBe('Piranesi');
+    expect(book.thumbnailUrl).toBeNull();
   });
 
   test('keeps a cover when one is given', async () => {
@@ -215,21 +210,19 @@ describe('bookHandlers.createManual', () => {
       }),
     );
 
-    assert.equal(book.thumbnailUrl, 'https://covers.example/2.jpg');
+    expect(book.thumbnailUrl).toBe('https://covers.example/2.jpg');
   });
 
   for (const field of ['title', 'author'] as const) {
     test(`rejects a punctuation-only ${field}`, async () => {
-      await assert.rejects(
+      await expect(
         handlers().createManual(
           makeRequest(AUTH, { ...MANUAL, [field]: '!!!' }),
         ),
-        {
-          code: 'invalid-argument',
-          message:
-            'Title and author must contain at least one letter or digit.',
-        },
-      );
+      ).rejects.toMatchObject({
+        code: 'invalid-argument',
+        message: 'Title and author must contain at least one letter or digit.',
+      });
     });
   }
 
@@ -241,6 +234,6 @@ describe('bookHandlers.createManual', () => {
       makeRequest(AUTH, { ...MANUAL, title: '  Piranesi  ' }),
     );
 
-    assert.equal(first.book?.id, second.book?.id);
+    expect(first.book?.id).toBe(second.book?.id);
   });
 });

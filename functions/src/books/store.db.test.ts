@@ -1,5 +1,11 @@
-import { test, describe, beforeAll, beforeEach, afterAll } from 'vitest';
-import assert from 'node:assert/strict';
+import {
+  test,
+  describe,
+  beforeAll,
+  beforeEach,
+  afterAll,
+  expect,
+} from 'vitest';
 import { DomainError } from '../common/errors.js';
 import { inTransaction } from '../db/transaction.js';
 import { connectTestDatabase, type TestDatabase } from '../testing/db.js';
@@ -25,7 +31,7 @@ describe('bookRepository', () => {
 
   describe('getByIds', () => {
     test('returns an empty map for no ids', async () => {
-      assert.deepEqual(await repository().getByIds([]), new Map());
+      expect(await repository().getByIds([])).toStrictEqual(new Map());
     });
 
     test('keys each book by its id', async () => {
@@ -35,14 +41,14 @@ describe('bookRepository', () => {
 
       const found = await repository().getByIds([first, second]);
 
-      assert.equal(found.size, 2);
-      assert.deepEqual(found.get(first), {
+      expect(found.size).toBe(2);
+      expect(found.get(first)).toStrictEqual({
         id: first,
         title: 'Dune',
         author: 'Herbert',
         thumbnailUrl: null,
       });
-      assert.equal(found.get(second)?.title, 'Ubik');
+      expect(found.get(second)?.title).toBe('Ubik');
     });
 
     test('resolves a repeated id once', async () => {
@@ -50,7 +56,7 @@ describe('bookRepository', () => {
 
       const found = await repository().getByIds([id, id, id]);
 
-      assert.equal(found.size, 1);
+      expect(found.size).toBe(1);
     });
 
     test('returns the stored thumbnail', async () => {
@@ -58,8 +64,7 @@ describe('bookRepository', () => {
         thumbnailUrl: 'https://example.com/cover.jpg',
       });
 
-      assert.equal(
-        (await repository().getByIds([id])).get(id)?.thumbnailUrl,
+      expect((await repository().getByIds([id])).get(id)?.thumbnailUrl).toBe(
         'https://example.com/cover.jpg',
       );
     });
@@ -69,15 +74,14 @@ describe('bookRepository', () => {
       const missingA = bookId('a');
       const missingB = bookId('b');
 
-      await assert.rejects(
+      await expect(
         repository().getByIds([id, missingA, missingB]),
-        (error: unknown) => {
-          assert.ok(error instanceof MissingBookError);
-          assert.deepEqual(error.bookIds.sort(), [missingA, missingB].sort());
-          assert.equal(error.kind, 'corrupt');
-          return true;
-        },
-      );
+      ).rejects.toSatisfy((error: MissingBookError) => {
+        expect(error).toBeInstanceOf(MissingBookError);
+        expect(error.bookIds.sort()).toStrictEqual([missingA, missingB].sort());
+        expect(error.kind).toBe('corrupt');
+        return true;
+      });
     });
   });
 
@@ -96,15 +100,14 @@ describe('bookRepository', () => {
         '/works/OL1W',
       );
 
-      assert.equal(found?.id, id);
-      assert.equal(found?.title, 'Dune');
+      expect(found?.id).toBe(id);
+      expect(found?.title).toBe('Dune');
     });
 
     test('returns undefined for an external id nothing points at', async () => {
-      assert.equal(
+      expect(
         await repository().findByExternalRef(OPEN_LIBRARY, '/works/OL404W'),
-        undefined,
-      );
+      ).toBeUndefined();
     });
   });
 
@@ -120,9 +123,8 @@ describe('bookRepository', () => {
     test('inserts the book and reports it created', async () => {
       const written = await repository().createIfAbsent(dune);
 
-      assert.deepEqual(written, { bookId: dune.id, created: true });
-      assert.equal(
-        (await repository().getByIds([dune.id])).get(dune.id)?.title,
+      expect(written).toStrictEqual({ bookId: dune.id, created: true });
+      expect((await repository().getByIds([dune.id])).get(dune.id)?.title).toBe(
         'Dune',
       );
     });
@@ -135,9 +137,8 @@ describe('bookRepository', () => {
         title: 'Dune (revised)',
       });
 
-      assert.deepEqual(written, { bookId: dune.id, created: false });
-      assert.equal(
-        (await repository().getByIds([dune.id])).get(dune.id)?.title,
+      expect(written).toStrictEqual({ bookId: dune.id, created: false });
+      expect((await repository().getByIds([dune.id])).get(dune.id)?.title).toBe(
         'Dune',
       );
     });
@@ -151,7 +152,7 @@ describe('bookRepository', () => {
         'select created_by from books where id = $1',
         [dune.id],
       );
-      assert.equal(rows[0]?.created_by, userId);
+      expect(rows[0]?.created_by).toBe(userId);
     });
 
     test('inserts the external refs alongside the book', async () => {
@@ -171,11 +172,11 @@ describe('bookRepository', () => {
         'select external_id, details from book_external_refs where book_id = $1 order by external_id',
         [dune.id],
       );
-      assert.deepEqual(
-        rows.map((row) => row.external_id),
-        ['/books/OL2M', '/works/OL1W'],
-      );
-      assert.deepEqual(rows[1]?.details, { coverId: 42 });
+      expect(rows.map((row) => row.external_id)).toStrictEqual([
+        '/books/OL2M',
+        '/works/OL1W',
+      ]);
+      expect(rows[1]?.details).toStrictEqual({ coverId: 42 });
     });
 
     test('does not duplicate a ref the book already has', async () => {
@@ -192,7 +193,7 @@ describe('bookRepository', () => {
         'select 1 from book_external_refs where book_id = $1',
         [dune.id],
       );
-      assert.equal(rowCount, 1);
+      expect(rowCount).toBe(1);
     });
 
     test('writes nothing when a ref insert fails', async () => {
@@ -204,64 +205,56 @@ describe('bookRepository', () => {
         [other, OPEN_LIBRARY, '/works/OL1W'],
       );
 
-      await assert.rejects(
+      await expect(
         repository().createIfAbsent(dune, [
           { source: OPEN_LIBRARY, externalId: '/works/OL1W', details: {} },
         ]),
-        (error: unknown) => {
-          assert.ok(error instanceof DomainError);
-          assert.equal(error.kind, 'corrupt');
-          return true;
-        },
-      );
+      ).rejects.toSatisfy((error: unknown) => {
+        expect(error).toBeInstanceOf(DomainError);
+        expect(error).toMatchObject({ kind: 'corrupt' });
+        return true;
+      });
 
       const { rowCount } = await pool.query(
         'select 1 from books where id = $1',
         [dune.id],
       );
-      assert.equal(
-        rowCount,
-        0,
-        'the book must not survive a failed ref insert',
-      );
+      expect(rowCount, 'the book must not survive a failed ref insert').toBe(0);
     });
 
     test('joins a transaction the caller already opened', async () => {
-      await assert.rejects(
+      await expect(
         inTransaction(testDb.db, async (client) => {
           await bookRepository(client).createIfAbsent(dune);
           throw new Error('caller rolled back');
         }),
-        /caller rolled back/,
-      );
+      ).rejects.toThrow(/caller rolled back/);
 
       const { rowCount } = await testDb.db.query(
         'select 1 from books where id = $1',
         [dune.id],
       );
-      assert.equal(rowCount, 0);
+      expect(rowCount).toBe(0);
     });
 
     test('rejects a creator who does not exist', async () => {
-      await assert.rejects(
+      await expect(
         repository().createIfAbsent({ ...dune, createdBy: 'nobody' }),
-        (error: unknown) => {
-          assert.ok(error instanceof DomainError);
-          assert.equal(error.kind, 'not-found');
-          return true;
-        },
-      );
+      ).rejects.toSatisfy((error: unknown) => {
+        expect(error).toBeInstanceOf(DomainError);
+        expect(error).toMatchObject({ kind: 'not-found' });
+        return true;
+      });
     });
 
     test('rejects a blank title', async () => {
-      await assert.rejects(
+      await expect(
         repository().createIfAbsent({ ...dune, title: '   ' }),
-        (error: unknown) => {
-          assert.ok(error instanceof DomainError);
-          assert.equal(error.kind, 'invalid-input');
-          return true;
-        },
-      );
+      ).rejects.toSatisfy((error: unknown) => {
+        expect(error).toBeInstanceOf(DomainError);
+        expect(error).toMatchObject({ kind: 'invalid-input' });
+        return true;
+      });
     });
   });
 
@@ -271,7 +264,7 @@ describe('bookRepository', () => {
   // comment claims the guarantee and nothing else checks it.
   describe('schema', () => {
     test('rejects an id that was not derived', async () => {
-      await assert.rejects(
+      await expect(
         repository().createIfAbsent({
           id: 'not-a-derived-id',
           title: 'Dune',
@@ -279,15 +272,13 @@ describe('bookRepository', () => {
           thumbnailUrl: null,
           createdBy: null,
         }),
-        (error: unknown) => {
-          assert.ok(!(error instanceof DomainError), 'stays a 500');
-          assert.equal(
-            (error as { constraint?: string }).constraint,
-            'books_id_check',
-          );
-          return true;
-        },
-      );
+      ).rejects.toSatisfy((error: unknown) => {
+        expect(error, 'stays a 500').not.toBeInstanceOf(DomainError);
+        expect((error as { constraint?: string }).constraint).toBe(
+          'books_id_check',
+        );
+        return true;
+      });
     });
   });
 });

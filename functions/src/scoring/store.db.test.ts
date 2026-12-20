@@ -1,5 +1,11 @@
-import { test, describe, beforeAll, beforeEach, afterAll } from 'vitest';
-import assert from 'node:assert/strict';
+import {
+  test,
+  describe,
+  beforeAll,
+  beforeEach,
+  afterAll,
+  expect,
+} from 'vitest';
 import { DomainError } from '../common/errors.js';
 import { connectTestDatabase, type TestDatabase } from '../testing/db.js';
 import {
@@ -30,8 +36,7 @@ describe('scoringConfigRepository', () => {
   describe('getEngine', () => {
     test('defaults an unconfigured challenge to shifted-harmonic', async () => {
       const challengeId = await challenge();
-      assert.equal(
-        await repository().getEngine(challengeId),
+      expect(await repository().getEngine(challengeId)).toBe(
         'SHIFTED_HARMONIC',
       );
     });
@@ -42,8 +47,7 @@ describe('scoringConfigRepository', () => {
         challengeId,
         engine: 'SHIFTED_HARMONIC',
       });
-      assert.equal(
-        await repository().getEngine(challengeId),
+      expect(await repository().getEngine(challengeId)).toBe(
         'SHIFTED_HARMONIC',
       );
     });
@@ -51,12 +55,11 @@ describe('scoringConfigRepository', () => {
     test('defaults a challenge that does not exist', async () => {
       // Scoring already refused a non-member before reaching here, so an
       // absent id is not this repository's rejection to make.
-      assert.equal(await repository().getEngine(ABSENT_ID), 'SHIFTED_HARMONIC');
+      expect(await repository().getEngine(ABSENT_ID)).toBe('SHIFTED_HARMONIC');
     });
 
     test('defaults a malformed id rather than raising', async () => {
-      assert.equal(
-        await repository().getEngine('not-a-uuid'),
+      expect(await repository().getEngine('not-a-uuid')).toBe(
         'SHIFTED_HARMONIC',
       );
     });
@@ -68,8 +71,7 @@ describe('scoringConfigRepository', () => {
 
       await repository().setEngine(challengeId, 'SHIFTED_HARMONIC');
 
-      assert.equal(
-        await repository().getEngine(challengeId),
+      expect(await repository().getEngine(challengeId)).toBe(
         'SHIFTED_HARMONIC',
       );
     });
@@ -88,29 +90,26 @@ describe('scoringConfigRepository', () => {
         'select updated_at from challenge_scoring_config where challenge_id = $1',
         [challengeId],
       );
-      assert.equal(after.length, 1);
-      assert.ok(
-        (after[0]?.updated_at.getTime() ?? 0) >=
-          (before[0]?.updated_at.getTime() ?? 0),
+      expect(after.length).toBe(1);
+      expect(after[0]?.updated_at.getTime() ?? 0).toBeGreaterThanOrEqual(
+        before[0]?.updated_at.getTime() ?? 0,
       );
     });
 
     test('rejects a challenge that does not exist', async () => {
-      await assert.rejects(
+      await expect(
         repository().setEngine(ABSENT_ID, 'SHIFTED_HARMONIC'),
-        (error: unknown) => {
-          assert.ok(error instanceof DomainError);
-          assert.equal(error.kind, 'not-found');
-          return true;
-        },
-      );
+      ).rejects.toSatisfy((error: unknown) => {
+        expect(error).toBeInstanceOf(DomainError);
+        expect(error).toMatchObject({ kind: 'not-found' });
+        return true;
+      });
     });
 
     test('reports a malformed id as not found rather than failing', async () => {
-      await assert.rejects(
+      await expect(
         repository().setEngine('not-a-uuid', 'SHIFTED_HARMONIC'),
-        { kind: 'not-found' },
-      );
+      ).rejects.toMatchObject({ kind: 'not-found' });
     });
   });
 
@@ -121,23 +120,21 @@ describe('scoringConfigRepository', () => {
     for (const engine of ['HARMONIC', 'COVERAGE_DECAY']) {
       test(`refuses ${engine}, which the deployment does not implement`, async () => {
         const challengeId = await challenge();
-        await assert.rejects(
+        await expect(
           seedScoringConfig(testDb.db, { challengeId, engine }),
-          /challenge_scoring_config_engine_check/,
-        );
+        ).rejects.toThrow(/challenge_scoring_config_engine_check/);
       });
     }
 
     test('holds one engine per challenge', async () => {
       const challengeId = await challenge();
       await seedScoringConfig(testDb.db, { challengeId });
-      await assert.rejects(
+      await expect(
         seedScoringConfig(testDb.db, {
           challengeId,
           engine: 'SHIFTED_HARMONIC',
         }),
-        /challenge_scoring_config_pkey/,
-      );
+      ).rejects.toThrow(/challenge_scoring_config_pkey/);
     });
 
     /**
@@ -156,7 +153,7 @@ describe('scoringConfigRepository', () => {
         'select 1 from challenge_scoring_config where challenge_id = $1',
         [challengeId],
       );
-      assert.equal(rowCount, 0);
+      expect(rowCount).toBe(0);
     });
   });
 });

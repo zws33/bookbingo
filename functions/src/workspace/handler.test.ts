@@ -1,5 +1,4 @@
-import { test, describe } from 'vitest';
-import assert from 'node:assert';
+import { test, describe, expect } from 'vitest';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import type { Book, BookRepository } from '../books/store.js';
 import {
@@ -171,20 +170,20 @@ describe('workspaceHandlers.get', () => {
       list: () => Promise.resolve([makeReading()]),
     }).get(makeRequest(AUTH));
 
-    assert.equal(workspace.challengeId, CHALLENGE_ID);
-    assert.equal(workspace.tagCap, 2);
-    assert.deepEqual(workspace.tags, [
+    expect(workspace.challengeId).toBe(CHALLENGE_ID);
+    expect(workspace.tagCap).toBe(2);
+    expect(workspace.tags).toEqual([
       { id: 'tag-1', name: 'One' },
       { id: 'tag-2', name: 'Two' },
       { id: 'tag-3', name: 'Three' },
     ]);
-    assert.equal(workspace.freebieReadingId, null);
-    assert.deepEqual(workspace.readings[0]?.eligibleTagIds, ['tag-1', 'tag-2']);
-    assert.deepEqual(workspace.readings[0]?.scoringTagIds, ['tag-1']);
-    assert.equal(workspace.readings[0]?.commitment, 'partial');
-    assert.equal(workspace.readings[0]?.tagBudget, 2);
-    assert.equal(workspace.readings[0]?.book.title, 'Piranesi');
-    assert.ok(workspace.score.score > 0);
+    expect(workspace.freebieReadingId).toBeNull();
+    expect(workspace.readings[0]?.eligibleTagIds).toEqual(['tag-1', 'tag-2']);
+    expect(workspace.readings[0]?.scoringTagIds).toEqual(['tag-1']);
+    expect(workspace.readings[0]?.commitment).toBe('partial');
+    expect(workspace.readings[0]?.tagBudget).toBe(2);
+    expect(workspace.readings[0]?.book.title).toBe('Piranesi');
+    expect(workspace.score.score).toBeGreaterThan(0);
   });
 
   // The client parses the response and requires `name`, so shipping a `tags`
@@ -195,8 +194,8 @@ describe('workspaceHandlers.get', () => {
     }).get(makeRequest(AUTH));
 
     for (const tag of workspace.tags) {
-      assert.equal(typeof tag.name, 'string');
-      assert.ok(!('label' in tag));
+      expect(typeof tag.name).toBe('string');
+      expect(tag).not.toHaveProperty('label');
     }
   });
 
@@ -210,7 +209,7 @@ describe('workspaceHandlers.get', () => {
       },
     }).get(makeRequest(AUTH, { challengeId: CHALLENGE_ID, userId: 'user-2' }));
 
-    assert.deepEqual(asked, [AUTH.uid]);
+    expect(asked).toEqual([AUTH.uid]);
   });
 
   test('names the freebie reading', async () => {
@@ -221,8 +220,8 @@ describe('workspaceHandlers.get', () => {
         ]),
     }).get(makeRequest(AUTH));
 
-    assert.equal(workspace.freebieReadingId, 'reading-2');
-    assert.equal(workspace.readings[0]?.commitment, 'candidate');
+    expect(workspace.freebieReadingId).toBe('reading-2');
+    expect(workspace.readings[0]?.commitment).toBe('candidate');
   });
 
   test('scores a candidate as nothing', async () => {
@@ -230,25 +229,28 @@ describe('workspaceHandlers.get', () => {
       list: () => Promise.resolve([makeReading({ scoringTagIds: [] })]),
     }).get(makeRequest(AUTH));
 
-    assert.equal(workspace.score.score, 0);
-    assert.equal(workspace.score.totalBooks, 0);
+    expect(workspace.score.score).toBe(0);
+    expect(workspace.score.totalBooks).toBe(0);
   });
 
   test('reports a non-member as a missing challenge', async () => {
-    await assert.rejects(
+    await expect(
       handlers({}, { getMembership: () => Promise.resolve(undefined) }).get(
         makeRequest(AUTH),
       ),
-      (error: unknown) => {
-        assert.ok(error instanceof DomainError);
-        assert.equal(error.kind, 'not-found');
-        assert.equal(error.message, CHALLENGE_GONE);
-        return true;
-      },
-    );
+    ).rejects.toSatisfy((error: unknown) => {
+      expect(error).toBeInstanceOf(DomainError);
+      expect(error).toMatchObject({
+        kind: 'not-found',
+        message: CHALLENGE_GONE,
+      });
+      return true;
+    });
   });
 
   test('refuses an unauthenticated caller', async () => {
-    await assert.rejects(handlers({}).get(makeRequest(undefined)), /signed in/);
+    await expect(handlers({}).get(makeRequest(undefined))).rejects.toThrow(
+      /signed in/,
+    );
   });
 });

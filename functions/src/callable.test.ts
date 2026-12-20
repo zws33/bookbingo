@@ -1,5 +1,4 @@
-import { test, describe } from 'vitest';
-import assert from 'node:assert';
+import { test, describe, expect } from 'vitest';
 import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import z from 'zod/v4';
 import {
@@ -26,25 +25,23 @@ function makeRequest(
 
 describe('requireAuth', () => {
   test('returns the verified auth, uid included', () => {
-    assert.equal(
-      requireAuth(makeRequest(AUTH, {}), 'add a book').uid,
-      'user-1',
-    );
+    expect(requireAuth(makeRequest(AUTH, {}), 'add a book').uid).toBe('user-1');
   });
 
   test('returns the token so callers can read profile claims', () => {
     const auth = { ...AUTH, token: { name: 'Ada', picture: null } };
-    assert.equal(
-      requireAuth(makeRequest(auth, {}), 'add a book').token.name,
+    expect(requireAuth(makeRequest(auth, {}), 'add a book').token.name).toBe(
       'Ada',
     );
   });
 
   test('throws unauthenticated naming the action', () => {
-    assert.throws(() => requireAuth(makeRequest(undefined, {}), 'add a book'), {
-      code: 'unauthenticated',
-      message: 'Must be signed in to add a book.',
-    });
+    expect(() => requireAuth(makeRequest(undefined, {}), 'add a book')).toThrow(
+      expect.objectContaining({
+        code: 'unauthenticated',
+        message: 'Must be signed in to add a book.',
+      }),
+    );
   });
 });
 
@@ -52,25 +49,21 @@ describe('parseRequest', () => {
   const schema = z.object({ tiles: z.array(z.string()).max(3) });
 
   test('returns the parsed payload', () => {
-    assert.deepEqual(parseRequest(schema, { tiles: ['t01'] }), {
+    expect(parseRequest(schema, { tiles: ['t01'] })).toEqual({
       tiles: ['t01'],
     });
   });
 
   test('throws invalid-argument for a payload the schema rejects', () => {
-    assert.throws(() => parseRequest(schema, { tiles: 't01' }), {
-      code: 'invalid-argument',
-    });
+    expect(() => parseRequest(schema, { tiles: 't01' })).toThrow(
+      expect.objectContaining({ code: 'invalid-argument' }),
+    );
   });
 
   test('reports the failing field so the client can correct it', () => {
-    assert.throws(
-      () => parseRequest(schema, { tiles: ['t01', 't02', 't03', 't04'] }),
-      (error: unknown) => {
-        assert.match((error as Error).message, /tiles/);
-        return true;
-      },
-    );
+    expect(() =>
+      parseRequest(schema, { tiles: ['t01', 't02', 't03', 't04'] }),
+    ).toThrow(/tiles/);
   });
 });
 
@@ -82,8 +75,8 @@ describe('toHttpsError', () => {
       new DomainError('invalid-input', 'Unknown tile: t99.'),
       FALLBACK,
     );
-    assert.equal(mapped.code, 'invalid-argument');
-    assert.equal(mapped.message, 'Unknown tile: t99.');
+    expect(mapped.code).toBe('invalid-argument');
+    expect(mapped.message).toBe('Unknown tile: t99.');
   });
 
   test('maps not-found, forwarding the message', () => {
@@ -91,8 +84,8 @@ describe('toHttpsError', () => {
       new DomainError('not-found', 'That reading no longer exists.'),
       FALLBACK,
     );
-    assert.equal(mapped.code, 'not-found');
-    assert.equal(mapped.message, 'That reading no longer exists.');
+    expect(mapped.code).toBe('not-found');
+    expect(mapped.message).toBe('That reading no longer exists.');
   });
 
   test('maps conflict to failed-precondition, forwarding the message', () => {
@@ -100,8 +93,8 @@ describe('toHttpsError', () => {
       new DomainError('conflict', 'You already have a freebie reading.'),
       FALLBACK,
     );
-    assert.equal(mapped.code, 'failed-precondition');
-    assert.equal(mapped.message, 'You already have a freebie reading.');
+    expect(mapped.code).toBe('failed-precondition');
+    expect(mapped.message).toBe('You already have a freebie reading.');
   });
 
   test('maps forbidden to permission-denied, forwarding the message', () => {
@@ -109,8 +102,8 @@ describe('toHttpsError', () => {
       new DomainError('forbidden', 'Only an owner can complete a challenge.'),
       FALLBACK,
     );
-    assert.equal(mapped.code, 'permission-denied');
-    assert.equal(mapped.message, 'Only an owner can complete a challenge.');
+    expect(mapped.code).toBe('permission-denied');
+    expect(mapped.message).toBe('Only an owner can complete a challenge.');
   });
 
   test('maps corrupt to internal without leaking the message', () => {
@@ -118,8 +111,8 @@ describe('toHttpsError', () => {
       new DomainError('corrupt', 'No book document for: book-1, book-2'),
       FALLBACK,
     );
-    assert.equal(mapped.code, 'internal');
-    assert.equal(mapped.message, FALLBACK);
+    expect(mapped.code).toBe('internal');
+    expect(mapped.message).toBe(FALLBACK);
   });
 
   test('maps an unrecognized throw to internal without leaking the message', () => {
@@ -127,13 +120,13 @@ describe('toHttpsError', () => {
       new Error('ECONNRESET reading users'),
       FALLBACK,
     );
-    assert.equal(mapped.code, 'internal');
-    assert.equal(mapped.message, FALLBACK);
+    expect(mapped.code).toBe('internal');
+    expect(mapped.message).toBe(FALLBACK);
   });
 
   test('passes an existing HttpsError through unchanged', () => {
     const original = new HttpsError('unauthenticated', 'Must be signed in.');
-    assert.equal(toHttpsError(original, FALLBACK), original);
+    expect(toHttpsError(original, FALLBACK)).toBe(original);
   });
 });
 
@@ -142,7 +135,7 @@ describe('callable', () => {
 
   test('returns the handler result', async () => {
     const wrapped = callable(() => ({ readingId: 'r1' }), FALLBACK);
-    assert.deepEqual(await wrapped(makeRequest(AUTH, {})), {
+    expect(await wrapped(makeRequest(AUTH, {}))).toEqual({
       readingId: 'r1',
     });
   });
@@ -151,7 +144,7 @@ describe('callable', () => {
     const wrapped = callable(() => {
       throw new DomainError('conflict', 'You already have a freebie reading.');
     }, FALLBACK);
-    await assert.rejects(wrapped(makeRequest(AUTH, {})), {
+    await expect(wrapped(makeRequest(AUTH, {}))).rejects.toMatchObject({
       code: 'failed-precondition',
       message: 'You already have a freebie reading.',
     });
@@ -162,7 +155,9 @@ describe('callable', () => {
       () => Promise.reject(new DomainError('not-found', 'No such reading.')),
       FALLBACK,
     );
-    await assert.rejects(wrapped(makeRequest(AUTH, {})), { code: 'not-found' });
+    await expect(wrapped(makeRequest(AUTH, {}))).rejects.toMatchObject({
+      code: 'not-found',
+    });
   });
 
   test('leaves an HttpsError from requireAuth intact', async () => {
@@ -170,7 +165,7 @@ describe('callable', () => {
       (request) => requireAuth(request, 'log a reading'),
       FALLBACK,
     );
-    await assert.rejects(wrapped(makeRequest(undefined, {})), {
+    await expect(wrapped(makeRequest(undefined, {}))).rejects.toMatchObject({
       code: 'unauthenticated',
       message: 'Must be signed in to log a reading.',
     });

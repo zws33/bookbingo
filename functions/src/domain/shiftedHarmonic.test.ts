@@ -1,5 +1,4 @@
-import { describe, test } from 'vitest';
-import { strict as assert } from 'node:assert';
+import { describe, test, expect } from 'vitest';
 import type { ScoringInput } from '@bookbingo/lib-types';
 import { DomainError } from '../common/errors.js';
 import type { ScoringEngine } from './engine.js';
@@ -61,23 +60,23 @@ function bump(counts: number[], tags: number[]): number[] {
 describe('shiftedHarmonic', () => {
   test('scores an empty reading list as zero', () => {
     const b = shiftedHarmonic(N)([]);
-    assert.equal(b.score, 0);
-    assert.equal(b.varietyPoints, 0);
-    assert.equal(b.volumePoints, 0);
-    assert.equal(b.totalBooks, 0);
-    assert.equal(b.tagCounts.size, 0);
+    expect(b.score).toBe(0);
+    expect(b.varietyPoints).toBe(0);
+    expect(b.volumePoints).toBe(0);
+    expect(b.totalBooks).toBe(0);
+    expect(b.tagCounts.size).toBe(0);
   });
 
   test('counts a book that claims no tag, and scores it zero', () => {
     const b = shiftedHarmonic(N)([{ tags: [], isFreebie: false }]);
-    assert.equal(b.totalBooks, 1);
-    assert.equal(b.score, 0);
+    expect(b.totalBooks).toBe(1);
+    expect(b.score).toBe(0);
   });
 
   test('a freebie scores as the single-tag books it claims', () => {
     const engine = shiftedHarmonic(N);
     const freebie = engine([{ tags: ['t0', 't1', 't2'], isFreebie: true }]);
-    assert.equal(freebie.score, engine(state([1, 1, 1])).score);
+    expect(freebie.score).toBe(engine(state([1, 1, 1])).score);
   });
 
   test('counts every tag a book claims', () => {
@@ -85,11 +84,11 @@ describe('shiftedHarmonic', () => {
       { tags: ['a', 'b'], isFreebie: false },
       { tags: ['b', 'c'], isFreebie: false },
     ]);
-    assert.equal(b.tagCounts.get('a'), 1);
-    assert.equal(b.tagCounts.get('b'), 2);
-    assert.equal(b.tagCounts.get('c'), 1);
-    assert.equal(b.varietyPoints, 3);
-    assert.equal(b.totalBooks, 2);
+    expect(b.tagCounts.get('a')).toBe(1);
+    expect(b.tagCounts.get('b')).toBe(2);
+    expect(b.tagCounts.get('c')).toBe(1);
+    expect(b.varietyPoints).toBe(3);
+    expect(b.totalBooks).toBe(2);
   });
 
   describe('calibration', () => {
@@ -97,7 +96,7 @@ describe('shiftedHarmonic', () => {
       // (y * shift) / shift with shift = 2: both steps are exact in binary.
       for (const k of [1, 2, 5, 30, N]) {
         const b = shiftedHarmonic(N)(atCoverage(k, 2));
-        assert.equal(b.volumePoints, expectedY(k, N), `at k=${k}`);
+        expect(b.volumePoints, `at k=${k}`).toBe(expectedY(k, N));
       }
     });
 
@@ -105,10 +104,10 @@ describe('shiftedHarmonic', () => {
       const engine = shiftedHarmonic(N);
       for (const k of [1, 5, 30, N]) {
         const y = expectedY(k, N);
-        assert.ok(
-          Math.abs(repeatValue(engine, k, 4) - y / 2) < 1e-12,
+        expect(
+          Math.abs(repeatValue(engine, k, 4) - y / 2),
           `rho(4) at k=${k} was ${repeatValue(engine, k, 4)}, wanted ${y / 2}`,
-        );
+        ).toBeLessThan(1e-12);
       }
     });
 
@@ -117,10 +116,10 @@ describe('shiftedHarmonic', () => {
       const expected = [0.631, 0.421, 0.316, 0.253];
       expected.forEach((want, index) => {
         const got = repeatValue(engine, 30, index + 2);
-        assert.ok(
-          Math.abs(got - want) < 5e-4,
+        expect(
+          Math.abs(got - want),
           `rho(${index + 2}) was ${got}, wanted ~${want}`,
-        );
+        ).toBeLessThan(5e-4);
       });
     });
 
@@ -129,10 +128,10 @@ describe('shiftedHarmonic', () => {
       const engine = shiftedHarmonic(N);
       for (const k of [1, 5, 30, N]) {
         const ratio = repeatValue(engine, k, 3) / repeatValue(engine, k, 2);
-        assert.ok(
-          Math.abs(ratio - 2 / 3) < 1e-9,
+        expect(
+          Math.abs(ratio - 2 / 3),
           `at k=${k} ratio was ${ratio}`,
-        );
+        ).toBeLessThan(1e-9);
       }
     });
 
@@ -141,10 +140,10 @@ describe('shiftedHarmonic', () => {
       for (const depth of [2, 5, 31, 200]) {
         const b = engine(atCoverage(1, depth));
         const want = 2 * expectedY(1, N) * (harmonicSum(depth) - 1);
-        assert.ok(
-          Math.abs(b.volumePoints - want) < 1e-12,
+        expect(
+          Math.abs(b.volumePoints - want),
           `depth ${depth} gave ${b.volumePoints}, wanted ${want}`,
-        );
+        ).toBeLessThan(1e-12);
       }
     });
 
@@ -154,16 +153,18 @@ describe('shiftedHarmonic', () => {
       const engine = shiftedHarmonic(N);
       const deep = engine(atCoverage(1, 100000)).volumePoints;
       const shallow = engine(atCoverage(1, 5000)).volumePoints;
-      assert.ok(deep > shallow, `${deep} did not exceed ${shallow}`);
-      assert.ok(deep > 9, `got ${deep}`);
+      expect(deep, `${deep} did not exceed ${shallow}`).toBeGreaterThan(
+        shallow,
+      );
+      expect(deep, `got ${deep}`).toBeGreaterThan(9);
     });
 
     test('coverage beats depth at every scale', () => {
       // Volume is logarithmic in depth, variety linear in coverage, so a
       // single tag read 1000 deep stays behind 30 tags touched once.
       const engine = shiftedHarmonic(N);
-      assert.ok(
-        engine(atCoverage(1, 1000)).score < engine(atCoverage(30, 1)).score,
+      expect(engine(atCoverage(1, 1000)).score).toBeLessThan(
+        engine(atCoverage(30, 1)).score,
       );
     });
   });
@@ -198,7 +199,9 @@ describe('shiftedHarmonic', () => {
       }
     }
 
-    assert.ok(smallest > 0, `smallest score change was ${smallest}`);
+    expect(smallest, `smallest score change was ${smallest}`).toBeGreaterThan(
+      0,
+    );
   });
 
   test('I2 — repeats pay less each time, and never zero', () => {
@@ -207,8 +210,10 @@ describe('shiftedHarmonic', () => {
       let previous = Infinity;
       for (let j = 2; j <= 10; j++) {
         const value = repeatValue(engine, k, j);
-        assert.ok(value > 0, `rho(${j}) at k=${k} was ${value}`);
-        assert.ok(value < previous, `rho(${j}) at k=${k} did not decrease`);
+        expect(value, `rho(${j}) at k=${k} was ${value}`).toBeGreaterThan(0);
+        expect(value, `rho(${j}) at k=${k} did not decrease`).toBeLessThan(
+          previous,
+        );
         previous = value;
       }
     }
@@ -218,10 +223,10 @@ describe('shiftedHarmonic', () => {
     const engine = shiftedHarmonic(N);
     for (let j = 2; j <= 6; j++) {
       for (let k = 2; k <= N; k++) {
-        assert.ok(
-          repeatValue(engine, k, j) > repeatValue(engine, k - 1, j),
+        expect(
+          repeatValue(engine, k, j),
           `rho(${j}) did not rise from k=${k - 1} to k=${k}`,
-        );
+        ).toBeGreaterThan(repeatValue(engine, k - 1, j));
       }
     }
   });
@@ -230,9 +235,9 @@ describe('shiftedHarmonic', () => {
     const single = shiftedHarmonic(1);
     const wide = shiftedHarmonic(N);
     const b = single(state([4]));
-    assert.ok(Number.isFinite(b.score));
-    assert.equal(b.varietyPoints, 1);
-    assert.equal(b.volumePoints, wide(atCoverage(1, 4)).volumePoints);
+    expect(Number.isFinite(b.score)).toBeTruthy();
+    expect(b.varietyPoints).toBe(1);
+    expect(b.volumePoints).toBe(wide(atCoverage(1, 4)).volumePoints);
   });
 
   test('rejects parameters the invariants rule out', () => {
@@ -248,11 +253,11 @@ describe('shiftedHarmonic', () => {
       [0.45, 0.75, NaN],
       [NaN, 0.75, 2],
     ]) {
-      assert.throws(
-        () => requireParamsInBounds(yMin!, yMax!, shift!),
-        (error: unknown) =>
-          error instanceof DomainError && error.kind === 'corrupt',
-        `accepted y_min=${yMin}, y_max=${yMax}, shift=${shift}`,
+      expect(() => requireParamsInBounds(yMin!, yMax!, shift!)).toThrow(
+        expect.toSatisfy(
+          (error: unknown) =>
+            error instanceof DomainError && error.kind === 'corrupt',
+        ),
       );
     }
   });
