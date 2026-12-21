@@ -1,8 +1,7 @@
-import { useTileCatalog } from '../../hooks/useTileCatalog';
 import { cn } from '../../lib/cn.js';
 
 interface TileBadgeProps {
-  tileId: string;
+  name: string;
   variant?: 'primary' | 'secondary';
   className?: string;
 }
@@ -13,12 +12,10 @@ const variantClasses = {
 };
 
 export function TileBadge({
-  tileId,
+  name,
   variant = 'primary',
   className,
 }: TileBadgeProps) {
-  const { getTileById } = useTileCatalog();
-  const name = getTileById(tileId)?.name ?? tileId;
   return (
     <span
       title={name}

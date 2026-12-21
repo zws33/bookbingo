@@ -43,6 +43,17 @@ function renderBookList() {
 
 const detailDialog = () => screen.getByRole('dialog');
 
+// BookList resolves tag ids to names for its cards and rows, because the badge
+// itself is presentational.
+describe('BookList tile names', () => {
+  it('renders the tag name rather than its stored id', () => {
+    renderBookList();
+
+    expect(screen.getByText(TILE.series.name)).toBeInTheDocument();
+    expect(screen.queryByText(TILE.series.id)).not.toBeInTheDocument();
+  });
+});
+
 describe('BookList detail dialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();

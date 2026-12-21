@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 import type { CommitmentChip } from '../lib/commitment';
 import { CommitmentBadge } from './CommitmentBadge';
 import { TileBadge } from './ui/index.js';
+import type { TileLabel } from '../lib/tileLabel';
 
 interface BookCardProps {
   bookTitle: string;
   bookAuthor: string;
-  tiles: string[];
+  tiles: readonly TileLabel[];
   thumbnailUrl: string | null;
   isFreebie?: boolean;
   notes?: string | undefined;
@@ -100,8 +101,8 @@ export function BookCard({
             <div className="mt-auto flex min-w-0 flex-wrap gap-1 pt-2">
               {visibleTiles.map((tile) => (
                 <TileBadge
-                  key={tile}
-                  tileId={tile}
+                  key={tile.id}
+                  name={tile.name}
                   className="max-w-full truncate"
                 />
               ))}

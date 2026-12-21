@@ -387,13 +387,13 @@ export function CatalogPage() {
           note="outlined UPPERCASE label-caps at 10px"
         />
         <div className="flex flex-wrap gap-2 mb-4">
-          {['t01', 't04', 't11', 't18'].map((id) => (
-            <TileBadge key={id} tileId={id} variant="primary" />
+          {['Series', 'Debut', 'Translated', 'Award winner'].map((name) => (
+            <TileBadge key={name} name={name} variant="primary" />
           ))}
         </div>
         <div className="flex flex-wrap gap-2">
-          {['t01', 't04', 't11'].map((id) => (
-            <TileBadge key={id} tileId={id} variant="secondary" />
+          {['Series', 'Debut', 'Translated'].map((name) => (
+            <TileBadge key={name} name={name} variant="secondary" />
           ))}
         </div>
       </Section>

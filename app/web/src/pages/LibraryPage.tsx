@@ -2,10 +2,12 @@ import { useActiveChallenge } from '../challenge/ChallengeContext';
 import { useLibrary } from '../hooks/useLibrary';
 import { PageStatus } from '../components/PageStatus';
 import { Accordion, Avatar, TileBadge } from '../components/ui';
+import { useTileCatalog } from '../hooks/useTileCatalog';
 
 export function LibraryPage() {
   const { challenge } = useActiveChallenge();
   const { books, loading, error } = useLibrary(challenge.id);
+  const { getTileById } = useTileCatalog();
 
   if (loading || error) {
     return <PageStatus loading={loading} error={error} />;
@@ -43,7 +45,10 @@ export function LibraryPage() {
                   {uniqueTagIds.length > 0 && (
                     <div className="flex flex-wrap gap-1">
                       {uniqueTagIds.map((tagId: string) => (
-                        <TileBadge key={tagId} tileId={tagId} />
+                        <TileBadge
+                          key={tagId}
+                          name={getTileById(tagId)?.name ?? tagId}
+                        />
                       ))}
                     </div>
                   )}
@@ -70,7 +75,7 @@ export function LibraryPage() {
                             {tagIds.map((tagId: string) => (
                               <TileBadge
                                 key={tagId}
-                                tileId={tagId}
+                                name={getTileById(tagId)?.name ?? tagId}
                                 variant="secondary"
                               />
                             ))}
