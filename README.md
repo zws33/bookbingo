@@ -130,6 +130,7 @@ Each reads `app/web/.env.<mode>`; copy `app/web/.env.example` to
 `app/web/.env.staging` or `app/web/.env.prod` and fill in real values. CI reads
 the same keys from GitHub secrets, so a local build and a CI build resolve
 config identically.
+
 ## Scoring System
 
 Each book can be tagged with up to 3 categories (tiles). One designated freebie book can cover unlimited categories, and its tiles are scored exactly like any other book's. All books and all categories count equally — there are no difficulty tiers or bonus multipliers. The score formula is:
