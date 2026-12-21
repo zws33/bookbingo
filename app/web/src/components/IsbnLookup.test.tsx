@@ -5,6 +5,13 @@ import { render } from '../testing/test-utils';
 import { IsbnLookup } from './IsbnLookup';
 import type { Book } from '../types/schemas';
 
+// The `ui` barrel re-exports TileBadge, which reaches `lib/firebase` through
+// the tile catalog. CI's test job is given no Firebase config, so the catalog
+// is stubbed here as it is in the other component tests.
+vi.mock('../hooks/useTileCatalog', async () => ({
+  useTileCatalog: (await import('../testing/fixtures')).tileCatalogStub,
+}));
+
 vi.mock('../lib/bookSearch', () => ({ lookupBookByIsbn: vi.fn() }));
 
 import { lookupBookByIsbn } from '../lib/bookSearch';
