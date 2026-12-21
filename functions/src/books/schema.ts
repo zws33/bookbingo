@@ -1,5 +1,6 @@
 import { z } from 'zod/v4';
 import { OPEN_LIBRARY_WORK_KEY } from './bookIdentity.js';
+import { parseIsbn } from './isbn.js';
 
 const normalizeSearchQuery = (value: string) =>
   value.normalize('NFKC').replace(/\s+/g, ' ').trim();
@@ -28,6 +29,16 @@ export const GetBookDetailsRequestSchema = z.object({
 });
 
 export type GetBookDetailsRequest = z.infer<typeof GetBookDetailsRequestSchema>;
+
+export const IsbnLookupRequestSchema = z.object({
+  isbn: z
+    .string({ error: 'That is not a valid ISBN.' })
+    .trim()
+    .transform(parseIsbn)
+    .pipe(z.string({ error: 'That is not a valid ISBN.' })),
+});
+
+export type IsbnLookupRequest = z.infer<typeof IsbnLookupRequestSchema>;
 
 /** The cover is the only metadata `books` stores. */
 export const CreateManualBookRequestSchema = z.object({

@@ -2,6 +2,7 @@ import z from 'zod/v4';
 import type {
   BookProvider,
   ProviderBookDetails,
+  ProviderIsbnResult,
   ProviderSearchResult,
 } from '../types.js';
 import { ProviderError } from '../types.js';
@@ -17,6 +18,29 @@ const DocSchema = z.object({
 });
 const SearchResponseSchema = z.object({
   docs: z.array(DocSchema),
+});
+
+const IsbnEditionSchema = z.object({
+  key: z.string(),
+  title: z.string().optional(),
+  cover_i: z.number().optional(),
+  language: z.array(z.string()).optional(),
+  publisher: z.array(z.string()).optional(),
+  publish_date: z.array(z.string()).optional(),
+  isbn: z.array(z.string()).optional(),
+});
+const IsbnDocSchema = z.object({
+  key: z.string(),
+  title: z.string(),
+  author_name: z.array(z.string()).optional(),
+  cover_i: z.number().optional(),
+  first_publish_year: z.number().optional(),
+  editions: z
+    .object({ docs: z.array(IsbnEditionSchema).optional() })
+    .optional(),
+});
+const IsbnResponseSchema = z.object({
+  docs: z.array(IsbnDocSchema),
 });
 
 const WorkSchema = z.object({
@@ -63,6 +87,8 @@ export class OpenLibraryProvider implements BookProvider {
   private readonly baseUrl = 'https://openlibrary.org';
   private readonly searchFields =
     'key,title,author_name,first_publish_year,cover_i';
+  private readonly isbnFields =
+    'key,title,author_name,cover_i,first_publish_year,editions,editions.key,editions.title,editions.cover_i,editions.publisher,editions.publish_date,editions.language,editions.isbn';
   // Open Library's policy wants identified requests. The repository is the
   // contact, so no personal address is published in a public repo.
   private readonly headers = {
@@ -148,7 +174,7 @@ export class OpenLibraryProvider implements BookProvider {
    */
   private async fetchJson(
     url: string,
-    kind: 'search' | 'work' | 'author' | 'editions',
+    kind: 'search' | 'work' | 'author' | 'editions' | 'isbn',
     label: string,
   ): Promise<unknown> {
     const startedAt = Date.now();
@@ -231,6 +257,39 @@ export class OpenLibraryProvider implements BookProvider {
       thumbnailUrl: coverId
         ? `https://covers.openlibrary.org/b/id/${coverId}-M.jpg`
         : null,
+    };
+  }
+
+  async lookupIsbn(isbn13: string): Promise<ProviderIsbnResult | null> {
+    const url = new URL(`${this.baseUrl}/search.json`);
+    url.searchParams.set('q', `isbn:${isbn13}`);
+    url.searchParams.set('limit', '1');
+    url.searchParams.set('fields', this.isbnFields);
+
+    const json = await this.fetchJson(url.toString(), 'isbn', 'isbn lookup');
+    const doc = IsbnResponseSchema.parse(json).docs[0];
+    if (!doc) return null;
+
+    // The key is concatenated onto the base URL downstream; a value starting
+    // with '@' would rewrite the request host.
+    if (!OPEN_LIBRARY_WORK_KEY.test(doc.key)) {
+      throw new Error('Not an Open Library work key.');
+    }
+
+    const edition = doc.editions?.docs?.[0];
+    const coverId = edition?.cover_i ?? doc.cover_i;
+
+    return {
+      workKey: doc.key,
+      editionKey: edition?.key ?? null,
+      title: doc.title,
+      author: doc.author_name?.[0] ?? '',
+      thumbnailUrl: coverId
+        ? `https://covers.openlibrary.org/b/id/${coverId}-M.jpg`
+        : null,
+      publisher: edition?.publisher?.[0] ?? null,
+      publishDate: edition?.publish_date?.[0] ?? null,
+      language: edition?.language?.[0] ?? null,
     };
   }
 

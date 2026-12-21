@@ -13,6 +13,7 @@ import {
 const api = {
   fetchBookDetails: httpsCallable(functions, 'fetchBookDetails'),
   searchBooks: httpsCallable(functions, 'searchBooks'),
+  lookupBookByIsbn: httpsCallable(functions, 'lookupBookByIsbn'),
 };
 
 export async function searchBooks(query: string): Promise<BookSearchResult[]> {
@@ -52,6 +53,23 @@ export async function resolveBook(externalId: string): Promise<Book> {
     log.error('bookFetch', error);
     log.event('book_fetch_error', {
       external_id: externalId,
+      code: errorCode(error),
+      duration_ms: Date.now() - startedAt,
+    });
+    throw error;
+  }
+}
+
+export async function lookupBookByIsbn(isbn13: string): Promise<Book> {
+  const startedAt = Date.now();
+  try {
+    const result = await api.lookupBookByIsbn({ isbn: isbn13 });
+    const parsed = BookResponseSchema.parse(result.data);
+    log.event('book_isbn_lookup', { duration_ms: Date.now() - startedAt });
+    return parsed;
+  } catch (error) {
+    log.error('bookIsbnLookup', error);
+    log.event('book_isbn_lookup_error', {
       code: errorCode(error),
       duration_ms: Date.now() - startedAt,
     });

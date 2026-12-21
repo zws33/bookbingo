@@ -7,10 +7,12 @@ import { toHttpsError } from './providerErrors.js';
 import {
   CreateManualBookRequestSchema,
   GetBookDetailsRequestSchema,
+  IsbnLookupRequestSchema,
 } from './schema.js';
 import { ProviderError, type BookProvider } from './types.js';
 
 export const OPEN_LIBRARY = 'openLibrary';
+export const ISBN = 'isbn';
 
 /**
  * Books are global, not challenge-scoped (rule 2), so neither method takes a
@@ -94,6 +96,102 @@ export function bookHandlers(
         bookId: written.bookId,
         bookCreated: written.created,
         hasAuthor: details.author !== '',
+        durationMs: Date.now() - startedAt,
+      });
+      return book;
+    },
+
+    async lookupByIsbn(request: CallableRequest<unknown>): Promise<Book> {
+      const { uid } = requireAuth(request, 'look up a book by ISBN');
+      const { isbn } = parseRequest(IsbnLookupRequestSchema, request.data);
+      const startedAt = Date.now();
+
+      const existing = await booksRepo.findByExternalRef(ISBN, isbn);
+      if (existing) {
+        logEvent('book.isbn_lookup', {
+          uid,
+          isbn,
+          source: 'local',
+          outcome: 'ok',
+          bookId: existing.id,
+          bookCreated: false,
+          durationMs: Date.now() - startedAt,
+        });
+        return existing;
+      }
+
+      let result;
+      try {
+        result = await provider.lookupIsbn(isbn);
+      } catch (error) {
+        logFailure('book.isbn_lookup', error, {
+          uid,
+          isbn,
+          outcome: 'error',
+          stage: 'provider',
+          durationMs: Date.now() - startedAt,
+          ...(error instanceof ProviderError
+            ? { upstreamStatus: error.status, upstreamUrl: error.url }
+            : {}),
+        });
+        throw toHttpsError(error, 'Could not look up that ISBN.');
+      }
+
+      if (result === null) {
+        logEvent('book.isbn_lookup', {
+          uid,
+          isbn,
+          source: OPEN_LIBRARY,
+          outcome: 'not-found',
+          durationMs: Date.now() - startedAt,
+        });
+        throw new HttpsError('not-found', 'No book found for that ISBN.');
+      }
+
+      const book: Book = {
+        id: deriveBookId({
+          openLibraryKey: result.workKey,
+          title: result.title,
+          author: result.author,
+        }),
+        title: result.title.trim(),
+        author: result.author.trim(),
+        thumbnailUrl: result.thumbnailUrl,
+      };
+
+      let written: { bookId: string; created: boolean };
+      try {
+        written = await booksRepo.createIfAbsent({ ...book, createdBy: null }, [
+          { source: OPEN_LIBRARY, externalId: result.workKey, details: {} },
+          {
+            source: ISBN,
+            externalId: isbn,
+            details: {
+              editionKey: result.editionKey,
+              publisher: result.publisher,
+              publishDate: result.publishDate,
+              language: result.language,
+            },
+          },
+        ]);
+      } catch (error) {
+        logFailure('book.isbn_lookup', error, {
+          uid,
+          isbn,
+          outcome: 'error',
+          durationMs: Date.now() - startedAt,
+        });
+        throw new HttpsError('internal', 'Failed to create book.');
+      }
+
+      logEvent('book.isbn_lookup', {
+        uid,
+        isbn,
+        source: OPEN_LIBRARY,
+        outcome: 'ok',
+        bookId: written.bookId,
+        bookCreated: written.created,
+        hasAuthor: result.author !== '',
         durationMs: Date.now() - startedAt,
       });
       return book;

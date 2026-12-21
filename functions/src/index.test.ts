@@ -38,6 +38,7 @@ const CALLABLES = [
   'listReadings',
   'listTags',
   'listUsers',
+  'lookupBookByIsbn',
   'moveFreebie',
   'recommendTagPlan',
   'removeEligibleTag',

@@ -370,6 +370,13 @@ export const fetchBookDetails = onCall(
     'Could not load book details.',
   ),
 );
+export const lookupBookByIsbn = onCall(
+  dbBacked,
+  callable(
+    (request) => api().books.lookupByIsbn(request),
+    'Could not look up that ISBN.',
+  ),
+);
 export const createManualBook = onCall(
   dbBacked,
   callable(

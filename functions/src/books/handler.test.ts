@@ -1,7 +1,7 @@
 import { test, describe, expect } from 'vitest';
 import type { CallableRequest } from 'firebase-functions/v2/https';
-import { bookHandlers, OPEN_LIBRARY } from './handler.js';
-import type { BookRepository, NewBook } from './store.js';
+import { bookHandlers, ISBN, OPEN_LIBRARY } from './handler.js';
+import type { Book, BookRepository, NewBook } from './store.js';
 import { ProviderError, type BookProvider } from './types.js';
 
 const AUTH = { uid: 'user-1', token: {}, rawToken: 'test' };
@@ -161,6 +161,141 @@ describe('bookHandlers.fetchDetails', () => {
         { createIfAbsent: () => Promise.reject(new Error('unique violation')) },
         { getDetails: () => Promise.resolve(DETAILS) },
       ).fetchDetails(makeRequest(AUTH, { externalId: WORK_KEY })),
+    ).rejects.toMatchObject({
+      code: 'internal',
+      message: 'Failed to create book.',
+    });
+  });
+});
+
+describe('bookHandlers.lookupByIsbn', () => {
+  const ISBN13 = '9781635575637';
+  const RESULT = {
+    workKey: WORK_KEY,
+    editionKey: '/books/OL1M',
+    title: '  Piranesi  ',
+    author: '  Susanna Clarke  ',
+    thumbnailUrl: 'https://covers.example/1.jpg',
+    publisher: 'Bloomsbury',
+    publishDate: '2020',
+    language: 'eng',
+  };
+  const request = (isbn: unknown) => makeRequest(AUTH, { isbn });
+
+  test('requires a signed-in caller', async () => {
+    await expect(
+      handlers().lookupByIsbn(makeRequest(undefined, { isbn: ISBN13 })),
+    ).rejects.toMatchObject({ code: 'unauthenticated' });
+  });
+
+  for (const isbn of ['', 'abc', '9781635575638', 12345, undefined]) {
+    test(`rejects ${JSON.stringify(isbn)} as an ISBN`, async () => {
+      await expect(
+        handlers().lookupByIsbn(request(isbn)),
+      ).rejects.toMatchObject({
+        code: 'invalid-argument',
+        message: expect.stringContaining('That is not a valid ISBN.'),
+      });
+    });
+  }
+
+  test('returns a stored book without calling the provider', async () => {
+    const stored: Book = {
+      id: 'a'.repeat(32),
+      title: 'Piranesi',
+      author: 'Susanna Clarke',
+      thumbnailUrl: null,
+    };
+    const looked: unknown[] = [];
+    const book = await handlers({
+      findByExternalRef: (source, externalId) => {
+        looked.push([source, externalId]);
+        return Promise.resolve(stored);
+      },
+    }).lookupByIsbn(request(ISBN13));
+
+    expect(book).toBe(stored);
+    expect(looked).toEqual([[ISBN, ISBN13]]);
+  });
+
+  test('writes the work and ISBN refs on a provider hit', async () => {
+    const sink: { book?: NewBook; refs?: unknown } = {};
+    const book = await handlers(
+      { findByExternalRef: () => Promise.resolve(undefined), ...wrote(sink) },
+      { lookupIsbn: () => Promise.resolve(RESULT) },
+    ).lookupByIsbn(request(ISBN13));
+
+    expect(book.title).toBe('Piranesi');
+    expect(book.author).toBe('Susanna Clarke');
+    expect(book.thumbnailUrl).toBe('https://covers.example/1.jpg');
+    expect(sink.book?.createdBy).toBeNull();
+    expect(sink.refs).toEqual([
+      { source: OPEN_LIBRARY, externalId: WORK_KEY, details: {} },
+      {
+        source: ISBN,
+        externalId: ISBN13,
+        details: {
+          editionKey: '/books/OL1M',
+          publisher: 'Bloomsbury',
+          publishDate: '2020',
+          language: 'eng',
+        },
+      },
+    ]);
+  });
+
+  test('looks up a hyphenated ISBN-10 as its ISBN-13', async () => {
+    const looked: unknown[] = [];
+    await expect(
+      handlers(
+        {
+          findByExternalRef: (source, externalId) => {
+            looked.push([source, externalId]);
+            return Promise.resolve(undefined);
+          },
+        },
+        { lookupIsbn: () => Promise.resolve(null) },
+      ).lookupByIsbn(request(' 1-63557-563-X ')),
+    ).rejects.toMatchObject({ code: 'not-found' });
+
+    expect(looked).toEqual([[ISBN, ISBN13]]);
+  });
+
+  test('maps no provider match to not-found', async () => {
+    await expect(
+      handlers(
+        { findByExternalRef: () => Promise.resolve(undefined) },
+        { lookupIsbn: () => Promise.resolve(null) },
+      ).lookupByIsbn(request(ISBN13)),
+    ).rejects.toMatchObject({
+      code: 'not-found',
+      message: 'No book found for that ISBN.',
+    });
+  });
+
+  test('maps a provider failure to unavailable', async () => {
+    await expect(
+      handlers(
+        { findByExternalRef: () => Promise.resolve(undefined) },
+        {
+          lookupIsbn: () =>
+            Promise.reject(
+              new ProviderError('down', { status: 503, url: 'https://x' }),
+            ),
+        },
+      ).lookupByIsbn(request(ISBN13)),
+    ).rejects.toMatchObject({ code: 'unavailable' });
+  });
+
+  test('withholds a write failure from the caller', async () => {
+    await expect(
+      handlers(
+        {
+          findByExternalRef: () => Promise.resolve(undefined),
+          createIfAbsent: () => Promise.reject(new Error('unique violation')),
+        },
+        { lookupIsbn: () => Promise.resolve(RESULT) },
+      ).lookupByIsbn(request(ISBN13)),
     ).rejects.toMatchObject({
       code: 'internal',
       message: 'Failed to create book.',
