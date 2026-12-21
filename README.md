@@ -6,11 +6,11 @@ A book reading competition tracker for book clubs. Log the books you've read, ta
 
 BookBingo turns reading into a friendly competition where you:
 
-- Track books across 49 different categories (43 book-assignable + 6 manual)
-- Earn points for both volume and variety of reading
-- View your progress on a visual 7×7 bingo board
+- Track books across user-defined categories
+- Earn points for both volume of books read and variety of categories used
+- View your progress on a visual bingo board
 - See a score breakdown showing variety, volume, and balance contributions
-- Compare scores with other members of your book club
+- Compare books and scores with other members of your book club
 
 The scoring algorithm rewards balanced reading across many categories while still recognizing readers who complete many books. The goal is to motivate exploration, not just volume.
 
@@ -40,37 +40,6 @@ Open http://localhost:5173 in your browser.
 This needs `app/web/.env.staging`; see Environments below. There is no local
 backend — the app talks to staging Auth, staging functions and the staging
 database, so local UI work writes real staging data.
-
-### Neon Local (experiments against prod-shaped data)
-
-`dev_db` runs [Neon Local](https://neon.com/docs/local/neon-local), which proxies
-a Neon branch on `localhost:5432`:
-
-```bash
-docker compose --profile dev up -d --wait dev_db
-```
-
-It reads `NEON_API_KEY`, `NEON_PROJECT_ID` and `PARENT_BRANCH_ID` from the root
-`.env` (compose interpolates that file; nothing else in the repo reads it).
-
-**The branch is ephemeral.** `PARENT_BRANCH_ID` makes the container create a
-child branch on start and delete it on stop, so every `up` is a fresh copy of
-the parent and nothing survives `down`. Schema or data worth keeping has to be
-captured as a migration or a script before the container stops.
-
-Point the application at it, and nothing else:
-
-```
-DATABASE_URL=postgres://neon:npg@localhost:5432/bookbingo
-```
-
-It is not a substitute for `test_db`. The harness truncates every table between
-tests, so a prod copy would be emptied anyway, and `requireTestDatabaseUrl`
-rejects any database whose name does not end in `_test`.
-
-For local runs against a real Firebase project, copy `app/web/.env.example` to
-`app/web/.env.staging` or `app/web/.env.prod`, fill in the values, and use the
-matching script: `pnpm run dev:web:staging` or `pnpm run dev:web:prod`.
 
 ## Project Structure
 
@@ -131,23 +100,6 @@ pnpm run build             # Compile all packages with tsc --build
 pnpm run test:db           # Start test_db, apply db/migrations/, run the *.db.test.ts suite
 ```
 
-### Environments
-
-The web app always runs against a real Firebase project, chosen by mode:
-
-```bash
-pnpm run dev:web:staging   # Staging environment
-pnpm run dev:web:prod      # Production environment
-```
-
-Each reads `app/web/.env.<mode>`; copy `app/web/.env.example` to
-`app/web/.env.staging` or `app/web/.env.prod` and fill in real values. CI reads
-the same keys from GitHub secrets, so a local build and a CI build resolve
-config identically.
-
-`functions/` runs only when deployed. The only database a local command touches
-is `test_db`, via `pnpm run test:db`.
-
 ## Scoring System
 
 Each book can be tagged with up to 3 categories (tiles). One designated freebie book can cover unlimited categories, and its tiles are scored exactly like any other book's. All books and all categories count equally — there are no difficulty tiers or bonus multipliers. The score formula is:
@@ -159,14 +111,6 @@ S = k + Σᵢ Σ_{j=2}^{cᵢ} ρ(j)
 - `k` — tags holding at least one book. A tag's first book is a full point, never diminished, so covering a new category is the highest-value move.
 - `ρ(j)` — the value of the j-th book within a tag, defined for `j ≥ 2`. The inner sum starts at 2, so coverage and repeats never double-count.
 
-**Engine.** `SHIFTED_HARMONIC` is the only engine registered in `domain/scoringEngines.ts`. It uses `ρ(j) = y·a/(j − 2 + a)`, a logarithmic tail with no ceiling on what one tile can yield, where `y` — the value of a tile's first repeat — rises with coverage. Broader coverage decays slower, which is what makes a new tile always worth at least 1 point.
-
-Scoring reads no measure of how unevenly books are spread across tiles. Any such term — standard deviation, coefficient of variation, books per tag — breaks "more is always better," because adding a book can worsen the spread while adding to the total.
-
-**Selection.** Which engine scores a challenge is a `challenge_scoring_config` row, read on every scoring call; a challenge with no row is scored with the default, `SHIFTED_HARMONIC`. No score is persisted — every score is recomputed on read — so switching a challenge's engine rescores its whole history, and switching back restores the previous numbers exactly.
-
-Scores are computed server-side and arrive with the readings they were computed from. The engine lives in [`functions/src/domain/`](functions/src/domain/); [`docs/scoring-model.md`](docs/scoring-model.md) carries the parameters and invariants.
-
 ## Tech Stack
 
 | Layer           | Technology                                          |
@@ -174,7 +118,7 @@ Scores are computed server-side and arrive with the readings they were computed 
 | Language        | TypeScript (strict, ESM only)                       |
 | Web app         | React 19 + Vite + Tailwind CSS                      |
 | Backend         | Firebase (Auth, Functions, Hosting) + Neon Postgres |
-| Testing         | Vitest everywhere; Testing Library in `app/web/`    |
+| Testing         | Vitest                                              |
 | Package manager | pnpm 11 (monorepo workspaces)                       |
 | Build           | `tsc --build` (project references)                  |
 
