@@ -75,10 +75,7 @@ export const setChallengeScoringEngine = createCallable<
   undefined
 >('setChallengeScoringEngine', VoidResponseSchema);
 
-/**
- * Refused while any reading still references the challenge — nothing in its
- * subtree is deleted implicitly.
- */
+/** Refused while any reading still references the challenge. */
 export const deleteChallenge = createCallable<
   { challengeId: string },
   undefined

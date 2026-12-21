@@ -17,7 +17,7 @@ Book reading bingo card tracker — a hobby project for a book club competition 
 
 ## Data
 
-**Nothing a user created is deleted implicitly.** See `functions/CLAUDE.md` for how that is enforced, and for the rest of the `functions/` architecture.
+**A foreign key on a table of user-created content is `on delete restrict`.** Deleting a parent row is refused while user content depends on it, so it can never cascade into that content. Code may still delete rows explicitly. See `functions/CLAUDE.md` for how tables are classified, and for the rest of the `functions/` architecture.
 
 ## Database Migrations
 
