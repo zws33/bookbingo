@@ -27,9 +27,9 @@ export function IsbnLookup({ onBookSelected, onManualEntry }: IsbnLookupProps) {
 
   return (
     <div className="space-y-3">
-<Input
-  type="text"
-  placeholder="Enter an ISBN-10 or ISBN-13..."
+      <Input
+        type="text"
+        placeholder="Enter an ISBN-10 or ISBN-13..."
         value={input}
         onChange={(e) => setInput(e.target.value)}
         autoFocus
