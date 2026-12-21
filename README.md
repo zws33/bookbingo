@@ -6,11 +6,11 @@ A book reading competition tracker for book clubs. Log the books you've read, ta
 
 BookBingo turns reading into a friendly competition where you:
 
-- Track books across 49 different categories (43 book-assignable + 6 manual)
-- Earn points for both volume and variety of reading
-- View your progress on a visual 7×7 bingo board
+- Track books across user-defined categories
+- Earn points for both volume of books read and variety of categories used
+- View your progress on a visual bingo board
 - See a score breakdown showing variety, volume, and balance contributions
-- Compare scores with other members of your book club
+- Compare books and scores with other members of your book club
 
 The scoring algorithm rewards balanced reading across many categories while still recognizing readers who complete many books. The goal is to motivate exploration, not just volume.
 
