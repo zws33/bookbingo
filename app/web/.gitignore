@@ -3,3 +3,5 @@ dist
 .tsbuild
 .env.local
 .env*
+!.env.example
+!.env.emulator

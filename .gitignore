@@ -72,6 +72,7 @@ web_modules/
 .env
 .env.*
 !.env.example
+!app/web/.env.emulator
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
@@ -154,6 +155,8 @@ app/web/*.config.d.ts.map
 # Claude Code local settings (personal permission grants, not project config)
 **/.claude/settings.local.json
 firebase-export-*/
+.emulator-data/
+.secret.local
 **/.claude/worktrees/*
 
 # nvim
