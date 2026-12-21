@@ -1,11 +1,11 @@
-import { useTileCatalog } from '../hooks/useTileCatalog';
 import type { CommitmentChip } from '../lib/commitment';
 import { CommitmentBadge } from './CommitmentBadge';
+import type { TileLabel } from '../lib/tileLabel';
 
 interface BookRowProps {
   bookTitle: string;
   bookAuthor: string;
-  tiles: string[];
+  tiles: readonly TileLabel[];
   thumbnailUrl: string | null;
   isFreebie?: boolean;
   status?: CommitmentChip | undefined;
@@ -25,7 +25,6 @@ export function BookRow({
   onClick,
   readOnly,
 }: BookRowProps) {
-  const { getTileById } = useTileCatalog();
   const visibleTiles = tiles.slice(0, MAX_DOTS);
   const overflow = tiles.length - MAX_DOTS;
 
@@ -69,16 +68,13 @@ export function BookRow({
       )}
       {tiles.length > 0 && (
         <div className="flex items-center gap-1 shrink-0">
-          {visibleTiles.map((tile) => {
-            const name = getTileById(tile)?.name ?? tile;
-            return (
-              <span
-                key={tile}
-                title={name}
-                className="w-2 h-2 rounded-full bg-primary"
-              />
-            );
-          })}
+          {visibleTiles.map((tile) => (
+            <span
+              key={tile.id}
+              title={tile.name}
+              className="w-2 h-2 rounded-full bg-primary"
+            />
+          ))}
           {overflow > 0 && (
             <span className="text-body-xs text-on-surface-variant">
               +{overflow}

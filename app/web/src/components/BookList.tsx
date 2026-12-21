@@ -10,6 +10,8 @@ import { deleteReading } from '../data/readings';
 import { log } from '@bookbingo/lib-util';
 import { PageStatus } from './PageStatus';
 import { useInvalidateReadings } from '../hooks/useInvalidateReadings';
+import { useTileCatalog } from '../hooks/useTileCatalog';
+import { toTileLabels } from '../lib/tileLabel';
 import { GridIcon, ListIcon } from './ui/icons.js';
 import type { CommitmentChip } from '../lib/commitment';
 
@@ -55,6 +57,7 @@ export function BookList({
   const { showSuccess, showError: showErrorToast } = useToast();
 
   const invalidateReadings = useInvalidateReadings(challengeId, userId);
+  const { getTileById } = useTileCatalog();
 
   const filteredReadings = useMemo(() => {
     if (!authorFilter.trim()) return readings;
@@ -143,7 +146,7 @@ export function BookList({
               bookTitle={reading.book.title}
               bookAuthor={reading.book.author}
               thumbnailUrl={reading.book.thumbnailUrl}
-              tiles={reading.scoringTagIds}
+              tiles={toTileLabels(reading.scoringTagIds, getTileById)}
               isFreebie={reading.isFreebie}
               status={commitments?.get(reading.id)?.chip}
               hint={commitments?.get(reading.id)?.hint}
