@@ -111,6 +111,9 @@ A directory per entry point over one shared module. `pnpm run <name>` points at
   `Migrate <env>` workflows own that, replacing the hand-rolled runner this repo
   shipped before `0012`. Other database tooling belongs here: `db-dump/` reads
   `test_db` to regenerate `db/schema.sql`.
+- `dev/` is `pnpm run dev`: the local stack. Emulators always run under the
+  `demo-bookbingo` project, never a `.firebaserc` alias, whose default is prod.
+  `seed-local/` seeds only through the callables, never through SQL.
 
 ## Git
 

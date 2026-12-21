@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAnalytics, logEvent } from 'firebase/analytics';
-import { getAuth } from 'firebase/auth';
-import { getFunctions } from 'firebase/functions';
+import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
 import { initLogger, log } from '@bookbingo/lib-util';
 import z from 'zod/v4';
 
@@ -46,9 +46,26 @@ const firebaseConfig = {
  */
 const FUNCTIONS_REGION = 'northamerica-northeast1';
 
+export const isEmulator = import.meta.env.MODE === 'emulator';
+
+// A demo- project ID is what stops the emulators from reaching a real project.
+if (isEmulator && !firebaseConfig.projectId.startsWith('demo-')) {
+  throw new Error(
+    `Emulator mode needs a demo- project ID, not "${firebaseConfig.projectId}".`,
+  );
+}
+
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const functions = getFunctions(app, FUNCTIONS_REGION);
+
+// Ports mirror the emulators block in firebase.json.
+export const firebaseProjectId = firebaseConfig.projectId;
+export const AUTH_EMULATOR_URL = 'http://127.0.0.1:9099';
+if (isEmulator) {
+  connectAuthEmulator(auth, AUTH_EMULATOR_URL, { disableWarnings: true });
+  connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+}
 
 const analytics = firebaseConfig.measurementId ? getAnalytics(app) : null;
 

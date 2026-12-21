@@ -31,15 +31,28 @@ cd bookbingo
 # Install dependencies
 pnpm install
 
-# Start the web app against the staging Firebase project and database
-pnpm run dev:web:staging
+# Start the local stack: Postgres, the Auth and Functions emulators, and Vite
+pnpm run dev
 ```
 
-Open http://localhost:5173 in your browser.
+Open http://localhost:5173 in your browser and pick a test user under "Sign in
+as a local test user". The Emulator UI is at http://127.0.0.1:4000.
 
-This needs `app/web/.env.staging`; see Environments below. There is no local
-backend — the app talks to staging Auth, staging functions and the staging
-database, so local UI work writes real staging data.
+`pnpm run dev` needs Docker and nothing else: no env file, no Firebase login.
+It starts `local_db` (Postgres on port 5423), migrates it, connects the
+functions as `bookbingo_app`, then runs the emulators under the
+`demo-bookbingo` project. A `demo-` project has no live resources, so nothing
+local can reach staging or prod. The functions read their secrets from
+`functions/.secret.local`, which the script writes on first run.
+
+The first run seeds four users and a challenge with readings by calling the
+real callables (`pnpm run seed:local`). Data persists across restarts: Postgres
+on the `pgdata_local` volume, Auth accounts in `.emulator-data/` (written when
+the emulators stop cleanly). `pnpm run db:local:reset` deletes both, and the
+next `pnpm run dev` seeds again.
+
+Book search still calls the real Open Library from the local functions.
+Feedback fails, because the local `GITHUB_PAT` is a dummy.
 
 ## Project Structure
 
@@ -98,7 +111,25 @@ pnpm run lint              # Lint the repo
 pnpm run format            # Format with Prettier
 pnpm run build             # Compile all packages with tsc --build
 pnpm run test:db           # Start test_db, apply db/migrations/, run the *.db.test.ts suite
+pnpm run dev               # Local stack: local_db, Auth and Functions emulators, Vite
+pnpm run seed:local        # Seed the running local stack if it is empty
+pnpm run db:local:reset    # Delete local Postgres data and emulator accounts
 ```
+
+### Environments
+
+Besides the local `emulator` mode above, the web app can run against a real
+Firebase project, chosen by mode:
+
+```bash
+pnpm run dev:web:staging   # Staging environment
+pnpm run dev:web:prod      # Production environment
+```
+
+Each reads `app/web/.env.<mode>`; copy `app/web/.env.example` to
+`app/web/.env.staging` or `app/web/.env.prod` and fill in real values. CI reads
+the same keys from GitHub secrets, so a local build and a CI build resolve
+config identically.
 
 ## Scoring System
 

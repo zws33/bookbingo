@@ -10,6 +10,7 @@ coverage/
 # Firebase local state and console exports
 .firebase/
 firebase-export-*/
+.emulator-data/
 pre-migration-backup/
 *.log
 

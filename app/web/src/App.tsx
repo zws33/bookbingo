@@ -19,6 +19,8 @@ import { UserBooksPage } from './pages/UserBooksPage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { StagingBanner } from './components/StagingBanner';
+import { EmulatorSignIn } from './components/EmulatorSignIn';
+import { isEmulator } from './lib/firebase';
 import { FeedbackModal } from './components/FeedbackModal';
 import { AppShell, SkipLink } from './shell/AppShell';
 import { log } from '@bookbingo/lib-util';
@@ -180,6 +182,7 @@ function App() {
                   </svg>
                   Sign in with Google
                 </button>
+                {isEmulator && <EmulatorSignIn />}
               </div>
             </main>
           </>
