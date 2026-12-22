@@ -658,9 +658,11 @@ Not answerable from the repository.
 4. **Current `books` row count in staging and prod, and Neon's Postgres major version.** Both
    determine whether the §6 "milliseconds" claim holds and whether `create index concurrently`
    ever becomes necessary. Neither is recorded anywhere in the repository.
-5. **Does the ISBN promise in `BookSearchQuerySchema` survive?** A work-level local catalog cannot
-   honor it; only the external fallback can. Either keep the fallback for ISBN-shaped input or
-   change the message.
+5. **Does the ISBN promise in `BookSearchQuerySchema` survive?** Answered 2026-12-21: ISBN input
+   gets its own callable, `lookupBookByIsbn`, served by one `search.json?q=isbn:` call, and
+   `BookSearchQuerySchema` goes away with title search. Each resolved ISBN is written as an
+   `isbn` external ref on the work, so the local refs are the cache and a work-level catalog
+   never has to honor the promise itself. See `docs/isbn-lookup.md`.
 6. **Open Library's data licence is not stated.** `openlibrary.org/developers/licensing` (last
    edited June 2021) names no licence — it says only that the Internet Archive "does not assert
    any new copyright or other proprietary rights over any of the material in the Open Library

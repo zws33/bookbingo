@@ -14,6 +14,7 @@ import { commitmentChip, commitmentHint } from '../lib/commitment';
 import { ReadingEditor } from '../components/ReadingEditor';
 import { TagPlanPreview } from '../components/TagPlanPreview';
 import { BookSearch } from '../components/BookSearch';
+import { IsbnLookup } from '../components/IsbnLookup';
 import { ScoreDisplay } from '../components/ScoreDisplay';
 import { Button, Dialog } from '../components/ui/index.js';
 import { BookForm, type BookFormData } from '../components/BookForm';
@@ -45,6 +46,7 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
     (canAddBooks && searchParams.get('log') === '1'
       ? { kind: 'search' }
       : null);
+  const [addMode, setAddMode] = useState<'search' | 'isbn'>('search');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editing, setEditing] = useState<Reading | null>(null);
   const [plan, setPlan] = useState<TagPlan | null>(null);
@@ -211,10 +213,37 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
         title="Add New Book"
       >
         {dialog?.kind === 'search' && (
-          <BookSearch
-            onBookSelected={handleBookSelected}
-            onManualEntry={() => setDialog({ kind: 'manualEntry' })}
-          />
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant={addMode === 'search' ? 'primary' : 'secondary'}
+                aria-pressed={addMode === 'search'}
+                onClick={() => setAddMode('search')}
+              >
+                Search
+              </Button>
+              <Button
+                size="sm"
+                variant={addMode === 'isbn' ? 'primary' : 'secondary'}
+                aria-pressed={addMode === 'isbn'}
+                onClick={() => setAddMode('isbn')}
+              >
+                ISBN
+              </Button>
+            </div>
+            {addMode === 'search' ? (
+              <BookSearch
+                onBookSelected={handleBookSelected}
+                onManualEntry={() => setDialog({ kind: 'manualEntry' })}
+              />
+            ) : (
+              <IsbnLookup
+                onBookSelected={handleBookSelected}
+                onManualEntry={() => setDialog({ kind: 'manualEntry' })}
+              />
+            )}
+          </div>
         )}
         {dialog?.kind === 'readingForm' && (
           <ReadingForm

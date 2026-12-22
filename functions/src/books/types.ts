@@ -17,6 +17,18 @@ export type ProviderSearchResult = {
   thumbnailUrl: string | null;
   publishedDate: string | null;
 };
+
+export type ProviderIsbnResult = {
+  workKey: string;
+  editionKey: string | null;
+  title: string;
+  author: string;
+  thumbnailUrl: string | null;
+  publisher: string | null;
+  publishDate: string | null;
+  language: string | null;
+};
+
 /**
  * A failed upstream provider call, carrying enough to classify it without the
  * handler knowing which provider threw.
@@ -42,4 +54,5 @@ export class ProviderError extends Error {
 export interface BookProvider {
   search(query: string): Promise<ProviderSearchResult[]>;
   getDetails(externalId: string): Promise<ProviderBookDetails>;
+  lookupIsbn(isbn13: string): Promise<ProviderIsbnResult | null>;
 }

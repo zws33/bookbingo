@@ -27,6 +27,7 @@ vi.mock('../data/score', () => ({ getScore: vi.fn() }));
 vi.mock('../lib/bookSearch', () => ({
   searchBooks: vi.fn(),
   resolveBook: vi.fn(),
+  lookupBookByIsbn: vi.fn(),
 }));
 vi.mock('../lib/createManualBook', () => ({ createManualBook: vi.fn() }));
 

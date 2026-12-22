@@ -384,4 +384,157 @@ describe('OpenLibraryProvider', () => {
       );
     });
   });
+
+  describe('lookupIsbn', () => {
+    const ISBN = '9781635575637';
+    const ISBN_PAYLOAD = {
+      numFound: 1,
+      docs: [
+        {
+          author_name: ['Susanna Clarke'],
+          cover_i: 10226290,
+          first_publish_year: 2020,
+          key: '/works/OL20893680W',
+          title: 'Piranesi',
+          editions: {
+            numFound: 2,
+            docs: [
+              {
+                key: '/books/OL28439584M',
+                title: 'Piranesi',
+                cover_i: 15288451,
+                language: ['eng'],
+                publisher: ['Berryville, Bloomsbury Publishing'],
+                publish_date: ['2020'],
+                isbn: [ISBN, '163557563X'],
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    function withEdition(edition: Record<string, unknown>, doc = {}) {
+      const [base] = ISBN_PAYLOAD.docs;
+      return {
+        docs: [
+          {
+            ...base,
+            ...doc,
+            editions: { docs: [{ key: '/books/OL1M', ...edition }] },
+          },
+        ],
+      };
+    }
+
+    test('requests the isbn query with limit 1 and the full field list', async () => {
+      installSearchFetch(() => jsonResponse(ISBN_PAYLOAD));
+
+      await makeProvider().lookupIsbn(ISBN);
+
+      expect(requestedUrls.length).toBe(1);
+      const url = new URL(requestedUrls[0] ?? '');
+      expect(url.origin + url.pathname).toBe(
+        'https://openlibrary.org/search.json',
+      );
+      expect(url.searchParams.get('q')).toBe(`isbn:${ISBN}`);
+      expect(url.searchParams.get('limit')).toBe('1');
+      expect(url.searchParams.get('fields')).toBe(
+        'key,title,author_name,cover_i,first_publish_year,editions,editions.key,editions.title,editions.cover_i,editions.publisher,editions.publish_date,editions.language,editions.isbn',
+      );
+    });
+
+    test('maps the work and its first edition', async () => {
+      installSearchFetch(() => jsonResponse(ISBN_PAYLOAD));
+
+      await expect(makeProvider().lookupIsbn(ISBN)).resolves.toEqual({
+        workKey: '/works/OL20893680W',
+        editionKey: '/books/OL28439584M',
+        title: 'Piranesi',
+        author: 'Susanna Clarke',
+        thumbnailUrl: 'https://covers.openlibrary.org/b/id/15288451-M.jpg',
+        publisher: 'Berryville, Bloomsbury Publishing',
+        publishDate: '2020',
+        language: 'eng',
+      });
+    });
+
+    test('returns null when no doc matches', async () => {
+      installSearchFetch(() => jsonResponse({ numFound: 0, docs: [] }));
+
+      await expect(makeProvider().lookupIsbn(ISBN)).resolves.toBeNull();
+    });
+
+    test('maps absent edition data to nulls and an empty author', async () => {
+      installSearchFetch(() =>
+        jsonResponse({ docs: [{ key: '/works/OL1W', title: 'Dune' }] }),
+      );
+
+      await expect(makeProvider().lookupIsbn(ISBN)).resolves.toEqual({
+        workKey: '/works/OL1W',
+        editionKey: null,
+        title: 'Dune',
+        author: '',
+        thumbnailUrl: null,
+        publisher: null,
+        publishDate: null,
+        language: null,
+      });
+    });
+
+    test('falls back to the work cover when the edition has none', async () => {
+      installSearchFetch(() => jsonResponse(withEdition({})));
+
+      const result = await makeProvider().lookupIsbn(ISBN);
+
+      expect(result?.thumbnailUrl).toBe(
+        'https://covers.openlibrary.org/b/id/10226290-M.jpg',
+      );
+    });
+
+    test('has no thumbnail when neither edition nor work has a cover', async () => {
+      installSearchFetch(() =>
+        jsonResponse(withEdition({}, { cover_i: undefined })),
+      );
+
+      const result = await makeProvider().lookupIsbn(ISBN);
+
+      expect(result?.thumbnailUrl).toBeNull();
+    });
+
+    test('refuses a doc key that is not a work key', async () => {
+      installSearchFetch(() =>
+        jsonResponse({ docs: [{ key: '@evil.example/x?', title: 'Dune' }] }),
+      );
+
+      await expect(makeProvider().lookupIsbn(ISBN)).rejects.toThrow(
+        /Not an Open Library work key/,
+      );
+    });
+
+    test('surfaces a non-OK status on the thrown ProviderError', async () => {
+      installSearchFetch(() => errorResponse('Server Error', 500));
+
+      await expect(makeProvider().lookupIsbn(ISBN)).rejects.toSatisfy(
+        (error) => {
+          expect(error).toBeInstanceOf(ProviderError);
+          expect(error).toMatchObject({
+            status: 500,
+            message: expect.stringMatching(/OpenLibrary isbn lookup failed/),
+          });
+          return true;
+        },
+      );
+    });
+
+    test('does not cache', async () => {
+      installSearchFetch(() => jsonResponse(ISBN_PAYLOAD));
+      const provider = makeProvider();
+
+      await provider.lookupIsbn(ISBN);
+      await provider.lookupIsbn(ISBN);
+
+      expect(requestedUrls.length).toBe(2);
+    });
+  });
 });
