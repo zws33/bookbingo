@@ -1,5 +1,6 @@
 import {
   Book,
+  BookOpen,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -38,6 +39,7 @@ function withDefaults(Lucide: LucideIcon, sizeClass = 'w-5 h-5') {
 }
 
 export const BookIcon = withDefaults(Book);
+export const BookOpenIcon = withDefaults(BookOpen);
 export const CheckIcon = withDefaults(Check, 'w-4 h-4');
 export const ChevronIcon = withDefaults(ChevronDown, 'w-4 h-4');
 export const ChevronLeftIcon = withDefaults(ChevronLeft);

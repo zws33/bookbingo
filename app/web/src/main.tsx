@@ -8,7 +8,9 @@ import { ToastProvider } from './lib/ToastContext';
 import { queryClient } from './lib/queryClient';
 import { log } from '@bookbingo/lib-util';
 // Self-hosted fonts (bundled by Vite, no CDN). Variable flavors: one file per
-// family, all weights. Registered families: "Inter Variable", "Noto Serif Variable".
+// family, all weights. Registered families: "Inter Variable", "Noto Serif Variable",
+// "Google Sans Variable" (only for the Google sign-in button).
+import '@fontsource-variable/google-sans';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/noto-serif';
 import './index.css';
