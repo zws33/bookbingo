@@ -11,6 +11,7 @@ import {
   LOCAL_PROJECT_ID,
 } from '../lib/localStack.js';
 import { repoRoot } from '../lib/paths.js';
+import { psql } from '../lib/psql.js';
 
 const EMULATOR_DATA = join(repoRoot, '.emulator-data');
 const SECRET_FILE = join(repoRoot, 'functions', '.secret.local');
@@ -18,25 +19,6 @@ const SECRET_FILE = join(repoRoot, 'functions', '.secret.local');
 const run = (command: string, args: string[]) => {
   execFileSync(command, args, { cwd: repoRoot, stdio: 'inherit' });
 };
-
-const psql = (sql: string) =>
-  run('docker', [
-    'compose',
-    '--profile',
-    'local',
-    'exec',
-    '-T',
-    'local_db',
-    'psql',
-    '-v',
-    'ON_ERROR_STOP=1',
-    '-U',
-    'postgres',
-    '-d',
-    'bookbingo_local',
-    '-c',
-    sql,
-  ]);
 
 run('docker', [
   'compose',

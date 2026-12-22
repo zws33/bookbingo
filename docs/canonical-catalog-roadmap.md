@@ -66,15 +66,15 @@ MIGRATION_DATABASE_URL` from CI for a remote. `DATABASE_URL` is never a migratio
   An Open Library work key maps to exactly one id forever, so re-importing the same work
   cannot create a second row. This is the single most important existing property.
 - **Consequence for merges: the manual branch is not stable.** A manual book's title typo
-  fix is a new id, and nothing rewrites `readings.book_id`.
+  fix is a new id, and nothing rewrites `readings.book_id`. Nothing creates a `manual:` id
+  any more: the branch is reachable only for rows written before manual entry was retired,
+  so the instability is dead rather than latent.
 
 ### Book creation and selection flows
 
 - `functions/src/books/handler.ts` — `bookHandlers(booksRepo, provider = new OpenLibraryProvider())`.
   - `fetchDetails` (`:32`): provider lookup → derive id → `createIfAbsent` with one
     `openLibrary` external ref → return the whole `Book`.
-  - `createManual` (`:103`): rejects input whose normalized key is empty, derives the
-    manual id, `createIfAbsent` with `createdBy: uid` and no refs.
 - `functions/src/books/store.ts:115-145` — `createIfAbsent` inserts
   `on conflict (id) do nothing` and each ref `on conflict (book_id, source, external_id) do nothing`.
   **There is no update path.** Nothing in the repository can refresh a title, an author or
@@ -83,9 +83,9 @@ MIGRATION_DATABASE_URL` from CI for a remote. `DATABASE_URL` is never a migratio
   That violation fires exactly when two different ids claim one external id — i.e. when the
   derivation changed between writes.
 - `functions/src/books/join.ts` — `attachBooks` batches the book read for readings and TBR.
-- `app/web/src/components/BookForm.tsx` — manual entry, `identityLocked` hides title/author
-  when the book came from search; `collectCover` only when identity is editable.
-- `app/web/src/lib/createManualBook.ts` → `createManualBookV2`.
+- There is no create-from-title-and-author path. The web app adds books only through
+  search (`BookSearch`) and ISBN lookup (`IsbnLookup`), both of which go through the
+  provider; `scripts/seed-local/` inserts its rows with `psql`.
 
 ### External book API integration
 

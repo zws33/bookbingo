@@ -45,5 +45,5 @@ shape.
 
 - Work keys change when Open Library merges duplicate works. Title search has the same exposure;
   this does not change it.
-- Books with no ISBN to hand fall back to manual entry, which stays.
+- Manual entry is gone. A book that search and ISBN lookup both miss cannot be logged.
 - PR 2 removes callables. Ship the client that stops calling `searchBooks` first.

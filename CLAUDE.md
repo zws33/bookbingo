@@ -113,7 +113,8 @@ A directory per entry point over one shared module. `pnpm run <name>` points at
   `test_db` to regenerate `db/schema.sql`.
 - `dev/` is `pnpm run dev`: the local stack. Emulators always run under the
   `demo-bookbingo` project, never a `.firebaserc` alias, whose default is prod.
-  `seed-local/` seeds only through the callables, never through SQL.
+  `seed-local/` drives the callables, except for `books`, which it inserts with
+  `lib/psql.ts`: no callable creates a book from a title and author.
 
 ## Git
 

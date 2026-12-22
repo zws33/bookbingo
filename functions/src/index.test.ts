@@ -18,7 +18,6 @@ const CALLABLES = [
   'addScoringTag',
   'applyTagPlan',
   'createChallenge',
-  'createManualBook',
   'createReading',
   'createTag',
   'deleteChallenge',

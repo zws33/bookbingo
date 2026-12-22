@@ -29,7 +29,6 @@ vi.mock('../lib/bookSearch', () => ({
   resolveBook: vi.fn(),
   lookupBookByIsbn: vi.fn(),
 }));
-vi.mock('../lib/createManualBook', () => ({ createManualBook: vi.fn() }));
 
 import { getBoardConfig } from '../data/boardConfig';
 import { recommendTagPlan } from '../data/optimizer';

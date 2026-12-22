@@ -1,11 +1,10 @@
 import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { parseRequest, requireAuth } from '../callable.js';
 import { logEvent, logFailure } from '../observability.js';
-import { deriveBookId, normalizeForKey } from './bookIdentity.js';
+import { deriveBookId } from './bookIdentity.js';
 import type { Book, BookRepository } from './store.js';
 import { toHttpsError } from './providerErrors.js';
 import {
-  CreateManualBookRequestSchema,
   GetBookDetailsRequestSchema,
   IsbnLookupRequestSchema,
 } from './schema.js';
@@ -195,54 +194,6 @@ export function bookHandlers(
         durationMs: Date.now() - startedAt,
       });
       return book;
-    },
-
-    async createManual(request: CallableRequest<unknown>): Promise<Book> {
-      const { uid } = requireAuth(request, 'add a book');
-      const { title, author, thumbnailUrl } = parseRequest(
-        CreateManualBookRequestSchema,
-        request.data,
-      );
-
-      // Punctuation-only input normalizes to an empty key shared by every
-      // such book.
-      if (normalizeForKey(title) === '' || normalizeForKey(author) === '') {
-        throw new HttpsError(
-          'invalid-argument',
-          'Title and author must contain at least one letter or digit.',
-        );
-      }
-
-      const startedAt = Date.now();
-      const book: Book = {
-        id: deriveBookId({ title, author }),
-        title,
-        author,
-        thumbnailUrl,
-      };
-
-      try {
-        const written = await booksRepo.createIfAbsent({
-          ...book,
-          createdBy: uid,
-        });
-        logEvent('book.manual', {
-          uid,
-          outcome: 'ok',
-          bookId: written.bookId,
-          bookCreated: written.created,
-          hasThumbnailUrl: thumbnailUrl !== null,
-          durationMs: Date.now() - startedAt,
-        });
-        return book;
-      } catch (error) {
-        logFailure('book.manual', error, {
-          uid,
-          outcome: 'error',
-          durationMs: Date.now() - startedAt,
-        });
-        throw new HttpsError('internal', 'Failed to create book.');
-      }
     },
   };
 }

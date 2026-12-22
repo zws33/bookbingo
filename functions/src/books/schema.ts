@@ -39,10 +39,3 @@ export const IsbnLookupRequestSchema = z.object({
 });
 
 export type IsbnLookupRequest = z.infer<typeof IsbnLookupRequestSchema>;
-
-/** The cover is the only metadata `books` stores. */
-export const CreateManualBookRequestSchema = z.object({
-  title: z.string().trim().min(1),
-  author: z.string().trim().min(1),
-  thumbnailUrl: z.url().nullable(),
-});
