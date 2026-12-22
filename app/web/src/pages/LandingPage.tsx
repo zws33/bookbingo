@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { log } from '@bookbingo/lib-util';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
+import { Button } from '../components/ui/Button';
 import {
   BookOpenIcon,
   GridIcon,
@@ -200,7 +201,14 @@ export function LandingPage({ signIn, children }: LandingPageProps) {
               </a>
             ))}
           </nav>
-          <GoogleSignInButton compact onClick={handleSignIn} />
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-h-11 font-semibold"
+            onClick={handleSignIn}
+          >
+            Sign in
+          </Button>
         </div>
       </header>
 
@@ -223,7 +231,7 @@ export function LandingPage({ signIn, children }: LandingPageProps) {
               compete with your club on both category variety and reading
               volume.
             </p>
-            <div className="flex w-full flex-col gap-x-6 gap-y-3 sm:flex-row sm:items-center">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
               <GoogleSignInButton onClick={handleSignIn} />
               <a
                 href="#how-it-works"
@@ -304,10 +312,7 @@ export function LandingPage({ signIn, children }: LandingPageProps) {
             Start one for your club, or sign in and enter the join code a friend
             sent you.
           </p>
-          <GoogleSignInButton
-            onClick={handleSignIn}
-            className="w-full sm:w-auto"
-          />
+          <GoogleSignInButton onClick={handleSignIn} />
         </section>
       </main>
 

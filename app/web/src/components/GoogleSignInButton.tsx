@@ -1,10 +1,5 @@
-import { cn } from '../lib/cn';
-import { Button } from './ui/Button';
-
 interface GoogleSignInButtonProps {
   onClick: () => void;
-  compact?: boolean;
-  className?: string;
 }
 
 function GoogleLogo() {
@@ -30,40 +25,17 @@ function GoogleLogo() {
   );
 }
 
-export function GoogleSignInButton({
-  onClick,
-  compact = false,
-  className,
-}: GoogleSignInButtonProps) {
-  if (compact) {
-    return (
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={onClick}
-        className={cn(
-          'min-h-11 whitespace-nowrap bg-surface-container-lowest font-semibold',
-          className,
-        )}
-      >
-        <GoogleLogo />
-        Sign in
-      </Button>
-    );
-  }
-
+// Colors, type size and spacing are fixed by Google, not by our tokens:
+// https://developers.google.com/identity/branding-guidelines
+export function GoogleSignInButton({ onClick }: GoogleSignInButtonProps) {
   return (
-    <Button
+    <button
+      type="button"
       onClick={onClick}
-      className={cn(
-        'min-h-13 justify-center gap-3 px-6 font-semibold',
-        className,
-      )}
+      className="inline-flex h-10 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl border border-[#747775] bg-white px-[11px] text-body-sm font-medium text-[#1f1f1f] hover:bg-[#f2f2f2]"
     >
-      <span className="rounded-sm bg-white p-1">
-        <GoogleLogo />
-      </span>
+      <GoogleLogo />
       Sign in with Google
-    </Button>
+    </button>
   );
 }
