@@ -19,7 +19,7 @@ The scoring algorithm rewards balanced reading across many categories while stil
 ### Prerequisites
 
 - [Node.js](https://nodejs.org/) (v22 — pinned via `.nvmrc` and used in CI)
-- [pnpm](https://pnpm.io/) (v11 — pinned via `packageManager` in the root `package.json`)
+- [pnpm](https://pnpm.io/) (pinned via `packageManager` in the root `package.json`)
 
 ### Running Locally
 
@@ -150,7 +150,7 @@ S = k + Σᵢ Σ_{j=2}^{cᵢ} ρ(j)
 | Web app         | React 19 + Vite + Tailwind CSS                      |
 | Backend         | Firebase (Auth, Functions, Hosting) + Neon Postgres |
 | Testing         | Vitest                                              |
-| Package manager | pnpm 11 (monorepo workspaces)                       |
+| Package manager | pnpm (monorepo workspaces)                          |
 | Build           | `tsc --build` (project references)                  |
 
 ## License
