@@ -1,8 +1,13 @@
 export type DomainErrorKind =
-  'invalid-input' | 'not-found' | 'conflict' | 'forbidden' | 'corrupt';
+  | 'invalid-input'
+  | 'not-found'
+  | 'conflict'
+  | 'forbidden'
+  | 'rate-limited'
+  | 'corrupt';
 
 /**
- * `invalid-input`, `not-found`, `conflict` and `forbidden` messages are
+ * `invalid-input`, `not-found`, `conflict`, `forbidden` and `rate-limited` messages are
  * caller-facing and forwarded verbatim. `corrupt` messages name internal state
  * and must not be. `details` is for the failure log only.
  *

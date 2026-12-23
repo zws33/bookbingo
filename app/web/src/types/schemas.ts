@@ -18,8 +18,7 @@ export type BookSearchResult = z.infer<typeof BookSearchResultSchema>;
 export const SearchBooksResponseSchema = z.array(BookSearchResultSchema);
 
 export const SubmitFeedbackResponseSchema = z.object({
-  issueUrl: z.string(),
-  issueNumber: z.number().int().positive(),
+  id: z.string().min(1),
 });
 
 export const TileSchema = z.object({

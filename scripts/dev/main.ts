@@ -40,10 +40,7 @@ psql(`alter role bookbingo_app with login password '${LOCAL_DB_APP_PASSWORD}'`);
 psql('grant connect on database bookbingo_local to bookbingo_app');
 
 if (!existsSync(SECRET_FILE)) {
-  writeFileSync(
-    SECRET_FILE,
-    `DATABASE_URL=${LOCAL_DB_APP_URL}\nGITHUB_PAT=local-dummy\n`,
-  );
+  writeFileSync(SECRET_FILE, `DATABASE_URL=${LOCAL_DB_APP_URL}\n`);
 }
 
 run('pnpm', ['--filter', '@bookbingo/functions', 'run', 'build']);

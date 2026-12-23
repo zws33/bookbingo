@@ -1,9 +1,27 @@
 import type { CallableRequest } from 'firebase-functions/v2/https';
-import { parseRequest, requireAuth } from '../callable.js';
+import { parseRequest, requireAuth, type AuthData } from '../callable.js';
 import { logEvent, reportWriteFailure } from '../observability.js';
 import type { UserProfileRepository } from './store.js';
 import { GetUserProfileRequestSchema } from './schema.js';
 import type { UserProfile } from '@bookbingo/lib-types';
+
+function claimedName({ token }: AuthData): string {
+  const name: unknown = token.name;
+  return typeof name === 'string' ? name.trim() : '';
+}
+
+/**
+ * Name and photo come from the verified token rather than the request body, so
+ * a caller cannot write someone else's name onto their own profile or post an
+ * arbitrary image URL.
+ */
+export function profileFromAuth(auth: AuthData): UserProfile {
+  return {
+    id: auth.uid,
+    name: claimedName(auth) || 'User',
+    photoURL: auth.token.picture ?? null,
+  };
+}
 
 export function userHandlers(usersRepo: UserProfileRepository) {
   return {
@@ -28,29 +46,10 @@ export function userHandlers(usersRepo: UserProfileRepository) {
       return usersRepo.get(userId);
     },
 
-    /**
-     * Writes the caller's profile from their ID token.
-     *
-     * Name and photo come from the verified token rather than the request body,
-     * so a caller cannot write someone else's name onto their own profile or
-     * post an arbitrary image URL.
-     *
-     * `picture` is a declared claim typed `string | undefined`. `name` is not:
-     * it reaches us through DecodedIdToken's index signature as `any`, so the
-     * typeof check is what makes it a string rather than whatever the provider
-     * sent.
-     */
     async sync(request: CallableRequest<unknown>): Promise<UserProfile> {
-      const { uid, token } = requireAuth(request, 'save your profile');
-      const claimedName: unknown = token.name;
-      const name = typeof claimedName === 'string' ? claimedName.trim() : '';
-      const photoURL = token.picture ?? null;
-
-      const profile: UserProfile = {
-        id: uid,
-        name: name === '' ? 'User' : name,
-        photoURL,
-      };
+      const auth = requireAuth(request, 'save your profile');
+      const { uid } = auth;
+      const profile = profileFromAuth(auth);
 
       try {
         await usersRepo.upsert(profile);
@@ -61,8 +60,8 @@ export function userHandlers(usersRepo: UserProfileRepository) {
       logEvent('user.sync', {
         uid,
         outcome: 'ok',
-        hasName: name !== '',
-        hasPhoto: photoURL !== null,
+        hasName: claimedName(auth) !== '',
+        hasPhoto: profile.photoURL !== null,
       });
       return profile;
     },

@@ -79,6 +79,15 @@ describe('toHttpsError', () => {
     expect(mapped.message).toBe('Unknown tile: t99.');
   });
 
+  test('maps rate-limited to resource-exhausted, forwarding the message', () => {
+    const mapped = toHttpsError(
+      new DomainError('rate-limited', 'Slow down.'),
+      FALLBACK,
+    );
+    expect(mapped.code).toBe('resource-exhausted');
+    expect(mapped.message).toBe('Slow down.');
+  });
+
   test('maps not-found, forwarding the message', () => {
     const mapped = toHttpsError(
       new DomainError('not-found', 'That reading no longer exists.'),

@@ -194,6 +194,25 @@ CREATE TABLE public.challenges (
 ALTER TABLE public.challenges OWNER TO postgres;
 
 --
+-- Name: feedback; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.feedback (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id text NOT NULL,
+    type text NOT NULL,
+    title text NOT NULL,
+    description text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT feedback_description_check CHECK (((length(btrim(description)) >= 1) AND (length(btrim(description)) <= 2000))),
+    CONSTRAINT feedback_title_check CHECK (((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 200))),
+    CONSTRAINT feedback_type_check CHECK ((type = ANY (ARRAY['bug'::text, 'feature'::text])))
+);
+
+
+ALTER TABLE public.feedback OWNER TO postgres;
+
+--
 -- Name: join_codes; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -371,6 +390,14 @@ ALTER TABLE ONLY public.challenges
 
 
 --
+-- Name: feedback feedback_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.feedback
+    ADD CONSTRAINT feedback_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: join_codes join_codes_challenge_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -480,6 +507,13 @@ ALTER TABLE ONLY public.tbr_entry_tags
 
 ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: feedback_user_created_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX feedback_user_created_idx ON public.feedback USING btree (user_id, created_at);
 
 
 --
@@ -596,6 +630,14 @@ ALTER TABLE ONLY public.challenge_scoring_config
 
 ALTER TABLE ONLY public.challenges
     ADD CONSTRAINT challenges_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: feedback feedback_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.feedback
+    ADD CONSTRAINT feedback_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE RESTRICT;
 
 
 --
@@ -735,6 +777,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.challenge_scoring_config TO bo
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.challenges TO bookbingo_app;
+
+
+--
+-- Name: TABLE feedback; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.feedback TO bookbingo_app;
 
 
 --

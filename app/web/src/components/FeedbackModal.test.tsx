@@ -77,7 +77,7 @@ describe('FeedbackModal', () => {
 
   it('calls submitFeedback with correct data on submit', async () => {
     mockHttpsCallable.mockResolvedValue({
-      data: { issueUrl: 'https://github.com/...', issueNumber: 1 },
+      data: { id: 'feedback-1' },
     });
     const user = userEvent.setup();
     render(<FeedbackModal isOpen={true} onClose={onClose} />);
@@ -98,7 +98,7 @@ describe('FeedbackModal', () => {
 
   it('calls onClose after successful submission', async () => {
     mockHttpsCallable.mockResolvedValue({
-      data: { issueUrl: 'https://github.com/...', issueNumber: 1 },
+      data: { id: 'feedback-1' },
     });
     const user = userEvent.setup();
     render(<FeedbackModal isOpen={true} onClose={onClose} />);
@@ -129,6 +129,48 @@ describe('FeedbackModal', () => {
       ).toBeInTheDocument();
     });
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('shows the server message when the user is rate limited', async () => {
+    mockHttpsCallable.mockRejectedValue(
+      Object.assign(new Error('Please try again later.'), {
+        code: 'functions/resource-exhausted',
+      }),
+    );
+    const user = userEvent.setup();
+    render(<FeedbackModal isOpen={true} onClose={onClose} />);
+
+    await act(async () => {
+      fillForm('A title', 'A description');
+    });
+    await user.click(screen.getByRole('button', { name: /submit/i }));
+
+    expect(
+      await screen.findByText('Please try again later.'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/title/i)).toHaveValue('A title');
+  });
+
+  it('says who reads the report', () => {
+    render(<FeedbackModal isOpen={true} onClose={onClose} />);
+    expect(
+      screen.getByText('Reports go privately to the developer.'),
+    ).toBeInTheDocument();
+  });
+
+  it('caps both fields and counts the description', async () => {
+    render(<FeedbackModal isOpen={true} onClose={onClose} />);
+
+    await act(async () => {
+      fillForm('A title', 'Hello');
+    });
+
+    expect(screen.getByLabelText(/title/i)).toHaveAttribute('maxlength', '200');
+    expect(screen.getByLabelText(/steps to reproduce/i)).toHaveAttribute(
+      'maxlength',
+      '2000',
+    );
+    expect(screen.getByText('5 / 2000')).toBeInTheDocument();
   });
 
   it('switches label to "Description" when Feature Request is selected', async () => {

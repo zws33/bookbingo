@@ -9,7 +9,8 @@ import { callable } from './callable.js';
 import { challengeHandlers } from './challenges/handler.js';
 import { challengeRepository } from './challenges/store.js';
 import { boardConfigHandlers } from './config/handler.js';
-import { GITHUB_API_URL, submitFeedbackHandler } from './feedback/handler.js';
+import { feedbackHandlers } from './feedback/handler.js';
+import { feedbackRepository } from './feedback/store.js';
 import { libraryHandlers } from './library/handler.js';
 import { optimizerHandlers } from './optimizer/handler.js';
 import { readingHandlers } from './readings/handler.js';
@@ -28,7 +29,6 @@ import { userProfileRepository } from './users/store.js';
 // needs it, not before.
 setGlobalOptions({ region: 'northamerica-northeast1', maxInstances: 10 });
 
-const githubPat = defineSecret('GITHUB_PAT');
 const databaseUrl = defineSecret('DATABASE_URL');
 
 // Built at module load, unlike the repositories: it reads no secret, and the
@@ -88,6 +88,7 @@ function buildApi() {
     ),
     books: bookHandlers(booksRepo, bookProvider),
     users: userHandlers(usersRepo),
+    feedback: feedbackHandlers(feedbackRepository(), usersRepo),
   };
 }
 
@@ -97,14 +98,10 @@ function api() {
 }
 
 export const submitFeedback = onCall(
-  { invoker: 'public', secrets: [githubPat] },
+  dbBacked,
   callable(
-    (request) =>
-      submitFeedbackHandler(request, {
-        pat: githubPat.value(),
-        apiUrl: GITHUB_API_URL,
-      }),
-    'Failed to create GitHub issue. Please try again.',
+    (request) => api().feedback.submit(request),
+    'Failed to submit feedback. Please try again.',
   ),
 );
 
