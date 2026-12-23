@@ -2,7 +2,7 @@
 
 How we write component and hook tests in `app/web`. These rules exist so any
 agent or contributor produces tests that read the same way and fail for the
-right reasons. `BookForm.test.tsx` is the reference example — when in doubt,
+right reasons. `TileSelector.test.tsx` is the reference example — when in doubt,
 copy its shape.
 
 Stack: **Vitest + @testing-library/react + @testing-library/user-event**, jsdom
@@ -36,7 +36,7 @@ environment. Render through `../testing/test-utils` (wraps `BrowserRouter` +
    reliance on `clearAllMocks()` to undo cross-test bleed.
 
 5. **Mock only at the I/O boundary, and minimally.** A component you can test
-   with _zero_ mocks (like `BookForm`) has no hidden coupling — treat that as the
+   with _zero_ mocks (like `TileSelector`) has no hidden coupling — treat that as the
    gold standard. When a component forces heavy mocking, first ask whether the
    component should be pushing that I/O to its edges. For consumers, mock the
    service/hook seam (`../lib/books`, `useReadings`) and assert the contract the

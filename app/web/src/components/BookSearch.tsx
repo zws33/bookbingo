@@ -13,10 +13,9 @@ import type { Book, BookSearchResult } from 'src/types/schemas.js';
 interface BookSearchProps {
   /** The resolved book, not just its id: the caller renders it immediately. */
   onBookSelected: (book: Book) => void;
-  onManualEntry: () => void;
 }
 
-export function BookSearch({ onBookSelected, onManualEntry }: BookSearchProps) {
+export function BookSearch({ onBookSelected }: BookSearchProps) {
   const [query, setQuery] = useState('');
   const [isSelecting, setIsSelecting] = useState(false);
   const { showError } = useToast();
@@ -44,10 +43,6 @@ export function BookSearch({ onBookSelected, onManualEntry }: BookSearchProps) {
     },
     [isSelecting, onBookSelected, showError],
   );
-
-  const handleManualEntry = useCallback(() => {
-    onManualEntry();
-  }, [onManualEntry]);
 
   return (
     <div className="space-y-3">
@@ -116,20 +111,9 @@ export function BookSearch({ onBookSelected, onManualEntry }: BookSearchProps) {
         !searchError &&
         results.length === 0 && (
           <p className="py-2 text-center text-body-sm text-on-surface-variant">
-            No results found.
+            No results found. Try the ISBN instead.
           </p>
         )}
-
-      <div className="pt-1 text-center">
-        <button
-          type="button"
-          onClick={handleManualEntry}
-          disabled={isSelecting}
-          className="text-body-sm text-primary hover:text-on-primary-container disabled:opacity-50"
-        >
-          Enter manually instead
-        </button>
-      </div>
     </div>
   );
 }

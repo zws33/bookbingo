@@ -17,9 +17,7 @@ import { BookSearch } from '../components/BookSearch';
 import { IsbnLookup } from '../components/IsbnLookup';
 import { ScoreDisplay } from '../components/ScoreDisplay';
 import { Button, Dialog } from '../components/ui/index.js';
-import { BookForm, type BookFormData } from '../components/BookForm';
 import { log } from '@bookbingo/lib-util';
-import { createManualBook } from '../lib/createManualBook';
 import type { Book, Reading, TagPlan, Workspace } from '../types/schemas';
 import { ReadingForm } from 'src/components/ReadingForm.js';
 import { PlusIcon, SparklesIcon } from '../components/ui/icons.js';
@@ -29,10 +27,7 @@ interface MyBooksPageProps {
 }
 
 type DialogState =
-  | { kind: 'search' }
-  | { kind: 'readingForm'; book: Book }
-  | { kind: 'manualEntry' }
-  | null;
+  { kind: 'search' } | { kind: 'readingForm'; book: Book } | null;
 
 export function MyBooksPage({ userId }: MyBooksPageProps) {
   const { challenge } = useActiveChallenge();
@@ -104,33 +99,6 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
       { replace: true },
     );
   }, [setSearchParams]);
-
-  // Reached only when catalog search finds nothing, so there is no enrichment
-  // to attach. createManualBook is the only writer of /books on this path.
-  const handleAddBook = async (data: BookFormData) => {
-    setIsSubmitting(true);
-    try {
-      const book = await createManualBook(
-        data.title,
-        data.author,
-        data.thumbnailUrl ?? null,
-      );
-      await createReading({
-        challengeId: challenge.id,
-        bookId: book.id,
-        eligibleTagIds: data.tiles,
-        isFreebie: data.isFreebie,
-      });
-      await invalidate();
-      showSuccess('Book added successfully');
-      handleAddModalClose();
-    } catch (err) {
-      showError('Failed to add book');
-      log.error('Add book error:', err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   const submitReadingData = async (data: {
     tiles: string[];
@@ -233,15 +201,9 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
               </Button>
             </div>
             {addMode === 'search' ? (
-              <BookSearch
-                onBookSelected={handleBookSelected}
-                onManualEntry={() => setDialog({ kind: 'manualEntry' })}
-              />
+              <BookSearch onBookSelected={handleBookSelected} />
             ) : (
-              <IsbnLookup
-                onBookSelected={handleBookSelected}
-                onManualEntry={() => setDialog({ kind: 'manualEntry' })}
-              />
+              <IsbnLookup onBookSelected={handleBookSelected} />
             )}
           </div>
         )}
@@ -254,15 +216,6 @@ export function MyBooksPage({ userId }: MyBooksPageProps) {
               isFreebie: false,
             }}
             onSubmit={submitReadingData}
-            onCancel={handleAddModalClose}
-            isSubmitting={isSubmitting}
-          />
-        )}
-        {dialog?.kind === 'manualEntry' && (
-          <BookForm
-            identityLocked={false}
-            collectCover
-            onSubmit={handleAddBook}
             onCancel={handleAddModalClose}
             isSubmitting={isSubmitting}
           />

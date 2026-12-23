@@ -20,15 +20,9 @@ const dune: Book = {
 
 function renderLookup() {
   const onBookSelected = vi.fn();
-  const onManualEntry = vi.fn();
   const user = userEvent.setup();
-  render(
-    <IsbnLookup
-      onBookSelected={onBookSelected}
-      onManualEntry={onManualEntry}
-    />,
-  );
-  return { user, onBookSelected, onManualEntry };
+  render(<IsbnLookup onBookSelected={onBookSelected} />);
+  return { user, onBookSelected };
 }
 
 const isbnInput = () => screen.getByPlaceholderText(/isbn/i);
@@ -72,15 +66,5 @@ describe('IsbnLookup', () => {
         screen.getByText('No book found for that ISBN'),
       ).toBeInTheDocument(),
     );
-  });
-
-  it('offers manual entry', async () => {
-    const { user, onManualEntry } = renderLookup();
-
-    await user.click(
-      screen.getByRole('button', { name: 'Enter manually instead' }),
-    );
-
-    expect(onManualEntry).toHaveBeenCalled();
   });
 });

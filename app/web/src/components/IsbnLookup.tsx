@@ -8,10 +8,9 @@ import type { Book } from 'src/types/schemas.js';
 
 interface IsbnLookupProps {
   onBookSelected: (book: Book) => void;
-  onManualEntry: () => void;
 }
 
-export function IsbnLookup({ onBookSelected, onManualEntry }: IsbnLookupProps) {
+export function IsbnLookup({ onBookSelected }: IsbnLookupProps) {
   const [input, setInput] = useState('');
   const { showError } = useToast();
   const { isValid, book, isLoading, error } = useIsbnLookup(input);
@@ -82,16 +81,6 @@ export function IsbnLookup({ onBookSelected, onManualEntry }: IsbnLookupProps) {
           </Button>
         </div>
       )}
-
-      <div className="pt-1 text-center">
-        <button
-          type="button"
-          onClick={onManualEntry}
-          className="text-body-sm text-primary hover:text-on-primary-container disabled:opacity-50"
-        >
-          Enter manually instead
-        </button>
-      </div>
     </div>
   );
 }

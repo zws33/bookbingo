@@ -6,7 +6,7 @@ import { render } from '../testing/test-utils';
 import { TileSelector } from './TileSelector';
 
 // useTileCatalog is the one seam this file stubs; everything else is props in,
-// onChange out. See CONVENTIONS.md; BookForm.test.tsx is the reference example.
+// onChange out. See CONVENTIONS.md; this file is its reference example.
 vi.mock('../hooks/useTileCatalog', async () => ({
   useTileCatalog: (await import('../testing/fixtures')).tileCatalogStub,
 }));

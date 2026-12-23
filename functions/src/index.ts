@@ -377,13 +377,6 @@ export const lookupBookByIsbn = onCall(
     'Could not look up that ISBN.',
   ),
 );
-export const createManualBook = onCall(
-  dbBacked,
-  callable(
-    (request) => api().books.createManual(request),
-    'Failed to create book.',
-  ),
-);
 export const listUsers = onCall(
   dbBacked,
   callable((request) => api().users.list(request), 'Failed to load users.'),

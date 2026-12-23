@@ -4,6 +4,7 @@ import {
   FUNCTIONS_REGION,
   LOCAL_PROJECT_ID,
 } from '../lib/localStack.js';
+import { psql, sqlLiteral } from '../lib/psql.js';
 
 interface SeedUser {
   uid: string;
@@ -29,15 +30,49 @@ const TAGS = [
   'Book club pick',
 ];
 
+// Ids are literals, not derived: nothing in the app re-derives a book id, and
+// the app offers no way to create a book from a bare title and author.
 const BOOKS = [
-  { title: 'The Left Hand of Darkness', author: 'Ursula K. Le Guin' },
-  { title: 'The Murder of Roger Ackroyd', author: 'Agatha Christie' },
-  { title: 'Braiding Sweetgrass', author: 'Robin Wall Kimmerer' },
-  { title: 'Kitchen', author: 'Banana Yoshimoto' },
-  { title: 'Piranesi', author: 'Susanna Clarke' },
-  { title: 'Middlemarch', author: 'George Eliot' },
-  { title: 'Interpreter of Maladies', author: 'Jhumpa Lahiri' },
-  { title: 'The Name of the Rose', author: 'Umberto Eco' },
+  {
+    id: '5eed0000000000000000000000000001',
+    title: 'The Left Hand of Darkness',
+    author: 'Ursula K. Le Guin',
+  },
+  {
+    id: '5eed0000000000000000000000000002',
+    title: 'The Murder of Roger Ackroyd',
+    author: 'Agatha Christie',
+  },
+  {
+    id: '5eed0000000000000000000000000003',
+    title: 'Braiding Sweetgrass',
+    author: 'Robin Wall Kimmerer',
+  },
+  {
+    id: '5eed0000000000000000000000000004',
+    title: 'Kitchen',
+    author: 'Banana Yoshimoto',
+  },
+  {
+    id: '5eed0000000000000000000000000005',
+    title: 'Piranesi',
+    author: 'Susanna Clarke',
+  },
+  {
+    id: '5eed0000000000000000000000000006',
+    title: 'Middlemarch',
+    author: 'George Eliot',
+  },
+  {
+    id: '5eed0000000000000000000000000007',
+    title: 'Interpreter of Maladies',
+    author: 'Jhumpa Lahiri',
+  },
+  {
+    id: '5eed0000000000000000000000000008',
+    title: 'The Name of the Rose',
+    author: 'Umberto Eco',
+  },
 ];
 
 interface SeedReading {
@@ -174,14 +209,16 @@ await as(OWNER)('setChallengeStatus', { challengeId, status: 'active' });
 
 const tagId = (label: string) => tags.find((tag) => tag.label === label)!.id;
 
-const bookIds: string[] = [];
-for (const book of BOOKS) {
-  const created = await as(OWNER)<{ id: string }>('createManualBook', {
-    ...book,
-    thumbnailUrl: null,
-  });
-  bookIds.push(created.id);
-}
+psql(
+  `insert into books (id, title, author, created_by) values
+     ${BOOKS.map(
+       (book) =>
+         `(${sqlLiteral(book.id)}, ${sqlLiteral(book.title)}, ` +
+         `${sqlLiteral(book.author)}, ${sqlLiteral(OWNER.uid)})`,
+     ).join(',\n     ')}
+   on conflict (id) do nothing`,
+);
+const bookIds = BOOKS.map((book) => book.id);
 
 for (const [uid, readings] of Object.entries(READINGS)) {
   const call = clients.get(uid)!;
