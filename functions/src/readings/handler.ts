@@ -163,15 +163,6 @@ export function readingHandlers(
   return {
     /**
      * One member's readings, newest first, with their score.
-     *
-     * The target's membership is checked as well as the caller's: a `left`
-     * member's readings stay out of sight until they rejoin (rule 25), and
-     * they are not in the roster to navigate to meanwhile.
-     */
-    /**
-     * The claimed shelf: books the member has selected scoring tags for, and
-     * the score they produce. What is still being weighed stays in the owner's
-     * workspace, which `getWorkspace` serves to that member alone.
      */
     async list(
       request: CallableRequest<unknown>,
@@ -201,9 +192,6 @@ export function readingHandlers(
       const calculateScore = scoreCalculator(engine, tags.length);
 
       try {
-        // The score reads the unfiltered list, though `toScoringInputs` drops
-        // the same rows: a claim is what scores, so the two agree by
-        // construction and `score.totalBooks` matches what is returned.
         const joined = await attachBooks(booksRepo, readings.filter(isClaimed));
         return {
           readings: joined.map(toPublicReadingDTO),

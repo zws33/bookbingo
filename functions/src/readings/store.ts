@@ -568,9 +568,7 @@ export function readingRepository(db: Db = getPool()): ReadingRepository {
 
     /**
      * `reading_tags` references the reading with `restrict`, so its rows go
-     * first and by name. A cross-challenge call is undone by the `not-found`
-     * rollback; scoping both statements on `challengeId` keeps each correct on
-     * its own.
+     * first and by name.
      */
     async remove(challengeId, readingId) {
       try {
