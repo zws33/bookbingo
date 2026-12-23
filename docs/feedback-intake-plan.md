@@ -46,9 +46,6 @@ create table feedback (
 create index feedback_user_created_idx on feedback (user_id, created_at);
 ```
 
-A human typed it, so the foreign key is `on delete restrict`. Default privileges already grant
-`bookbingo_app` access to new tables.
-
 - Create the migration with `pnpm run db:new create_feedback`, then run `pnpm run db:dump`.
 - `feedback/store.ts`: `save(userId, report)` runs in one transaction. It locks the `users` row
   `for update`, counts the user's rows in the last hour and day, then inserts. The lock stops
@@ -118,8 +115,8 @@ feature request, check the rows, then repeat for prod.
 
 A separate project with its own plan. PR 1 does not wait for it. What this plan assumes:
 
-- **Access:** an `admin` custom claim on Zach's Firebase account, checked in every admin callable.
-  Hiding the page is not access control.
+- **Access:** a `siteAdmin` custom claim on Zach's Firebase account, checked in every portal callable.
+  Hiding the page is not access control. The name avoids `admin`, which is already a challenge role.
 - **Data:** the portal adds what it needs, such as a status and the linked issue number, in its own
   migration.
 - **Publishing:** start with a link to GitHub's new-issue page with the title and body filled in. Zach
