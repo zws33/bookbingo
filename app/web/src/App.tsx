@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { CatalogPage } from './pages/CatalogPage';
 import { signInWithGoogle, signOutUser } from './lib/auth';
 import { syncMyProfile } from './data/userProfile';
@@ -80,11 +80,13 @@ function SignedInRoutes({ userId }: { userId: string }) {
 
 function App() {
   const { user, loading, error } = useAuth();
+  const navigate = useNavigate();
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
 
   const handleSignOut = async () => {
     try {
       await signOutUser();
+      navigate('/', { replace: true });
     } catch (err) {
       log.error('Sign out error:', err);
     }
@@ -94,8 +96,6 @@ function App() {
 
   useEffect(() => {
     if (user) {
-      // Fire-and-forget: the profile is written from the ID token, so there is
-      // nothing to send and nothing on this screen waits for the result.
       syncMyProfile().catch((err) => {
         log.error('save user error:', err);
       });
