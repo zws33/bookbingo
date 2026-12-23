@@ -23,15 +23,11 @@ interface BookListProps {
   error?: Error | undefined;
   readOnly?: boolean;
   /**
-   * Hands a click to the caller's editor, which then owns detail and delete.
-   * Unset on another member's shelf, where the built-in dialog shows the book
-   * and nothing else.
+   * Hands a click to the caller's editor, which owns detail and delete. Unset
+   * on another member's shelf, where the built-in dialog is read-only.
    */
   onEdit?: ((reading: PublicReading) => void) | undefined;
-  /**
-   * Counting state by reading id. Only the owner's page has the eligible sets
-   * this is derived from, so another member's shelf passes nothing.
-   */
+  /** Counting state by reading id; only the owner's page has the eligible sets. */
   commitments?:
     | ReadonlyMap<string, { chip: CommitmentChip; hint?: string | undefined }>
     | undefined;

@@ -19,11 +19,7 @@ export const MAX_TILES_PER_BOOK = 3;
 
 /**
  * Stands in for `useTileCatalog` in component tests, which would otherwise
- * call a Cloud Function. Use it through a `vi.mock` factory:
- *
- *   vi.mock('../hooks/useTileCatalog', async () => ({
- *     useTileCatalog: (await import('../testing/fixtures')).tileCatalogStub,
- *   }));
+ * call a Cloud Function. Use it through a `vi.mock` factory.
  */
 export function tileCatalogStub() {
   return {

@@ -12,10 +12,8 @@ export const getUserProfile = createCallable<
 >('getUserProfile', GetUserProfileResponseSchema);
 
 /**
- * Writes the signed-in user's profile.
- *
- * Takes no argument: the server reads the name and photo from the ID token, so
- * the client cannot claim someone else's.
+ * Writes the signed-in user's profile. Takes no argument: the server reads the
+ * name and photo from the ID token.
  */
 export const syncMyProfile = createCallable<void, UserProfile>(
   'syncMyProfile',

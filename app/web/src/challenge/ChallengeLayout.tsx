@@ -22,8 +22,8 @@ function NotFound() {
 }
 
 /**
- * Everything under `/c/:challengeId`. Resolving here rather than per page
- * means a page body never renders against a challenge the user is not in.
+ * Everything under `/c/:challengeId`. Resolving here means no page renders
+ * against a challenge the user is not in.
  */
 export function ChallengeLayout() {
   const { active, loading, error } = useChallenges();

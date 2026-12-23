@@ -11,8 +11,8 @@ const VoidResponseSchema = z.unknown().transform(() => undefined);
 
 /**
  * One member's claimed books in a challenge, newest first, each with its book
- * already resolved. Readings the member is still weighing are theirs alone and
- * are not returned; `getWorkspace` serves those to the member who owns them.
+ * already resolved. Unclaimed readings are private to their owner via
+ * `getWorkspace`.
  */
 export const listReadings = createCallable<
   { challengeId: string; userId: string },

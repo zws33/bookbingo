@@ -2,11 +2,8 @@ import { MIN_TAGS } from './challengeValidation';
 import type { ChallengeStatus, MemberRole } from '../types/challenges';
 
 /**
- * A mirror of `functions/src/challenges/permissions.ts`, carrying only what
- * decides whether a control is rendered. The server re-checks every one of
- * these; a client that gets it wrong shows a button that fails, not a
- * privilege. Fold the two together into a shared package when the callables
- * are wired — until then this file is the one that can drift.
+ * A mirror of `functions/src/challenges/permissions.ts` for deciding which
+ * controls to render. The server re-checks every one of these.
  */
 const RANK: Record<MemberRole, number> = {
   member: 1,

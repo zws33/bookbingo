@@ -22,8 +22,7 @@ interface BookCardProps {
   footer?: ReactNode;
 }
 
-// Cap visible tags so the badge row stays aligned to the bottom of the cover.
-// Non-freebie books have <= 3 tiles; freebies can exceed it and show "+N".
+// Freebies can exceed the cap and show "+N".
 const MAX_BADGES = 3;
 
 export function BookCard({
@@ -54,7 +53,6 @@ export function BookCard({
       }
     >
       <div className="flex gap-4">
-        {/* Cover — prominent 2:3; the fixed height the content column aligns to */}
         <div className="flex h-36 w-24 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-container-high text-on-surface-variant">
           {thumbnailUrl ? (
             <img
@@ -71,7 +69,6 @@ export function BookCard({
             </span>
           )}
         </div>
-        {/* Content — matches cover height: title top-aligns, tags (mt-auto) bottom-align */}
         <div className="flex min-h-36 min-w-0 flex-1 flex-col">
           <div>
             {status && <CommitmentBadge chip={status} className="mb-1.5" />}

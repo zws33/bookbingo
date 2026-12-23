@@ -25,11 +25,9 @@ interface Options extends Partial<ChallengeContextValue> {
 const NO_CHALLENGES: ChallengeSummary[] = [];
 
 /**
- * Renders inside a challenge context holding exactly the memberships the test
- * names. The value is supplied here rather than fetched, so there is no fetch
- * to stub and no module to mock — the component is the only thing under test.
- * `ChallengeProvider` itself resolves `active` from the route; a test that
- * needs that behavior renders the provider.
+ * Renders inside a challenge context holding exactly the given memberships,
+ * supplied rather than fetched. Tests that need route resolution render
+ * `ChallengeProvider`.
  */
 export function renderInChallenge(
   ui: ReactNode,

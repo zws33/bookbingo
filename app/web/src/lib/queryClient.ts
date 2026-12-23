@@ -1,9 +1,8 @@
 import { QueryClient } from '@tanstack/react-query';
 
 /**
- * Query keys, in one place so a mutation's invalidation cannot drift from the
- * query it is meant to refresh. Keys are compared structurally, so the ids a
- * caller passes are sorted and deduped here rather than at each call site.
+ * Query keys in one place so invalidations cannot drift from the queries they
+ * refresh. Ids are sorted and deduped here because keys compare structurally.
  */
 export const queryKeys = {
   users: ['users'] as const,
@@ -24,16 +23,9 @@ export const queryKeys = {
 };
 
 /**
- * Nothing streams, so freshness comes from refetching on mount, on focus, and
- * on invalidation.
- *
- * `staleTime` 30s: at 0 every navigation refetches through a callable that may
- * cold-start, for data that changes a few times a week.
- *
- * Every challenge-scoped key names its challenge. Without that, switching
- * challenges serves the previous one's readings, board and scores from cache.
- *
- * One retry covers a cold start failing once; more only delays the error.
+ * Nothing streams, so freshness comes from refetching on mount, focus and
+ * invalidation. `staleTime` 30s: at 0 every navigation refetches through a
+ * callable that may cold-start. One retry covers a cold start failing once.
  */
 export const queryClient = new QueryClient({
   defaultOptions: {

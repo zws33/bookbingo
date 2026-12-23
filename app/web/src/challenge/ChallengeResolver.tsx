@@ -4,10 +4,8 @@ import { readLastChallengeId } from './lastChallenge';
 import { PageStatus } from '../components/PageStatus';
 
 /**
- * `/` is a decision, not a page. With one membership there is nothing to
- * choose, and with a remembered one the chooser would be a toll booth on
- * every sign-in — so the switcher in the header, not this route, is how a
- * returning user changes challenge.
+ * `/` redirects to the remembered or sole challenge, otherwise the chooser.
+ * The header's switcher is how a returning user changes challenge.
  */
 export function ChallengeResolver() {
   const { challenges, loading, error } = useChallenges();

@@ -36,8 +36,8 @@ function renderTileSelector(overrides: Partial<TileSelectorProps> = {}) {
   return { user, onChange };
 }
 
-// Controlled: a real parent that owns selectedTiles, mirroring how BookForm uses
-// TileSelector. Use this to assert the UI *updates* after interaction.
+// Controlled: a real parent that owns selectedTiles. Use this to assert the UI
+// *updates* after interaction.
 function renderControlledTileSelector(
   overrides: { initialSelected?: string[]; cap?: number } = {},
 ) {

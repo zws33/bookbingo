@@ -4,9 +4,7 @@ import { log } from '@bookbingo/lib-util';
 import { errorCode } from './errorCode.js';
 import { functions } from './firebase';
 
-/**
- * Binds a callable to its response schema. The response is validated at this boundary.
- */
+/** Binds a callable to its response schema, validated at this boundary. */
 export function createCallable<Req, Res>(
   name: string,
   schema: z.ZodType<Res>,

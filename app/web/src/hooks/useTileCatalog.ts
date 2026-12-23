@@ -9,17 +9,10 @@ import { queryKeys } from '../lib/queryClient';
 const NO_TILES: Tile[] = [];
 
 /**
- * Safe to call from a leaf in a long list: every caller shares one cached
- * request. The vocabulary is a challenge's own stored tags, which an admin can
- * change while the app is open, so it takes the default staleTime rather than
- * being cached for the session. While loading, `getTileById` returns undefined
- * and callers fall back to the raw id. It is memoized, so it is safe in a
- * dependency array.
- *
- * The challenge comes from context rather than a parameter: the four leaf
- * components that call this sit several levels below any page that knows it.
- * Outside a challenge route the query stays idle, which is how the dev-only
- * catalog page renders raw tag ids instead of throwing.
+ * Every caller shares one cached request. The vocabulary is an admin's stored
+ * tags, which can change while the app is open, so it keeps the default
+ * staleTime. Memoized, so it is safe in a dependency array. The challenge comes
+ * from context, and outside a challenge route the query stays idle.
  */
 export function useTileCatalog() {
   const { active } = useChallenges();

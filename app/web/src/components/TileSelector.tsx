@@ -30,8 +30,7 @@ type TileSelectorItem = {
   isDisabled: boolean;
 };
 
-// Private to TileSelector: one toggle pill. A raw <button> rather than the
-// Button primitive because its padding and variants do not fit a wrapping pill.
+// A raw button: the Button primitive's padding does not fit a wrapping pill.
 function TileButton({
   tile,
   onToggle,

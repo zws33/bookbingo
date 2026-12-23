@@ -17,8 +17,7 @@ const VoidResponseSchema = z.unknown().transform(() => undefined);
 
 /**
  * The challenges the caller is an active member of, newest membership first.
- * A removed or departed member sees nothing, so this doubles as the check that
- * a challenge is still theirs.
+ * A removed or departed member sees nothing.
  */
 export const getMyChallenges = createCallable<
   void,
@@ -62,8 +61,7 @@ export const updateChallengeConfig = createCallable<
 
 /**
  * One step along `draft` → `active` → `complete`, owners only. The server
- * re-reads the current status under a lock, so a stale view is refused rather
- * than applied.
+ * re-reads the status under a lock, so a stale view is refused.
  */
 export const setChallengeStatus = createCallable<
   { challengeId: string; status: ChallengeStatus },
@@ -87,10 +85,7 @@ export const leaveChallenge = createCallable<
   undefined
 >('leaveChallenge', VoidResponseSchema);
 
-/**
- * Replaces the live code and returns the new one. There is no revoke without
- * replacement: a challenge always has exactly one code.
- */
+/** Replaces the live code; a challenge always has exactly one code. */
 export const rotateJoinCode = createCallable<
   { challengeId: string },
   { joinCode: string }

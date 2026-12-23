@@ -1,8 +1,7 @@
 /**
  * A mirror of `functions/src/challenges/joinCode.ts`, minus the generator.
- * The client normalizes so the field accepts a code as it was read aloud or
- * pasted with its separator, and checks the shape so an obvious typo fails
- * without a round trip. The server normalizes and matches again.
+ * The client normalizes and checks the shape for fast feedback; the server
+ * normalizes and matches again.
  */
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 

@@ -9,11 +9,7 @@ import {
 import z from 'zod/v4';
 import { auth } from './firebase';
 
-/**
- * The fields we take from a Firebase Auth user. Lives here rather than with
- * the API response schemas: this is the shape the SDK hands us, not something
- * a callable returns.
- */
+/** Fields taken from a Firebase Auth user, not from a callable response. */
 const AuthUserSchema = z.object({
   uid: z.string().min(1),
   displayName: z.string().nullable(),

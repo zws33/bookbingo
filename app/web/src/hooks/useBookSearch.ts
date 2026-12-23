@@ -4,10 +4,8 @@ import { searchBooks } from '../lib/bookSearch';
 import { queryKeys } from '../lib/queryClient';
 import type { BookSearchResult } from '../types/schemas';
 
-// Open Library rate-limits aggressively, so search favors fewer calls over
-// responsiveness: a long pause before firing, no queries under 4 characters
-// (3 would fire on a bare "The"), no retries, and results reused for 30
-// minutes after last use.
+// Open Library rate-limits aggressively: long debounce, at least 4 characters,
+// no retries, and results reused for 30 minutes after last use.
 export const MIN_QUERY_LENGTH = 4;
 export const SEARCH_DEBOUNCE_MS = 1000;
 const SEARCH_CACHE_MS = 30 * 60 * 1000;

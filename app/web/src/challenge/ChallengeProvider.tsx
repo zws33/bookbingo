@@ -12,9 +12,8 @@ import {
 const NO_CHALLENGES: ChallengeSummary[] = [];
 
 /**
- * The active challenge is derived from the route, never stored beside it. A
- * second source of truth would let the URL and the header disagree after a
- * back navigation, and the URL is the part a member can share.
+ * The active challenge is derived from the route, never stored beside it, so
+ * the URL and header cannot disagree after back navigation.
  */
 export function ChallengeProvider({
   enabled,
