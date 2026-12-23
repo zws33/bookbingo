@@ -42,9 +42,8 @@ export interface Membership {
 }
 
 /**
- * The roster renders a person, and the client does not join memberships to
- * profiles, so `getChallenge` carries the name and photo on each row. Named as
- * `UserProfile` names them, not as Firebase Auth does.
+ * The roster's person fields. `getChallenge` carries name and photo because
+ * the client does not join memberships to profiles.
  */
 export interface Member extends Membership {
   name: string;

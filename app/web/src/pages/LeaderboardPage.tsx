@@ -238,7 +238,6 @@ export function LeaderboardPage({ userId }: LeaderboardPageProps) {
     return <PageStatus loading={loading} error={error} />;
   }
 
-  // Rows arrive ranked, so position is rank.
   const ranked: RankedRow[] = rows.map((row, index) => ({
     ...row,
     rank: index + 1,

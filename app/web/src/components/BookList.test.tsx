@@ -68,7 +68,6 @@ describe('BookList detail dialog', () => {
     const dialog = detailDialog();
     expect(within(dialog).getByText('Dune')).toBeInTheDocument();
     expect(within(dialog).getByText('Frank Herbert')).toBeInTheDocument();
-    // Tile editing moved to the member workspace; this view only deletes.
     expect(
       within(dialog).queryByRole('button', { name: /save/i }),
     ).not.toBeInTheDocument();

@@ -40,15 +40,10 @@ interface Transition {
 }
 
 /**
- * Keyed by destination, so `nextStatus` stays the only place the chain is
- * written: a step the lifecycle does not offer has no copy and renders
- * nothing. Each step is one-way, so each is confirmed and each says what it
- * costs.
- *
- * No `active` entry: `DraftSetupPanel` owns starting a challenge.
+ * Keyed by destination so `nextStatus` stays the only place the chain is
+ * written. Each step is one-way, so each is confirmed and states its cost.
  */
 const TRANSITIONS: Record<ChallengeStatus, Transition | undefined> = {
-  // Nothing transitions into draft.
   draft: undefined,
   active: undefined,
   complete: {

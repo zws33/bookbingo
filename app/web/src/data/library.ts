@@ -1,10 +1,7 @@
 import { createCallable } from '../lib/callable';
 import { GetLibraryResponseSchema, type LibraryBook } from '../types/schemas';
 
-/**
- * Every book read in the challenge, with its readers and their tags, sorted by
- * title. The grouping is the server's work — this is a render list.
- */
+/** Every book read in the challenge, with readers and tags, sorted by title. */
 export const getLibrary = createCallable<
   { challengeId: string },
   LibraryBook[]

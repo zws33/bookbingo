@@ -12,9 +12,9 @@ export function isCompleted(reading: { readAt?: Date | undefined }): boolean {
 }
 
 /**
- * Completion comes first because scoring answers to it: an unread book cannot
- * claim a tile, whatever its eligible set says. Below that, the two tag sets
- * place the reading on the gradient from read to claimed.
+ * Completion comes first because an unread book cannot claim a tile, whatever
+ * its eligible set says. Below that, the two tag sets place the reading on the
+ * gradient from read to claimed.
  */
 export function commitmentChip(reading: Reading): CommitmentChip {
   if (!isCompleted(reading)) {

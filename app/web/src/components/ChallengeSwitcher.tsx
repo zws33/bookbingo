@@ -8,14 +8,9 @@ import { RoleBadge } from './ui/RoleBadge.js';
 import { StatusChip } from './ui/StatusChip.js';
 
 /**
- * The fast path between challenges. `/challenges` is the full list; this is
- * the one-click version, so it names the active challenge rather than a verb.
- *
- * Entries are links, not click handlers, so middle-click and open-in-new-tab
- * work. The routes they point at arrive with the challenge routing change.
- *
- * Rendered only when the user has a membership — with none there is nothing
- * to switch between, and onboarding is the whole screen instead.
+ * The one-click path between challenges. Entries are links, so middle-click
+ * and open-in-new-tab work. Hidden without a membership, where onboarding is
+ * the whole screen.
  */
 interface ChallengeSwitcherProps {
   className?: string;

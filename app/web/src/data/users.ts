@@ -11,10 +11,7 @@ export const listUsers = createCallable<void, UserProfile[]>(
   ListUsersResponseSchema,
 );
 
-/**
- * Every active member of the challenge with their score, highest first. The
- * server owns the scoring.
- */
+/** Every active member of the challenge with their score, highest first. */
 export const getLeaderboard = createCallable<
   { challengeId: string },
   LeaderboardRow[]

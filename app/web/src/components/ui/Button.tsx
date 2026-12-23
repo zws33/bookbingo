@@ -37,9 +37,8 @@ export interface ButtonProps
 }
 
 /**
- * The same classes for an element that has to be an anchor — a `Link` that
- * navigates, where a button with an onClick would lose middle-click and
- * open-in-new-tab.
+ * The same classes for an anchor that navigates, so middle-click and
+ * open-in-new-tab keep working.
  */
 export function buttonClasses(
   variants?: ButtonVariants,

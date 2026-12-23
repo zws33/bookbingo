@@ -10,13 +10,9 @@ export interface ChallengeContextValue {
 }
 
 /**
- * The context and its hooks are kept apart from `ChallengeProvider`, which is
- * the only file that imports `data/challenges`. Reaching that module loads the
- * Firebase client, which throws without the `VITE_FIREBASE_*` config, so a
- * component or test that only consumes the context must not pull it in.
- *
- * Exported for `testing/challenge-utils`, which supplies the value directly so
- * a challenge screen is testable without mocking the membership fetch.
+ * Kept apart from `ChallengeProvider`, the only file that imports
+ * `data/challenges` and so the Firebase client: a consumer must not pull in
+ * Firebase config.
  */
 export const ChallengeContext = createContext<
   ChallengeContextValue | undefined

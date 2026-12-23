@@ -3,11 +3,7 @@ import { getWorkspace } from '../data/workspace';
 import { queryKeys } from '../lib/queryClient';
 import type { Workspace } from '../types/schemas';
 
-/**
- * One request for the member's own page: readings with both tag sets, the
- * vocabulary, the cap and the score. Replaces `useReadings` + `useScore`
- * there; both still serve the read-only view of another member.
- */
+/** The member's own page in one request: both tag sets, vocabulary, cap and score. */
 export function useWorkspace(challengeId: string) {
   const { data, isPending, error } = useQuery({
     queryKey: queryKeys.workspace(challengeId),

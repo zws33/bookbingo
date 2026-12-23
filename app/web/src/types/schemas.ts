@@ -33,9 +33,9 @@ export const BoardConfigResponseSchema = z.object({
 });
 
 /**
- * A book as stored: the cover is the only catalog metadata kept. The client
- * takes its `Book` from this schema rather than `@bookbingo/lib-types`, whose
- * six-field version is what the retiring v1 endpoints still return.
+ * A book as the v2 endpoints return it: the cover is the only catalog metadata
+ * kept. Its `Book` differs from `@bookbingo/lib-types`, which the v1 endpoints
+ * still use.
  */
 export const BookResponseSchema = z.object({
   id: z.string().min(1),
@@ -72,12 +72,9 @@ export type LeaderboardRow = z.infer<typeof LeaderboardRowSchema>;
 const Instant = z.iso.datetime().transform((value) => new Date(value));
 
 /**
- * A claimed book as anyone in the challenge may see it: the tags it counts for
- * and the book itself. Carries no eligible set, and neither `commitment` nor
- * `tagBudget`, because all three describe what the member is still weighing.
- *
- * The book is already resolved by the server. The client renders these fields
- * as they arrive and never joins a book onto a reading itself.
+ * A claimed book as anyone in the challenge may see it. Carries no eligible
+ * set, `commitment` or `tagBudget`: those describe what the member is still
+ * weighing. The server resolves the book.
  */
 export const PublicReadingSchema = z.object({
   id: z.string().min(1),
@@ -118,9 +115,8 @@ export const ListReadingsResponseSchema = z.object({
 });
 
 /**
- * The member's own collection: both tag sets per reading, the vocabulary to
- * choose from, the cap a selection answers to, and what the selection scores.
- * Private — `listReadings` stays the view of someone else's books.
+ * The member's own collection, private: both tag sets, the vocabulary, the cap
+ * and the score.
  */
 export const WorkspaceSchema = z.object({
   challengeId: z.string().min(1),
@@ -139,9 +135,9 @@ export const TagPlanEntrySchema = z.object({
 export type TagPlanEntry = z.infer<typeof TagPlanEntrySchema>;
 
 /**
- * A recommendation, written nowhere until `applyTagPlan`. `score` is what the
- * plan would reach and `currentScore` what the selection reaches now, read in
- * the same call so the comparison cannot straddle an edit.
+ * A recommendation, written nowhere until `applyTagPlan`. `score` and
+ * `currentScore` are read in the same call so the comparison cannot straddle
+ * an edit.
  */
 export const TagPlanSchema = z.object({
   entries: z.array(TagPlanEntrySchema),
