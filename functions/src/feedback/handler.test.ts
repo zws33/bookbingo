@@ -1,291 +1,136 @@
-import { describe, it, vi, beforeEach, afterEach, expect } from 'vitest';
-import { submitFeedbackHandler, GITHUB_API_URL } from './handler.js';
-import { TITLE_MAX_LENGTH, DESCRIPTION_MAX_LENGTH } from './schema.js';
-import type { FeedbackDeps } from './handler.js';
+import { describe, expect, test } from 'vitest';
+import type { CallableRequest } from 'firebase-functions/v2/https';
+import { DomainError } from '../common/errors.js';
+import type { UserProfileRepository } from '../users/store.js';
+import { feedbackHandlers } from './handler.js';
+import {
+  DESCRIPTION_MAX_LENGTH,
+  TITLE_MAX_LENGTH,
+  type FeedbackReport,
+} from './schema.js';
+import type { FeedbackRepository } from './store.js';
 
-const TEST_DEPS: FeedbackDeps = { pat: 'test-pat', apiUrl: GITHUB_API_URL };
+const AUTH = { uid: 'user-1', token: { name: 'Ada' }, rawToken: 'test' };
 
-type MockAuth = { uid: string; token: Record<string, unknown> } | null;
+const REPORT = { type: 'bug', title: 'A title', description: 'It broke' };
 
-function makeRequest(auth: MockAuth, data: unknown) {
-  return { auth, data, rawRequest: {}, acceptsStreaming: false };
-}
+const unexpected = (name: string) => () =>
+  Promise.reject(new Error(`unexpected ${name} call`));
 
-function makeFetchOk(issueUrl: string, issueNumber: number) {
-  return vi.fn((_url: string, _init: { body?: string }) =>
-    Promise.resolve({
-      ok: true,
-      json: () => Promise.resolve({ html_url: issueUrl, number: issueNumber }),
-      text: () => Promise.resolve(''),
-    }),
+function handlers(
+  feedback: Partial<FeedbackRepository> = {},
+  users: Partial<UserProfileRepository> = {},
+) {
+  return feedbackHandlers(
+    { save: unexpected('save'), ...feedback },
+    {
+      list: unexpected('list'),
+      get: unexpected('get'),
+      upsert: unexpected('upsert'),
+      ...users,
+    },
   );
 }
 
-function makeFetchFail(status: number, body: string) {
-  return vi.fn(() =>
-    Promise.resolve({
-      ok: false,
-      status,
-      json: () => Promise.resolve({}),
-      text: () => Promise.resolve(body),
-    }),
-  );
+function makeRequest(
+  auth: typeof AUTH | undefined,
+  data: unknown,
+): CallableRequest<unknown> {
+  return {
+    auth,
+    data,
+    rawRequest: {} as unknown as CallableRequest<unknown>['rawRequest'],
+    acceptsStreaming: false,
+  } as unknown as CallableRequest<unknown>;
 }
 
-type HttpsErrorLike = Error & { code: string };
+function recorder() {
+  const calls: unknown[] = [];
+  return {
+    calls,
+    submit: (data: unknown) =>
+      handlers(
+        {
+          save: (userId: string, report: FeedbackReport) => {
+            calls.push(['save', userId, report]);
+            return Promise.resolve('feedback-1');
+          },
+        },
+        {
+          upsert: (profile) => {
+            calls.push(['upsert', profile]);
+            return Promise.resolve();
+          },
+        },
+      ).submit(makeRequest(AUTH, data)),
+  };
+}
 
-describe('submitFeedbackHandler', () => {
-  let originalFetch: typeof globalThis.fetch;
-
-  beforeEach(() => {
-    originalFetch = globalThis.fetch;
+describe('feedbackHandlers.submit', () => {
+  test('throws unauthenticated when request has no auth', async () => {
+    await expect(
+      handlers().submit(makeRequest(undefined, REPORT)),
+    ).rejects.toMatchObject({ code: 'unauthenticated' });
   });
 
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
+  test.each([
+    ['an unknown type', { ...REPORT, type: 'rant' }],
+    ['a blank title', { ...REPORT, title: '   ' }],
+    ['a blank description', { ...REPORT, description: '\0 ' }],
+    ['a long title', { ...REPORT, title: 'a'.repeat(TITLE_MAX_LENGTH + 1) }],
+    [
+      'a long description',
+      { ...REPORT, description: 'a'.repeat(DESCRIPTION_MAX_LENGTH + 1) },
+    ],
+  ])('rejects %s before writing', async (_name, data) => {
+    await expect(
+      handlers().submit(makeRequest(AUTH, data)),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 
-  describe('auth validation', () => {
-    it('throws unauthenticated when request has no auth', async () => {
-      const req = makeRequest(null, {
+  test('writes the profile before the report and returns the id', async () => {
+    const { calls, submit } = recorder();
+
+    expect(await submit(REPORT)).toStrictEqual({ id: 'feedback-1' });
+    expect(calls).toStrictEqual([
+      ['upsert', { id: 'user-1', name: 'Ada', photoURL: null }],
+      ['save', 'user-1', REPORT],
+    ]);
+  });
+
+  test('trims the text and strips NUL', async () => {
+    const { calls, submit } = recorder();
+
+    await submit({ type: 'feature', title: ' a\0b ', description: ' c\0 ' });
+
+    expect(calls[1]).toStrictEqual([
+      'save',
+      'user-1',
+      { type: 'feature', title: 'ab', description: 'c' },
+    ]);
+  });
+
+  test('accepts text exactly at the limits', async () => {
+    const { submit } = recorder();
+
+    await expect(
+      submit({
         type: 'bug',
-        title: 'oops',
-        description: 'it broke',
-      });
-      await expect(
-        submitFeedbackHandler(req as never, TEST_DEPS),
-      ).rejects.toMatchObject({ code: 'unauthenticated' });
-    });
+        title: 'a'.repeat(TITLE_MAX_LENGTH),
+        description: 'a'.repeat(DESCRIPTION_MAX_LENGTH),
+      }),
+    ).resolves.toStrictEqual({ id: 'feedback-1' });
   });
 
-  describe('input validation', () => {
-    const authedReq = (data: unknown) =>
-      makeRequest({ uid: 'user-1', token: {} }, data) as never;
-
-    it('throws invalid-argument for an unrecognised type', async () => {
-      await expect(
-        submitFeedbackHandler(
-          authedReq({ type: 'unknown', title: 'a', description: 'b' }),
-          TEST_DEPS,
-        ),
-      ).rejects.toMatchObject({ code: 'invalid-argument' });
-    });
-
-    it('throws invalid-argument for an empty title', async () => {
-      await expect(
-        submitFeedbackHandler(
-          authedReq({ type: 'bug', title: '  ', description: 'b' }),
-          TEST_DEPS,
-        ),
-      ).rejects.toMatchObject({ code: 'invalid-argument' });
-    });
-
-    it('throws invalid-argument when title exceeds max length', async () => {
-      const longTitle = 'a'.repeat(TITLE_MAX_LENGTH + 1);
-      await expect(
-        submitFeedbackHandler(
-          authedReq({ type: 'bug', title: longTitle, description: 'b' }),
-          TEST_DEPS,
-        ),
-      ).rejects.toMatchObject({ code: 'invalid-argument' });
-    });
-
-    it('accepts a title exactly at the max length', async () => {
-      globalThis.fetch = makeFetchOk('https://github.com/issues/1', 1) as never;
-      const maxTitle = 'a'.repeat(TITLE_MAX_LENGTH);
-      const result = await submitFeedbackHandler(
-        authedReq({
-          type: 'bug',
-          title: maxTitle,
-          description: 'some description',
-        }),
-        TEST_DEPS,
-      );
-      expect(result.issueNumber).toBe(1);
-    });
-
-    it('throws invalid-argument for an empty description', async () => {
-      await expect(
-        submitFeedbackHandler(
-          authedReq({ type: 'bug', title: 'a title', description: '' }),
-          TEST_DEPS,
-        ),
-      ).rejects.toMatchObject({ code: 'invalid-argument' });
-    });
-
-    it('throws invalid-argument when description exceeds max length', async () => {
-      const longDesc = 'a'.repeat(DESCRIPTION_MAX_LENGTH + 1);
-      await expect(
-        submitFeedbackHandler(
-          authedReq({
-            type: 'feature',
-            title: 'a title',
-            description: longDesc,
-          }),
-          TEST_DEPS,
-        ),
-      ).rejects.toMatchObject({ code: 'invalid-argument' });
-    });
-
-    it('accepts a description exactly at the max length', async () => {
-      globalThis.fetch = makeFetchOk('https://github.com/issues/2', 2) as never;
-      const maxDesc = 'a'.repeat(DESCRIPTION_MAX_LENGTH);
-      const result = await submitFeedbackHandler(
-        authedReq({ type: 'bug', title: 'a title', description: maxDesc }),
-        TEST_DEPS,
-      );
-      expect(result.issueNumber).toBe(2);
-    });
-  });
-
-  describe('GitHub API integration', () => {
-    const authedReq = (data: unknown) =>
-      makeRequest({ uid: 'user-1', token: {} }, data) as never;
-
-    it('returns issueUrl and issueNumber on success', async () => {
-      globalThis.fetch = makeFetchOk(
-        'https://github.com/zws33/bookbingo/issues/42',
-        42,
-      ) as never;
-
-      const result = await submitFeedbackHandler(
-        authedReq({
-          type: 'bug',
-          title: 'Broken thing',
-          description: 'Steps to reproduce',
-        }),
-        TEST_DEPS,
-      );
-
-      expect(result.issueUrl).toBe(
-        'https://github.com/zws33/bookbingo/issues/42',
-      );
-      expect(result.issueNumber).toBe(42);
-    });
-
-    it('sends the correct labels for a bug report', async () => {
-      const fetchMock = makeFetchOk('https://github.com/issues/1', 1);
-      globalThis.fetch = fetchMock as never;
-
-      await submitFeedbackHandler(
-        authedReq({
-          type: 'bug',
-          title: 'A title',
-          description: 'A description',
-        }),
-        TEST_DEPS,
-      );
-
-      const [, init] = fetchMock.mock.calls[0]!;
-      const body = JSON.parse(init.body!) as {
-        labels: string[];
-      };
-      expect(body.labels).toStrictEqual(['user-feedback', 'bug']);
-    });
-
-    it('sends the correct labels for a feature request', async () => {
-      const fetchMock = makeFetchOk('https://github.com/issues/2', 2);
-      globalThis.fetch = fetchMock as never;
-
-      await submitFeedbackHandler(
-        authedReq({
-          type: 'feature',
-          title: 'New feature',
-          description: 'Please add this',
-        }),
-        TEST_DEPS,
-      );
-
-      const [, init] = fetchMock.mock.calls[0]!;
-      const body = JSON.parse(init.body!) as {
-        labels: string[];
-      };
-      expect(body.labels).toStrictEqual(['user-feedback', 'enhancement']);
-    });
-
-    it('trims title and description before sending', async () => {
-      const fetchMock = makeFetchOk('https://github.com/issues/3', 3);
-      globalThis.fetch = fetchMock as never;
-
-      await submitFeedbackHandler(
-        authedReq({
-          type: 'bug',
-          title: '  whitespace  ',
-          description: '  spaces  ',
-        }),
-        TEST_DEPS,
-      );
-
-      const [, init] = fetchMock.mock.calls[0]!;
-      const body = JSON.parse(init.body!) as {
-        title: string;
-        body: string;
-      };
-      expect(body.title).toBe('whitespace');
-      expect(body.body).toBe('spaces');
-    });
-
-    it('throws internal error when GitHub API returns a non-OK response', async () => {
-      globalThis.fetch = makeFetchFail(
-        422,
-        '{"message":"Validation Failed"}',
-      ) as never;
-
-      await expect(
-        submitFeedbackHandler(
-          authedReq({
-            type: 'bug',
-            title: 'A title',
-            description: 'A description',
-          }),
-          TEST_DEPS,
-        ),
-      ).rejects.toMatchObject({ code: 'internal' });
-    });
-
-    it('throws when the GitHub response is missing required fields', async () => {
-      globalThis.fetch = vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve({ number: 'not-a-number' }),
-          text: () => Promise.resolve(''),
-        }),
-      ) as never;
-
-      await expect(
-        submitFeedbackHandler(
-          authedReq({
-            type: 'bug',
-            title: 'A title',
-            description: 'A description',
-          }),
-          TEST_DEPS,
-        ),
-      ).rejects.toThrow();
-    });
-
-    it('does not leak the GitHub error body in the thrown error', async () => {
-      const secretBody =
-        'PAT is not configured correctly — secret error details';
-      globalThis.fetch = makeFetchFail(403, secretBody) as never;
-
-      await expect(
-        submitFeedbackHandler(
-          authedReq({
-            type: 'bug',
-            title: 'A title',
-            description: 'A description',
-          }),
-          TEST_DEPS,
-        ),
-      ).rejects.toSatisfy((err: HttpsErrorLike) => {
-        expect(err.code).toBe('internal');
-        expect(
-          err.message,
-          'error message must not contain the raw GitHub response body',
-        ).not.toContain(secretBody);
-        return true;
-      });
-    });
+  test.each([
+    ['a rate limit', new DomainError('rate-limited', 'Slow down.')],
+    ['a database failure', new Error('connection reset')],
+  ])('passes on %s from the store', async (_name, error) => {
+    await expect(
+      handlers(
+        { save: () => Promise.reject(error) },
+        { upsert: () => Promise.resolve() },
+      ).submit(makeRequest(AUTH, REPORT)),
+    ).rejects.toBe(error);
   });
 });

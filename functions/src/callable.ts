@@ -1,8 +1,7 @@
 import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import z from 'zod/v4';
+import type { AuthData } from './common/authProfile.js';
 import { DomainError } from './common/errors.js';
-
-type AuthData = NonNullable<CallableRequest<unknown>['auth']>;
 
 /**
  * The caller's verified auth, or `unauthenticated`.
@@ -56,6 +55,8 @@ export function toHttpsError(
       return new HttpsError('failed-precondition', error.message);
     case 'forbidden':
       return new HttpsError('permission-denied', error.message);
+    case 'rate-limited':
+      return new HttpsError('resource-exhausted', error.message);
     case 'corrupt':
       return new HttpsError('internal', fallbackMessage);
   }

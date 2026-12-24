@@ -52,7 +52,6 @@ the emulators stop cleanly). `pnpm run db:local:reset` deletes both, and the
 next `pnpm run dev` seeds again.
 
 Book search still calls the real Open Library from the local functions.
-Feedback fails, because the local `GITHUB_PAT` is a dummy.
 
 ## Project Structure
 

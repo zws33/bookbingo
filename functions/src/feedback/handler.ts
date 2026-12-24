@@ -1,58 +1,33 @@
-import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
-import { logger } from 'firebase-functions';
+import type { CallableRequest } from 'firebase-functions/v2/https';
 import { parseRequest, requireAuth } from '../callable.js';
-import {
-  GitHubIssueResponseSchema,
-  SubmitFeedbackRequestSchema,
-} from './schema.js';
+import { profileFromAuth } from '../common/authProfile.js';
+import { logEvent, reportWriteFailure } from '../observability.js';
+import type { UserProfileRepository } from '../users/store.js';
+import { SubmitFeedbackRequestSchema } from './schema.js';
+import type { FeedbackRepository } from './store.js';
 
-export const GITHUB_API_URL =
-  'https://api.github.com/repos/zws33/bookbingo/issues';
+export function feedbackHandlers(
+  feedbackRepo: FeedbackRepository,
+  usersRepo: UserProfileRepository,
+) {
+  return {
+    async submit(request: CallableRequest<unknown>): Promise<{ id: string }> {
+      const auth = requireAuth(request, 'submit feedback');
+      const report = parseRequest(SubmitFeedbackRequestSchema, request.data);
+      const fields = { uid: auth.uid, type: report.type };
 
-export interface FeedbackDeps {
-  pat: string;
-  apiUrl: string;
-}
+      let id: string;
+      try {
+        // Profile sync runs in the background after sign-in, so the row the
+        // foreign key needs may not exist yet.
+        await usersRepo.upsert(profileFromAuth(auth));
+        id = await feedbackRepo.save(auth.uid, report);
+      } catch (error) {
+        reportWriteFailure(error, 'feedback.save', fields);
+      }
 
-export async function submitFeedbackHandler(
-  request: CallableRequest<unknown>,
-  deps: FeedbackDeps,
-): Promise<{ issueUrl: string; issueNumber: number }> {
-  requireAuth(request, 'submit feedback');
-  const { type, title, description } = parseRequest(
-    SubmitFeedbackRequestSchema,
-    request.data,
-  );
-
-  const label = type === 'bug' ? 'bug' : 'enhancement';
-
-  const response = await fetch(deps.apiUrl, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${deps.pat}`,
-      'Content-Type': 'application/json',
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
+      logEvent('feedback.save', { ...fields, outcome: 'ok', feedbackId: id });
+      return { id };
     },
-    body: JSON.stringify({
-      title,
-      body: description,
-      labels: ['user-feedback', label],
-    }),
-  });
-
-  if (!response.ok) {
-    const errorBody = await response.text();
-    logger.error('GitHub API error', {
-      status: response.status,
-      body: errorBody,
-    });
-    throw new HttpsError(
-      'internal',
-      'Failed to create GitHub issue. Please try again.',
-    );
-  }
-
-  const issue = GitHubIssueResponseSchema.parse(await response.json());
-  return { issueUrl: issue.html_url, issueNumber: issue.number };
+  };
 }

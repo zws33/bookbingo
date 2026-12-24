@@ -2,7 +2,12 @@ import { useState, useCallback, type SubmitEvent } from 'react';
 import { useToast } from '../lib/ToastContext';
 import { Input, Label, Button, Dialog, Textarea } from './ui/index.js';
 import { submitFeedback } from '../data/feedback';
+import { errorCode } from '../lib/errorCode';
 import { log } from '@bookbingo/lib-util';
+
+// Mirrors functions/src/feedback/schema.ts.
+const TITLE_MAX_LENGTH = 200;
+const DESCRIPTION_MAX_LENGTH = 2000;
 
 type FeedbackType = 'bug' | 'feature';
 
@@ -50,7 +55,12 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
       onClose();
     } catch (err) {
       log.error('FeedbackModal', err);
-      showError('Failed to submit feedback. Please try again.');
+      showError(
+        errorCode(err) === 'functions/resource-exhausted' &&
+          err instanceof Error
+          ? err.message
+          : 'Failed to submit feedback. Please try again.',
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -59,6 +69,10 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
   return (
     <Dialog isOpen={isOpen} onClose={handleClose} title="Send Feedback">
       <form onSubmit={handleSubmit} className="space-y-4">
+        <p className="text-body-sm text-on-surface-variant">
+          Reports go privately to the developer.
+        </p>
+
         <div>
           <Label className="mb-1">Type</Label>
           <div className="flex gap-3">
@@ -102,6 +116,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
+            maxLength={TITLE_MAX_LENGTH}
             placeholder={
               type === 'bug'
                 ? 'Short summary of the issue'
@@ -125,8 +140,16 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
                 : 'Describe the feature and how it would help you.'
             }
             rows={4}
+            maxLength={DESCRIPTION_MAX_LENGTH}
+            aria-describedby="feedback-description-count"
             disabled={isSubmitting}
           />
+          <p
+            id="feedback-description-count"
+            className="mt-1 text-right text-body-sm text-on-surface-variant"
+          >
+            {description.length} / {DESCRIPTION_MAX_LENGTH}
+          </p>
         </div>
 
         <div className="flex justify-end gap-3 pt-2">
