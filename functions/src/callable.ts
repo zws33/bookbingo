@@ -1,8 +1,7 @@
 import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import z from 'zod/v4';
+import type { AuthData } from './common/authProfile.js';
 import { DomainError } from './common/errors.js';
-
-export type AuthData = NonNullable<CallableRequest<unknown>['auth']>;
 
 /**
  * The caller's verified auth, or `unauthenticated`.

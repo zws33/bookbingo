@@ -1,7 +1,7 @@
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { parseRequest, requireAuth } from '../callable.js';
+import { profileFromAuth } from '../common/authProfile.js';
 import { logEvent, reportWriteFailure } from '../observability.js';
-import { profileFromAuth } from '../users/handler.js';
 import type { UserProfileRepository } from '../users/store.js';
 import { SubmitFeedbackRequestSchema } from './schema.js';
 import type { FeedbackRepository } from './store.js';
