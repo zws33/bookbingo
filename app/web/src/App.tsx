@@ -19,6 +19,7 @@ import { MyBooksPage } from './pages/MyBooksPage';
 import { UserBooksPage } from './pages/UserBooksPage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
 import { LibraryPage } from './pages/LibraryPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { StagingBanner } from './components/StagingBanner';
 import { EmulatorSignIn } from './components/EmulatorSignIn';
 import { isEmulator } from './lib/firebase';
@@ -59,6 +60,7 @@ function SignedInRoutes({ userId }: { userId: string }) {
           element={<Navigate to="../leaderboard" replace />}
         />
         <Route path="users/:userId" element={<UserBooksPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
 
       {/*
@@ -74,6 +76,8 @@ function SignedInRoutes({ userId }: { userId: string }) {
       {import.meta.env.DEV && (
         <Route path="/catalog" element={<CatalogPage />} />
       )}
+
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }
