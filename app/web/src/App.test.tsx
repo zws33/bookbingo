@@ -95,3 +95,63 @@ describe('App sign-out', () => {
     expect(window.location.pathname).toBe('/c/ch-1/board');
   });
 });
+
+describe('App routing', () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('shows the not-found page inside the app shell for an unknown path', async () => {
+    renderApp({ route: '/nope', user: USER });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Page not found' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Account: Ada' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the not-found page inside a valid challenge', async () => {
+    renderApp({ route: '/c/ch-1/nope', user: USER });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Page not found' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Challenge not found' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('still says the challenge was not found for an unknown challenge', async () => {
+    renderApp({ route: '/c/missing', user: USER });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Challenge not found' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Page not found' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the landing page for a signed-out unknown path', async () => {
+    renderApp({ route: '/nope', user: null });
+
+    await landingHeading();
+
+    expect(
+      screen.queryByRole('heading', { name: 'Page not found' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('navigates from the not-found page to the challenge list', async () => {
+    const { user } = renderApp({ route: '/nope', user: USER });
+
+    await user.click(
+      await screen.findByRole('link', { name: 'Your challenges' }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Your challenges' }),
+    ).toBeInTheDocument();
+  });
+});
