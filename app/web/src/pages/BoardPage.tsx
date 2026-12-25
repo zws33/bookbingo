@@ -2,9 +2,16 @@ import { useMemo, useState } from 'react';
 import { useActiveChallenge } from '../challenge/ChallengeContext';
 import { BingoBoard } from '../components/BingoBoard';
 import { PageStatus } from '../components/PageStatus';
-import { Dialog } from '../components/ui/index.js';
+import { TileList } from '../components/TileList';
+import {
+  Dialog,
+  GridIcon,
+  ListIcon,
+  ToggleGroup,
+} from '../components/ui/index.js';
 import { useReadings } from '../hooks/useReadings';
 import { useTileCatalog } from '../hooks/useTileCatalog';
+import { readBoardView, writeBoardView, type BoardView } from './boardView';
 
 interface BoardPageProps {
   userId: string;
@@ -24,6 +31,7 @@ export function BoardPage({ userId }: BoardPageProps) {
     error: tilesError,
   } = useTileCatalog();
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
+  const [view, setView] = useState(readBoardView);
 
   const claimCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -35,12 +43,18 @@ export function BoardPage({ userId }: BoardPageProps) {
     return counts;
   }, [readings]);
 
+  const handleViewChange = (next: BoardView) => {
+    setView(next);
+    writeBoardView(next);
+  };
+
   const loading = readingsLoading || tilesLoading;
   const error = readingsError ?? tilesError;
   if (loading || error) {
     return <PageStatus loading={loading && !error} error={error} />;
   }
 
+  const TilesView = view === 'list' ? TileList : BingoBoard;
   const coveredCount = tiles.filter((tile) => claimCounts.has(tile.id)).length;
   const selectedTile = selectedTileId ? getTileById(selectedTileId) : undefined;
   const selectedBooks = selectedTileId
@@ -49,10 +63,37 @@ export function BoardPage({ userId }: BoardPageProps) {
 
   return (
     <div className="space-y-4">
-      <p className="text-body-md text-on-surface-variant">
-        {coveredCount} of {tiles.length} covered
-      </p>
-      <BingoBoard
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-body-md text-on-surface-variant">
+          {coveredCount} of {tiles.length} covered
+        </p>
+        <ToggleGroup.Root
+          type="single"
+          value={view}
+          onValueChange={(value) => {
+            if (value) handleViewChange(value as BoardView);
+          }}
+          aria-label="View"
+        >
+          <ToggleGroup.Item
+            value="board"
+            aria-label="Board view"
+            title="Board view"
+            className="p-3"
+          >
+            <GridIcon />
+          </ToggleGroup.Item>
+          <ToggleGroup.Item
+            value="list"
+            aria-label="List view"
+            title="List view"
+            className="p-3"
+          >
+            <ListIcon />
+          </ToggleGroup.Item>
+        </ToggleGroup.Root>
+      </div>
+      <TilesView
         tiles={tiles}
         claimCounts={claimCounts}
         onSelect={setSelectedTileId}

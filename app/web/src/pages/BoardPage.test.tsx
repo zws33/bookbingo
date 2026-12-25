@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderInChallenge } from '../testing/challenge-utils';
@@ -10,6 +10,7 @@ import {
   TILE,
   TILE_CATALOG,
 } from '../testing/fixtures';
+import { expectNoAxeViolations } from '../testing/axe';
 import { BoardPage } from './BoardPage';
 
 vi.mock('../data/readings', () => ({ listReadings: vi.fn() }));
@@ -43,6 +44,19 @@ beforeEach(() => {
     maxTilesPerBook: MAX_TILES_PER_BOOK,
   });
 });
+
+afterEach(() => {
+  window.localStorage.clear();
+  vi.restoreAllMocks();
+});
+
+function onPhone() {
+  vi.spyOn(window, 'matchMedia').mockReturnValue({
+    matches: false,
+  } as MediaQueryList);
+}
+
+const viewToggle = (name: string) => screen.findByRole('radio', { name });
 
 function renderBoardPage() {
   const summary = makeSummary({ id: 'ch-1' });
@@ -90,5 +104,53 @@ describe('BoardPage', () => {
     });
     expect(within(dialog).getByText('Dune')).toBeVisible();
     expect(within(dialog).getByText('Emma')).toBeVisible();
+  });
+});
+
+describe('BoardPage views', () => {
+  it('opens on the board on a wide screen', async () => {
+    renderBoardPage();
+
+    expect(await viewToggle('Board view')).toBeChecked();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('opens on the list on a phone', async () => {
+    onPhone();
+    renderBoardPage();
+
+    expect(await viewToggle('List view')).toBeChecked();
+    expect(
+      screen.getByRole('textbox', { name: 'Search tiles...' }),
+    ).toBeVisible();
+  });
+
+  it('remembers the chosen view over the screen default', async () => {
+    onPhone();
+    const { user, unmount } = renderBoardPage();
+    await user.click(await viewToggle('Board view'));
+    unmount();
+
+    renderBoardPage();
+
+    expect(await viewToggle('Board view')).toBeChecked();
+  });
+
+  it('opens the same dialog from the list', async () => {
+    onPhone();
+    const { user } = renderBoardPage();
+
+    await user.click(await tileButton(/1000\+ pages/));
+
+    const dialog = await screen.findByRole('dialog', { name: TILE.long.name });
+    expect(within(dialog).getByText('Dune')).toBeVisible();
+  });
+
+  it('has no accessibility violations in the list view', async () => {
+    onPhone();
+    const { container } = renderBoardPage();
+    await viewToggle('List view');
+
+    await expectNoAxeViolations(container);
   });
 });

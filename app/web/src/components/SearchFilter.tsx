@@ -22,6 +22,7 @@ export function SearchFilter({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
+        aria-label={placeholder}
         className="pl-10 pr-3"
       />
     </div>
