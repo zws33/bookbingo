@@ -1,6 +1,6 @@
-import { activateOnKey } from '../lib/activateOnKey';
 import type { CommitmentChip } from '../lib/commitment';
 import { CommitmentBadge } from './CommitmentBadge';
+import { StretchedButton } from './StretchedButton';
 import type { TileLabel } from '../lib/tileLabel';
 
 interface BookRowProps {
@@ -15,6 +15,7 @@ interface BookRowProps {
 }
 
 const MAX_DOTS = 5;
+const TITLE_CLASS = 'font-display font-medium text-on-surface truncate';
 
 export function BookRow({
   bookTitle,
@@ -31,11 +32,7 @@ export function BookRow({
 
   return (
     <div
-      className={`flex items-center gap-3 px-4 py-3${readOnly ? '' : ' cursor-pointer hover:bg-surface-container'} transition-colors`}
-      onClick={readOnly ? undefined : onClick}
-      role={readOnly ? undefined : 'button'}
-      tabIndex={readOnly ? undefined : 0}
-      onKeyDown={readOnly ? undefined : activateOnKey(onClick)}
+      className={`relative flex items-center gap-3 px-4 py-3${readOnly ? '' : ' hover:bg-surface-container'} transition-colors`}
     >
       {thumbnailUrl && (
         <img
@@ -49,9 +46,13 @@ export function BookRow({
       )}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="font-display font-medium text-on-surface truncate">
-            {bookTitle}
-          </span>
+          {readOnly ? (
+            <span className={TITLE_CLASS}>{bookTitle}</span>
+          ) : (
+            <StretchedButton onClick={onClick} className={TITLE_CLASS}>
+              {bookTitle}
+            </StretchedButton>
+          )}
           {isFreebie && (
             <span className="text-yellow-500 shrink-0" title="Freebie">
               ★
@@ -74,7 +75,9 @@ export function BookRow({
               key={tile.id}
               title={tile.name}
               className="w-2 h-2 rounded-full bg-primary"
-            />
+            >
+              <span className="sr-only">{tile.name}</span>
+            </span>
           ))}
           {overflow > 0 && (
             <span className="text-body-xs text-on-surface-variant">

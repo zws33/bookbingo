@@ -118,13 +118,19 @@ describe('BookList view modes', () => {
 });
 
 describe('BookList keyboard access', () => {
+  it('keeps the title a heading in card view', () => {
+    renderBookList();
+
+    expect(screen.getByRole('heading', { name: 'Dune' })).toBeVisible();
+  });
+
   for (const view of ['Card view', 'List view']) {
     for (const key of ['{Enter}', ' ']) {
       it(`opens a book with ${key === ' ' ? 'Space' : 'Enter'} in ${view}`, async () => {
         const { user } = renderBookList();
         await user.click(screen.getByRole('radio', { name: view }));
 
-        screen.getByRole('button', { name: /Dune/ }).focus();
+        screen.getByRole('button', { name: 'Dune' }).focus();
         await user.keyboard(key);
 
         expect(screen.getByRole('dialog', { name: 'Dune' })).toBeVisible();
