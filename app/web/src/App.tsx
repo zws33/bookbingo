@@ -3,9 +3,6 @@ import { CatalogPage } from './pages/CatalogPage';
 import { signInWithGoogle, signOutUser } from './lib/auth';
 import { syncMyProfile } from './data/userProfile';
 import { useAuth } from './hooks/useAuth';
-import { useReadings } from './hooks/useReadings';
-import { BingoBoard } from './components/BingoBoard';
-import { useActiveChallenge } from './challenge/ChallengeContext';
 import { ChallengeProvider } from './challenge/ChallengeProvider';
 import { ChallengeLayout } from './challenge/ChallengeLayout';
 import { ChallengeResolver } from './challenge/ChallengeResolver';
@@ -15,6 +12,7 @@ import { LandingPage } from './pages/LandingPage';
 import { JoinChallengePage } from './pages/JoinChallengePage';
 import { MembersPage } from './pages/MembersPage';
 import { ChallengeSettingsPage } from './pages/ChallengeSettingsPage';
+import { BoardPage } from './pages/BoardPage';
 import { MyBooksPage } from './pages/MyBooksPage';
 import { UserBooksPage } from './pages/UserBooksPage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
@@ -30,12 +28,6 @@ import { useEffect, useState, useCallback } from 'react';
 
 const isStaging = import.meta.env.MODE === 'staging';
 
-function BoardRoute({ userId }: { userId: string }) {
-  const { challenge } = useActiveChallenge();
-  const { readings } = useReadings(challenge.id, userId);
-  return <BingoBoard readings={readings} />;
-}
-
 function SignedInRoutes({ userId }: { userId: string }) {
   return (
     <Routes>
@@ -47,7 +39,7 @@ function SignedInRoutes({ userId }: { userId: string }) {
       <Route path="/c/:challengeId" element={<ChallengeLayout />}>
         <Route index element={<MyBooksPage userId={userId} />} />
         <Route path="reading-list" element={<Navigate to=".." replace />} />
-        <Route path="board" element={<BoardRoute userId={userId} />} />
+        <Route path="board" element={<BoardPage userId={userId} />} />
         <Route
           path="leaderboard"
           element={<LeaderboardPage userId={userId} />}
