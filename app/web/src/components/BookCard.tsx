@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { activateOnKey } from '../lib/activateOnKey';
 import type { CommitmentChip } from '../lib/commitment';
 import { CommitmentBadge } from './CommitmentBadge';
 import { TileBadge } from './ui/index.js';
@@ -48,9 +49,7 @@ export function BookCard({
       onClick={interactive ? onClick : undefined}
       role={interactive ? 'button' : undefined}
       tabIndex={interactive ? 0 : undefined}
-      onKeyDown={
-        interactive ? (e) => e.key === 'Enter' && onClick?.() : undefined
-      }
+      onKeyDown={interactive ? activateOnKey(onClick) : undefined}
     >
       <div className="flex gap-4">
         <div className="flex h-36 w-24 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-container-high text-on-surface-variant">

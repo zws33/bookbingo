@@ -1,3 +1,4 @@
+import { activateOnKey } from '../lib/activateOnKey';
 import type { CommitmentChip } from '../lib/commitment';
 import { CommitmentBadge } from './CommitmentBadge';
 import type { TileLabel } from '../lib/tileLabel';
@@ -34,7 +35,7 @@ export function BookRow({
       onClick={readOnly ? undefined : onClick}
       role={readOnly ? undefined : 'button'}
       tabIndex={readOnly ? undefined : 0}
-      onKeyDown={readOnly ? undefined : (e) => e.key === 'Enter' && onClick?.()}
+      onKeyDown={readOnly ? undefined : activateOnKey(onClick)}
     >
       {thumbnailUrl && (
         <img
