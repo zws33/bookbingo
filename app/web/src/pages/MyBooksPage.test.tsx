@@ -109,7 +109,9 @@ describe('MyBooksPage write affordances', () => {
     const user = userEvent.setup();
     renderAt('active');
 
-    await user.click(await screen.findByRole('button', { name: /Le Guin/ }));
+    await user.click(
+      await screen.findByRole('button', { name: /Left Hand of Darkness/ }),
+    );
 
     expect(
       await screen.findByRole('dialog', {
@@ -126,7 +128,9 @@ describe('MyBooksPage write affordances', () => {
     renderAt('complete');
 
     await screen.findByText(/Le Guin/);
-    const card = screen.queryByRole('button', { name: /Le Guin/ });
+    const card = screen.queryByRole('button', {
+      name: /Left Hand of Darkness/,
+    });
     if (card) await user.click(card);
 
     expect(screen.queryByRole('dialog')).toBeNull();

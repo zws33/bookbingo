@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { CommitmentChip } from '../lib/commitment';
 import { CommitmentBadge } from './CommitmentBadge';
+import { StretchedButton } from './StretchedButton';
 import { TileBadge } from './ui/index.js';
 import type { TileLabel } from '../lib/tileLabel';
 
@@ -15,7 +16,7 @@ interface BookCardProps {
   status?: CommitmentChip | undefined;
   /** Says what the chip implies when no tile is shown. */
   hint?: string | undefined;
-  /** When set (and not read-only / no footer), the whole card is a button. */
+  /** When set (and not read-only / no footer), the whole card is clickable. */
   onClick?: () => void;
   readOnly?: boolean;
   /** Action row rendered below a divider (e.g. Reading List). Makes the card static. */
@@ -41,16 +42,20 @@ export function BookCard({
   const visibleTiles = tiles.slice(0, MAX_BADGES);
   const overflow = tiles.length - MAX_BADGES;
   const interactive = !readOnly && !footer;
+  const heading = (
+    <span className="line-clamp-2">
+      {bookTitle}
+      {isFreebie && (
+        <span className="ml-1 text-yellow-500" title="Freebie">
+          ★
+        </span>
+      )}
+    </span>
+  );
 
   return (
     <div
-      className={`overflow-hidden rounded-lg bg-surface-container-lowest p-4 transition-colors${interactive ? ' cursor-pointer hover:bg-surface-container-low' : ''}`}
-      onClick={interactive ? onClick : undefined}
-      role={interactive ? 'button' : undefined}
-      tabIndex={interactive ? 0 : undefined}
-      onKeyDown={
-        interactive ? (e) => e.key === 'Enter' && onClick?.() : undefined
-      }
+      className={`relative overflow-hidden rounded-lg bg-surface-container-lowest p-4 transition-colors${interactive ? ' hover:bg-surface-container-low' : ''}`}
     >
       <div className="flex gap-4">
         <div className="flex h-36 w-24 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-container-high text-on-surface-variant">
@@ -72,12 +77,11 @@ export function BookCard({
         <div className="flex min-h-36 min-w-0 flex-1 flex-col">
           <div>
             {status && <CommitmentBadge chip={status} className="mb-1.5" />}
-            <h3 className="font-display text-headline-sm text-on-surface line-clamp-2">
-              {bookTitle}
-              {isFreebie && (
-                <span className="ml-1 text-yellow-500" title="Freebie">
-                  ★
-                </span>
+            <h3 className="font-display text-headline-sm text-on-surface">
+              {interactive ? (
+                <StretchedButton onClick={onClick}>{heading}</StretchedButton>
+              ) : (
+                heading
               )}
             </h3>
             <p className="mt-1 truncate text-body-sm italic text-on-surface-variant">

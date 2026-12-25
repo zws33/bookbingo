@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 
+import { BookSummary } from './BookSummary';
 import { Input } from './ui/index.js';
 import { useToast } from '../lib/ToastContext.js';
 import { resolveBook } from '../lib/bookSearch.js';
@@ -69,30 +70,14 @@ export function BookSearch({ onBookSelected }: BookSearchProps) {
                 type="button"
                 disabled={isSelecting}
                 onClick={() => handleSelect(r)}
-                className="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-surface-container disabled:opacity-50"
+                className="flex w-full px-3 py-2 text-left transition-colors hover:bg-surface-container disabled:opacity-50"
               >
-                {r.thumbnailUrl ? (
-                  <img
-                    src={r.thumbnailUrl}
-                    alt=""
-                    className="h-11 w-8 shrink-0 rounded-sm object-cover"
-                    onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).style.display =
-                        'none';
-                    }}
-                  />
-                ) : (
-                  <div className="h-11 w-8 shrink-0 rounded-sm bg-surface-container-high" />
-                )}
-                <div className="min-w-0">
-                  <p className="truncate text-body-sm font-medium text-on-surface">
-                    {r.title}
-                  </p>
-                  <p className="truncate text-body-xs text-on-surface-variant">
-                    {r.author}
-                    {r.publishedDate ? ` · ${r.publishedDate}` : ''}
-                  </p>
-                </div>
+                <BookSummary
+                  title={r.title}
+                  author={r.author}
+                  thumbnailUrl={r.thumbnailUrl}
+                  detail={r.publishedDate}
+                />
               </button>
             </li>
           ))}

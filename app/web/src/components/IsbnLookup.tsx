@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { BookSummary } from './BookSummary';
 import { Button, Input } from './ui/index.js';
 import { useToast } from '../lib/ToastContext.js';
 import { errorCode } from '../lib/errorCode.js';
@@ -56,26 +57,11 @@ export function IsbnLookup({ onBookSelected }: IsbnLookupProps) {
           unrelated book; the user confirms before it is added. */}
       {book && !isLoading && (
         <div className="flex items-center gap-3 rounded-md border border-outline-variant px-3 py-2">
-          {book.thumbnailUrl ? (
-            <img
-              src={book.thumbnailUrl}
-              alt=""
-              className="h-11 w-8 shrink-0 rounded-sm object-cover"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).style.display = 'none';
-              }}
-            />
-          ) : (
-            <div className="h-11 w-8 shrink-0 rounded-sm bg-surface-container-high" />
-          )}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-body-sm font-medium text-on-surface">
-              {book.title}
-            </p>
-            <p className="truncate text-body-xs text-on-surface-variant">
-              {book.author}
-            </p>
-          </div>
+          <BookSummary
+            title={book.title}
+            author={book.author}
+            thumbnailUrl={book.thumbnailUrl}
+          />
           <Button size="sm" onClick={() => onBookSelected(book)}>
             Add
           </Button>
