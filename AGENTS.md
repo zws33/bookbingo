@@ -87,6 +87,9 @@ workflow per environment: `Migrate staging`, `Migrate prod`, `Deploy staging`,
 laptop.
 
 - `Deploy <env>` must follow `Migrate <env>`. Nothing enforces the order.
+- `Deploy <env>` takes a `target` input: `all`, `functions` or `hosting`.
+  `hosting` alone is safe only when the environment already serves every
+  callable the client calls. Nothing checks this.
 - No workflow checks that CI passed on the dispatched commit. The environments'
   branch policies admit only `main`, which takes merged PRs.
 - Every value a deploy needs is an environment variable, so a workflow body

@@ -2,6 +2,12 @@ name: Deploy staging
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: What to deploy
+        type: choice
+        options: [all, functions, hosting]
+        default: all
 
 concurrency:
   group: deploy-staging
@@ -9,6 +15,7 @@ concurrency:
 
 jobs:
   deploy_functions_staging:
+    if: inputs.target != 'hosting'
     environment: staging
     runs-on: ubuntu-latest
     permissions:
@@ -38,6 +45,11 @@ jobs:
 
   deploy_staging:
     needs: deploy_functions_staging
+    # A skipped `needs` job skips this one unless the condition overrides it.
+    # Hosting still never follows a failed or cancelled functions deploy.
+    if: >-
+      !cancelled() && inputs.target != 'functions' &&
+      needs.deploy_functions_staging.result != 'failure'
     environment: staging
     runs-on: ubuntu-latest
     permissions:
