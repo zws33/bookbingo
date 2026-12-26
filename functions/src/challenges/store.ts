@@ -181,8 +181,7 @@ const MEMBERSHIP_COLUMNS = 'user_id, role, status, joined_at';
  */
 export const CHALLENGE_GONE = 'That challenge no longer exists.';
 
-const BLOCKED =
-  'That challenge cannot be deleted while readings or reading list entries exist in it.';
+const BLOCKED = 'That challenge cannot be deleted while readings exist in it.';
 
 const STATUS_RACED =
   'That challenge status changed while you were working. Reload and try again.';
@@ -213,7 +212,6 @@ const CHALLENGE_ERRORS: ConstraintMessages = {
   join_codes_challenge_id_fkey: ['not-found', CHALLENGE_GONE],
   join_codes_created_by_fkey: ['not-found', 'That user no longer exists.'],
   readings_challenge_id_user_id_fkey: ['conflict', BLOCKED],
-  tbr_entries_challenge_id_user_id_fkey: ['conflict', BLOCKED],
 };
 
 const JOIN_CODE_ATTEMPTS = 5;
@@ -391,8 +389,8 @@ export function challengeRepository(
     /**
      * Nothing in the subtree cascades, so each child is deleted by name.
      * Memberships go first because that is where history stops the delete:
-     * `readings` and `tbr_entries` hold the membership row down, and clearing
-     * them is an explicit script, never this method.
+     * `readings` holds the membership row down, and clearing it is an explicit
+     * script, never this method.
      */
     async remove(challengeId) {
       try {

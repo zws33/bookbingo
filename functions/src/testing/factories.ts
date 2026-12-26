@@ -155,47 +155,6 @@ export async function seedReadingTag(
   );
 }
 
-export async function seedTbrEntry(
-  db: Db,
-  {
-    challengeId,
-    userId,
-    bookId,
-    notes = null,
-    addedAt,
-  }: {
-    challengeId: string;
-    userId: string;
-    bookId: string;
-    notes?: string | null;
-    addedAt?: Date;
-  },
-): Promise<string> {
-  const { rows } = await db.query<{ id: string }>(
-    `insert into tbr_entries (challenge_id, user_id, book_id, notes, added_at)
-     values ($1, $2, $3, $4, coalesce($5, now())) returning id`,
-    [challengeId, userId, bookId, notes, addedAt ?? null],
-  );
-  const id = rows[0]?.id;
-  if (!id) throw new Error('insert into tbr_entries returned no id');
-  return id;
-}
-
-export async function seedTbrEntryTag(
-  db: Db,
-  {
-    tbrEntryId,
-    tagId,
-    challengeId,
-  }: { tbrEntryId: string; tagId: string; challengeId: string },
-): Promise<void> {
-  await db.query(
-    `insert into tbr_entry_tags (tbr_entry_id, tag_id, challenge_id)
-     values ($1, $2, $3)`,
-    [tbrEntryId, tagId, challengeId],
-  );
-}
-
 export async function seedScoringConfig(
   db: Db,
   {

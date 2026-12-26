@@ -14,7 +14,7 @@ Verified by reading the files named. Assumptions and proposals are marked.
 
 ### Schema and migrations
 
-- Seven migrations, `db/migrations/0001_users.sql` … `0007_tbr.sql`. No eighth.
+- The original schema was introduced by migrations `0001` through `0007`; later migrations are append-only.
 - `books` is `db/migrations/0002_books.sql`. The schema quoted in the request is accurate
   and complete for that table.
 - **`book_external_refs` already exists** in the same migration — the source-mapping table
@@ -82,7 +82,7 @@ MIGRATION_DATABASE_URL` from CI for a remote. `DATABASE_URL` is never a migratio
 - `store.ts:68-71` maps a `book_external_refs_source_external_id_key` violation to `corrupt`.
   That violation fires exactly when two different ids claim one external id — i.e. when the
   derivation changed between writes.
-- `functions/src/books/join.ts` — `attachBooks` batches the book read for readings and TBR.
+- `functions/src/books/join.ts` — `attachBooks` batches the book read for readings.
 - There is no create-from-title-and-author path. The web app adds books only through
   search (`BookSearch`) and ISBN lookup (`IsbnLookup`), both of which go through the
   provider; `scripts/seed-local/` inserts its rows with `psql`.
@@ -122,19 +122,18 @@ MIGRATION_DATABASE_URL` from CI for a remote. `DATABASE_URL` is never a migratio
 - `app/web/src/types/schemas.ts:8-17` — `BookSearchResultSchema` is
   `{ externalId, title, author, thumbnailUrl, publishedDate }`. `BookResponseSchema` (`:39`)
   is `{ id, title, author, thumbnailUrl }`.
-- Mounted from `app/web/src/pages/MyBooksPage.tsx:149` and `pages/ReadingListPage.tsx:243`.
+- Mounted from `app/web/src/pages/MyBooksPage.tsx`.
 
 ### Books ↔ user-owned data
 
-- `readings.book_id` and `tbr_entries.book_id` are both
-  `references books (id) on delete restrict` (`0006_readings.sql`, `0007_tbr.sql`).
-- Indexes `readings_book_idx` and `tbr_entries_book_idx` exist, so a reverse lookup by book
-  is already cheap.
+- `readings.book_id` is `references books (id) on delete restrict`
+  (`0006_readings.sql`).
+- Index `readings_book_idx` exists, so a reverse lookup by book is already cheap.
 - `functions/src/library/handler.ts:85-119` aggregates readers and tags **by `reading.bookId`**.
   Two rows for one work split the library view and the "who else read this" list.
-- A merge of two book rows therefore means: rewrite `readings.book_id`, rewrite
-  `tbr_entries.book_id`, then delete the loser. `restrict` makes that ordering mandatory.
-  Per `CLAUDE.md`, that is an explicit ordered script and never a repository method.
+- A merge of two book rows therefore means: rewrite `readings.book_id`, then delete the loser.
+  `restrict` makes that ordering mandatory. Per `CLAUDE.md`, that is an explicit ordered script
+  and never a repository method.
 
 ### Import scripts, jobs, deployment, tests
 
@@ -180,18 +179,17 @@ Reasoning specific to this repository:
   rules against data whose shape you have not seen — the earlier Wikidata investigation
   measured Open Library returning `Ὀδύσσεια` as a title and two distinct work keys for one
   work.
-- _Data-first is wrong here_ because `on delete restrict` on `readings.book_id` and
-  `tbr_entries.book_id` means an imported row that acquires a reading can no longer be
-  deleted without an ordered script. A bulk import under an untested identity scheme is the
-  expensive-to-redo move the request warns against.
+- _Data-first is wrong here_ because `on delete restrict` on `readings.book_id` means an
+  imported row that acquires a reading can no longer be deleted without an ordered script. A bulk
+  import under an untested identity scheme is the expensive-to-redo move the request warns against.
 - _Vertical slice is right_ because the existing `deriveBookId` provider branch already makes
   Open Library ingestion idempotent, and `createIfAbsent` already converges the ETL path and
   the live `fetchDetails` path onto the same row. A pilot import is close to free and close
   to reversible.
 
 **The pilot is reversible exactly until catalog search ships.** Imported rows start
-unreferenced; `delete from books where id in (…) and not exists (readings|tbr_entries)` undoes
-them. Once the UI selects from the catalog, readings attach and the window closes. Sequence
+unreferenced; `delete from books where id in (…) and not exists (readings)` undoes them. Once
+the UI selects from the catalog, readings attach and the window closes. Sequence
 the import so measurement happens inside that window.
 
 ### What must precede ingestion
@@ -293,8 +291,8 @@ Options, in increasing cost:
 1. Accept it. Cheapest; the defect is visible to users in a small book club.
 2. One-shot reconciliation script, run once after the import: for each manual book, look for an
    imported book whose `normalizeForKey(title)|normalizeForKey(author)` matches exactly;
-   rewrite `readings.book_id` and `tbr_entries.book_id`; delete the manual row. Exact-key match
-   only, never similarity. Reviewed as a dry-run report before it writes.
+   rewrite `readings.book_id`; delete the manual row. Exact-key match only, never similarity.
+   Reviewed as a dry-run report before it writes.
 3. Merge as an ongoing product feature. Out of scope.
 
 **Recommendation: (2), once, as a reviewed dry-run, after the bulk import — not before.**
@@ -302,8 +300,8 @@ A reconciliation run against a pilot corpus would match almost nothing.
 
 ### Relationships that must stay stable under a merge or correction
 
-`readings.book_id`, `tbr_entries.book_id`. Both `restrict`. `reading_tags` and `tbr_entry_tags`
-hang off the reading/entry id, not the book, so they are untouched by a book merge.
+`readings.book_id` is `restrict`. `reading_tags` hangs off the reading id, not the book, so it is
+untouched by a book merge.
 
 ### Fields needing provenance or refresh metadata
 
@@ -525,7 +523,7 @@ common path.
 | Objective      | Real numbers replace estimates, taken while the import is still reversible.                                                                                                                                                                                              |
 | Scope          | Run M2's importer against staging, then prod, with `--database-url`. No code. Record: query plans, `pg_relation_size` for the table and index, handler `durationMs` vs. SQL duration (a second timer inside the repository method), broad-query cost, import throughput. |
 | Dependencies   | M4 shipped to staging.                                                                                                                                                                                                                                                   |
-| Validation     | Every imported row is still unreferenced by `readings` and `tbr_entries` at import time, so the undo path exists. The evaluation set runs against the staging corpus.                                                                                                    |
+| Validation     | Every imported row is still unreferenced by `readings` at import time, so the undo path exists. The evaluation set runs against the staging corpus.                                                                                                                      |
 | Exit criterion | A measurements table in `docs/` covering the five items in §7-measure. Decisions on prefix matching and trigram fallback are taken from it.                                                                                                                              |
 | Deferred       | Bulk import. Reconciliation.                                                                                                                                                                                                                                             |
 
@@ -580,7 +578,7 @@ current `books` row count are not established from the repository (§7).
 - A second import run creates no rows and reports `created: false` for every record.
 - An import run after a metadata change updates `title`/`author`/`thumbnail_url` and leaves
   `books.id` identical.
-- Every `readings.book_id` and `tbr_entries.book_id` still resolves after a refresh run.
+- Every `readings.book_id` still resolves after a refresh run.
 - A manual book and an imported work with the same normalized title/author remain two distinct
   rows (asserts the policy, not that the policy is pleasant).
 - Two different derived ids claiming one `(source, external_id)` raises `corrupt`, not a leaked

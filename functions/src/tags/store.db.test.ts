@@ -15,8 +15,6 @@ import {
   seedReading,
   seedReadingTag,
   seedTag,
-  seedTbrEntry,
-  seedTbrEntryTag,
   seedUser,
 } from '../testing/factories.js';
 import { tagRepository } from './store.js';
@@ -42,7 +40,7 @@ describe('tagRepository', () => {
 
   const repository = () => tagRepository(testDb.db);
 
-  /** A challenge with one active member, which readings and TBR entries require. */
+  /** A challenge with one active member, which readings require. */
   async function challengeWithMember() {
     const pool = testDb.db;
     const userId = await seedUser(pool);
@@ -242,22 +240,6 @@ describe('tagRepository', () => {
 
       expect((await repository().listByChallenge(challengeId)).length).toBe(1);
     });
-
-    test('refuses to replace a tag a reading list entry still plans', async () => {
-      const { pool, userId, challengeId } = await challengeWithMember();
-      const tagId = await seedTag(pool, { challengeId });
-      const bookId = await seedBook(pool);
-      const tbrEntryId = await seedTbrEntry(pool, {
-        challengeId,
-        userId,
-        bookId,
-      });
-      await seedTbrEntryTag(pool, { tbrEntryId, tagId, challengeId });
-
-      await expect(
-        repository().replaceAll(challengeId, ['Debut', 'Mystery']),
-      ).rejects.toSatisfy(rejectsWith('conflict'));
-    });
   });
 
   describe('update', () => {
@@ -354,22 +336,6 @@ describe('tagRepository', () => {
       );
 
       expect((await repository().listByChallenge(challengeId)).length).toBe(1);
-    });
-
-    test('refuses a tag a reading list entry still plans', async () => {
-      const { pool, userId, challengeId } = await challengeWithMember();
-      const tagId = await seedTag(pool, { challengeId });
-      const bookId = await seedBook(pool);
-      const tbrEntryId = await seedTbrEntry(pool, {
-        challengeId,
-        userId,
-        bookId,
-      });
-      await seedTbrEntryTag(pool, { tbrEntryId, tagId, challengeId });
-
-      await expect(repository().remove(challengeId, tagId)).rejects.toSatisfy(
-        rejectsWith('conflict'),
-      );
     });
 
     test('refuses to reach a tag belonging to another challenge', async () => {
