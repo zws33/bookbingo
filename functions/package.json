@@ -10,7 +10,7 @@
     "test:db": "vitest run --project db"
   },
   "engines": {
-    "node": "22"
+    "node": "26"
   },
   "dependencies": {
     "firebase-admin": "^14.5.1",
