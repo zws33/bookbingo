@@ -59,14 +59,12 @@ describe('functions/package.json is installable by npm', () => {
     });
   }
 
-  it('declares a Node runtime Cloud Functions actually offers', () => {
-    // Cloud Functions ships nodejs20 and nodejs22 only. Declaring 24 made
-    // every deploy reject the codebase for six weeks.
+  it('declares a supported Node runtime for second-generation functions', () => {
+    // https://cloud.google.com/functions/docs/runtime-support#node.js
+    const supportedRuntimes = ['22', '24', '26'];
     expect(
-      ['20', '22'].includes(
-        (manifest.engines as unknown as Record<string, string>)?.node ?? '',
-      ),
-      'engines.node must be "20" or "22" — no other runtime exists.',
-    ).toBeTruthy();
+      supportedRuntimes,
+      `engines.node must be one of: ${supportedRuntimes.join(', ')}.`,
+    ).toContain(manifest.engines?.node);
   });
 });
