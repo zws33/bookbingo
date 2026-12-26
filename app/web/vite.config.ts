@@ -49,6 +49,29 @@ function requireFirebaseEnv(): Plugin {
 
 export default defineConfig({
   plugins: [requireFirebaseEnv(), tailwindcss(), react(), tsconfigPaths()],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Vendor code changes far less often than app code, so it gets its own
+        // chunks: a deploy re-hashes only the app chunk and browsers keep the
+        // vendor chunks cached. Rolldown dropped the object form of
+        // `manualChunks` and deprecated the function form; `codeSplitting` is
+        // its replacement.
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-react',
+              test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/,
+            },
+            {
+              name: 'vendor-firebase',
+              test: /node_modules[\\/](firebase|@firebase)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
+  },
   test: {
     globals: true,
     environment: 'jsdom',
