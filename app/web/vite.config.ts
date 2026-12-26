@@ -53,6 +53,18 @@ export default defineConfig({
               name: 'vendor-firebase',
               test: /node_modules[\\/](firebase|@firebase)[\\/]/,
             },
+            {
+              name: 'vendor-query',
+              test: /node_modules[\\/]@tanstack[\\/]/,
+            },
+            {
+              name: 'vendor-ui',
+              test: /node_modules[\\/](@radix-ui|radix-ui|lucide-react)[\\/]/,
+            },
+            {
+              name: 'vendor-zod',
+              test: /node_modules[\\/]zod[\\/]/,
+            },
           ],
         },
       },
