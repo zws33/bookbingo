@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { getScore } from 'src/data/score';
-import { queryKeys } from 'src/lib/queryClient';
-import type { Score } from 'src/types/schemas';
+import { getScore } from '../data/score';
+import { queryKeys } from '../lib/queryClient';
+import type { Score } from '../types/schemas';
 
 const NO_SCORE: Score = {
   score: 0,

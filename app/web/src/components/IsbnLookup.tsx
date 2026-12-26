@@ -5,7 +5,7 @@ import { Button, Input } from './ui/index.js';
 import { useToast } from '../lib/ToastContext.js';
 import { errorCode } from '../lib/errorCode.js';
 import { useIsbnLookup } from '../hooks/useIsbnLookup.js';
-import type { Book } from 'src/types/schemas.js';
+import type { Book } from '../types/schemas.js';
 
 interface IsbnLookupProps {
   onBookSelected: (book: Book) => void;
