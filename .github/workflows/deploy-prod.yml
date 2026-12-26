@@ -2,6 +2,12 @@ name: Deploy prod
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: What to deploy
+        type: choice
+        options: [all, functions, hosting]
+        default: all
 
 concurrency:
   group: deploy-prod
@@ -9,6 +15,7 @@ concurrency:
 
 jobs:
   deploy_functions_prod:
+    if: inputs.target != 'hosting'
     environment: production
     runs-on: ubuntu-latest
     permissions:
@@ -38,6 +45,11 @@ jobs:
 
   deploy_prod:
     needs: deploy_functions_prod
+    # A skipped `needs` job skips this one unless the condition overrides it.
+    # Hosting still never follows a failed or cancelled functions deploy.
+    if: >-
+      !cancelled() && inputs.target != 'functions' &&
+      needs.deploy_functions_prod.result != 'failure'
     environment: production
     runs-on: ubuntu-latest
     permissions:
