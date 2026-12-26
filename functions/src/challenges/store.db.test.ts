@@ -16,7 +16,6 @@ import {
   seedReading,
   seedReadingTag,
   seedTag,
-  seedTbrEntry,
   seedUser,
 } from '../testing/factories.js';
 import { JOIN_CODE_PATTERN } from './joinCode.js';
@@ -435,22 +434,6 @@ describe('challengeRepository', () => {
         rejectsWith('conflict'),
       );
       expect((await pool.query('select 1 from reading_tags')).rowCount).toBe(1);
-    });
-
-    test('refuses a challenge holding only a reading list entry', async () => {
-      const pool = testDb.db;
-      const userId = await seedUser(pool);
-      const bookId = await seedBook(pool);
-      const { challengeId } = await repository().create(userId, {
-        name: 'Summer',
-        tagCap: 3,
-      });
-      await seedTbrEntry(pool, { challengeId, userId, bookId });
-
-      await expect(repository().remove(challengeId)).rejects.toSatisfy(
-        rejectsWith('conflict'),
-      );
-      expect((await pool.query('select 1 from tbr_entries')).rowCount).toBe(1);
     });
 
     // Nothing in the subtree cascades, so a delete that skips the ordered

@@ -4,13 +4,13 @@ The durable rules for the challenge container, independent of storage.
 
 ## Entities and relationships
 
-1. A challenge scopes its tag vocabulary, its membership, and every reading and TBR entry counted under it. `tags`, `memberships`, `readings` and `tbr_entries` all carry `challenge_id`.
+1. A challenge scopes its tag vocabulary, its membership, and every reading counted under it. `tags`, `memberships` and `readings` all carry `challenge_id`.
 2. `books` and `users` are global. A book knows nothing about how it is used; a user exists before any membership.
 3. The same book read for two challenges is two `readings` rows. A reading counts toward exactly one challenge and is never shared.
-4. A tag association exists only on a reading (`reading_tags`) or a TBR entry (`tbr_entry_tags`). The aggregate book-to-tag relation is derived on demand, never stored.
-5. TBR entries are challenge-scoped. `promoteTBREntry` takes no challenge argument, because the entry already names one.
-6. `readings` and `tbr_entries` each hold a composite foreign key to `memberships (challenge_id, user_id)`. Neither row can exist for someone who was never a member.
-7. `reading_tags` and `tbr_entry_tags` carry `challenge_id` so both foreign keys terminate on the same challenge. A tag from another challenge's vocabulary cannot be attached.
+4. A tag association exists only on a reading (`reading_tags`). The aggregate book-to-tag relation is derived on demand, never stored.
+5. A reading may be a completed book, a candidate, or a library entry. Its commitment is derived from its scoring tags rather than stored separately.
+6. `readings` holds a composite foreign key to `memberships (challenge_id, user_id)`. No row can exist for someone who was never a member.
+7. `reading_tags` carries `challenge_id` so both foreign keys terminate on the same challenge. A tag from another challenge's vocabulary cannot be attached.
 8. Tag references are `on delete restrict`. Deleting a tag cannot silently drop history and rewrite scores.
 9. Tag labels are unique per challenge, case-insensitively (`tags_challenge_label_idx`).
 
@@ -74,10 +74,10 @@ The durable rules for the challenge container, independent of storage.
 ### Challenge lifecycle
 
 33. `status` is `draft` → `active` → `complete`, one-way, owners only. The enum is declared in lifecycle order so `status < 'complete'` orders correctly.
-34. `draft`: config and tags editable, joining allowed, reading and TBR entry writes rejected.
-35. `active`: `tag_cap` and the tag set locked; `name` editable; joining, reading and TBR entry writes allowed. A TBR entry's lifecycle is a reading's: creating, editing, deleting and promoting one all need `active`. A plan is exempt from the tag cap (rule 11), not from the lifecycle.
-36. `complete`: readings, TBR entries, membership and config frozen. Deletion still allowed.
-37. Nothing in a challenge's subtree is deleted implicitly. Every foreign key reaching it is `on delete restrict`, so deletion removes the memberships, tags and join code by name in one transaction, and a challenge holding readings or TBR entries refuses the delete. Clearing history is an explicit ordered script — `reading_tags`, `readings`, `tbr_entry_tags`, `tbr_entries` — never a repository method.
+34. `draft`: config and tags editable, joining allowed, reading writes rejected.
+35. `active`: `tag_cap` and the tag set locked; `name` editable; joining and reading writes allowed. A plan is exempt from the tag cap (rule 11), not from the lifecycle.
+36. `complete`: readings, membership and config frozen. Deletion still allowed.
+37. Nothing in a challenge's subtree is deleted implicitly. Every foreign key reaching it is `on delete restrict`, so deletion removes the memberships, tags and join code by name in one transaction, and a challenge holding readings refuses the delete. Clearing history is an explicit ordered script — `reading_tags`, `readings` — never a repository method.
 
 ### Creation
 

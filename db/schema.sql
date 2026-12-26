@@ -304,37 +304,6 @@ CREATE TABLE public.tags (
 ALTER TABLE public.tags OWNER TO postgres;
 
 --
--- Name: tbr_entries; Type: TABLE; Schema: public; Owner: postgres
---
-
-CREATE TABLE public.tbr_entries (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    challenge_id uuid NOT NULL,
-    user_id text NOT NULL,
-    book_id text NOT NULL,
-    notes text,
-    added_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone,
-    CONSTRAINT tbr_entries_notes_check CHECK ((length(notes) <= 2000))
-);
-
-
-ALTER TABLE public.tbr_entries OWNER TO postgres;
-
---
--- Name: tbr_entry_tags; Type: TABLE; Schema: public; Owner: postgres
---
-
-CREATE TABLE public.tbr_entry_tags (
-    tbr_entry_id uuid NOT NULL,
-    tag_id uuid NOT NULL,
-    challenge_id uuid NOT NULL
-);
-
-
-ALTER TABLE public.tbr_entry_tags OWNER TO postgres;
-
---
 -- Name: users; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -478,30 +447,6 @@ ALTER TABLE ONLY public.tags
 
 
 --
--- Name: tbr_entries tbr_entries_id_challenge_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.tbr_entries
-    ADD CONSTRAINT tbr_entries_id_challenge_id_key UNIQUE (id, challenge_id);
-
-
---
--- Name: tbr_entries tbr_entries_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.tbr_entries
-    ADD CONSTRAINT tbr_entries_pkey PRIMARY KEY (id);
-
-
---
--- Name: tbr_entry_tags tbr_entry_tags_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.tbr_entry_tags
-    ADD CONSTRAINT tbr_entry_tags_pkey PRIMARY KEY (tbr_entry_id, tag_id);
-
-
---
 -- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -556,27 +501,6 @@ CREATE UNIQUE INDEX readings_one_freebie_idx ON public.readings USING btree (cha
 --
 
 CREATE UNIQUE INDEX tags_challenge_label_idx ON public.tags USING btree (challenge_id, lower(label));
-
-
---
--- Name: tbr_entries_book_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX tbr_entries_book_idx ON public.tbr_entries USING btree (book_id);
-
-
---
--- Name: tbr_entries_challenge_user_added_at_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX tbr_entries_challenge_user_added_at_idx ON public.tbr_entries USING btree (challenge_id, user_id, added_at DESC);
-
-
---
--- Name: tbr_entry_tags_tag_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX tbr_entry_tags_tag_idx ON public.tbr_entry_tags USING btree (tag_id);
 
 
 --
@@ -713,38 +637,6 @@ ALTER TABLE ONLY public.tags
 
 
 --
--- Name: tbr_entries tbr_entries_book_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.tbr_entries
-    ADD CONSTRAINT tbr_entries_book_id_fkey FOREIGN KEY (book_id) REFERENCES public.books(id) ON DELETE RESTRICT;
-
-
---
--- Name: tbr_entries tbr_entries_challenge_id_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.tbr_entries
-    ADD CONSTRAINT tbr_entries_challenge_id_user_id_fkey FOREIGN KEY (challenge_id, user_id) REFERENCES public.memberships(challenge_id, user_id) ON DELETE RESTRICT;
-
-
---
--- Name: tbr_entry_tags tbr_entry_tags_tag_id_challenge_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.tbr_entry_tags
-    ADD CONSTRAINT tbr_entry_tags_tag_id_challenge_id_fkey FOREIGN KEY (tag_id, challenge_id) REFERENCES public.tags(id, challenge_id) ON DELETE RESTRICT;
-
-
---
--- Name: tbr_entry_tags tbr_entry_tags_tbr_entry_id_challenge_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.tbr_entry_tags
-    ADD CONSTRAINT tbr_entry_tags_tbr_entry_id_challenge_id_fkey FOREIGN KEY (tbr_entry_id, challenge_id) REFERENCES public.tbr_entries(id, challenge_id) ON DELETE RESTRICT;
-
-
---
 -- Name: SCHEMA public; Type: ACL; Schema: -; Owner: pg_database_owner
 --
 
@@ -819,20 +711,6 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.readings TO bookbingo_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.tags TO bookbingo_app;
-
-
---
--- Name: TABLE tbr_entries; Type: ACL; Schema: public; Owner: postgres
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.tbr_entries TO bookbingo_app;
-
-
---
--- Name: TABLE tbr_entry_tags; Type: ACL; Schema: public; Owner: postgres
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.tbr_entry_tags TO bookbingo_app;
 
 
 --

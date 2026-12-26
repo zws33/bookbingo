@@ -496,7 +496,7 @@ export function challengeHandlers(
 
     /**
      * No lifecycle gate: deletion survives `complete` (rule 36). The
-     * repository refuses one whose readings or TBR entries still exist.
+     * repository refuses one whose readings still exist.
      */
     async remove(request: CallableRequest<unknown>): Promise<void> {
       const { uid } = requireAuth(request, 'delete a challenge');

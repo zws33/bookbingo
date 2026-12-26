@@ -3,8 +3,7 @@ import { MissingBookError } from './errors.js';
 /**
  * Attaches each item's book in one batched read, preserving input order.
  *
- * Generic so readings and TBR entries share the single `getAll` — resolving
- * books per item would turn one read into N.
+ * Resolving books per item would turn one read into N.
  */
 export async function attachBooks<T extends { bookId: string }, B>(
   booksRepo: { getByIds(ids: string[]): Promise<Map<string, B>> },

@@ -58,8 +58,8 @@ export function TagVocabularyEditor({
         )}
       </div>
       <p className="mt-1 text-body-sm text-on-surface-variant">
-        Every board tile, logged book and reading-list entry draws from this
-        list. It locks once the challenge starts.
+        Every board tile and logged book draws from this list. It locks once the
+        challenge starts.
       </p>
 
       {lockedReason !== undefined && (

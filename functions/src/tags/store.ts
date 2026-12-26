@@ -43,10 +43,6 @@ const TAG_ERRORS: ConstraintMessages = {
     'conflict',
     'That tag cannot be deleted while readings are logged against it.',
   ],
-  tbr_entry_tags_tag_id_challenge_id_fkey: [
-    'conflict',
-    'That tag cannot be deleted while reading list entries still plan it.',
-  ],
 };
 
 export function tagRepository(db: Db = getPool()): TagRepository {

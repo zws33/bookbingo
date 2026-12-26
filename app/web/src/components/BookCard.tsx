@@ -19,7 +19,7 @@ interface BookCardProps {
   /** When set (and not read-only / no footer), the whole card is clickable. */
   onClick?: () => void;
   readOnly?: boolean;
-  /** Action row rendered below a divider (e.g. Reading List). Makes the card static. */
+  /** Action row rendered below a divider. Makes the card static. */
   footer?: ReactNode;
 }
 

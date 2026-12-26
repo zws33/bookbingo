@@ -52,7 +52,7 @@ export function tagHandlers(
   }
 
   return {
-    /** The vocabulary every board, reading and TBR entry in the challenge draws from. */
+    /** The vocabulary every board and reading in the challenge draws from. */
     async list(request: CallableRequest<unknown>): Promise<{ tags: Tag[] }> {
       const { uid } = requireAuth(request, 'load the tags');
       const { challengeId } = parseRequest(ListTagsRequestSchema, request.data);
@@ -95,8 +95,8 @@ export function tagHandlers(
      * Replaces the whole vocabulary, which is how a new challenge is filled
      * from a preset. Every surviving label gets a new id, so this is gated on
      * `configEdit` like the one-at-a-time writes and reaches only a `draft`
-     * challenge — where rule 34 guarantees no reading or TBR entry can be
-     * pointing at a tag it replaces.
+     * challenge — where rule 34 guarantees no reading can be pointing at a
+     * tag it replaces.
      */
     async setTags(request: CallableRequest<unknown>): Promise<{ tags: Tag[] }> {
       const { uid } = requireAuth(request, 'set the tags');
@@ -150,8 +150,8 @@ export function tagHandlers(
     },
 
     /**
-     * `reading_tags` and `tbr_entry_tags` are `on delete restrict`, so the
-     * repository refuses a tag any history still references (rule 8). This
+     * `reading_tags` is `on delete restrict`, so the repository refuses a tag
+     * any history still references (rule 8). This
      * reaches only a tag nothing has used.
      */
     async remove(request: CallableRequest<unknown>): Promise<void> {
