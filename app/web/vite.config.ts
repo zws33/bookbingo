@@ -14,27 +14,15 @@ const REQUIRED_FIREBASE_ENV = [
   'VITE_FIREBASE_APP_ID',
 ];
 
-/**
- * Refuse to build a bundle with no Firebase config.
- *
- * A top-level throw in firebase.ts is not enough on its own: Rollup bundles
- * that module without executing it, so the error only surfaces in the browser
- * — after the broken bundle has already been deployed. The first real CI
- * staging deploy built cleanly with all seven values empty; only a missing
- * service account stopped it from replacing a working staging site.
- *
- * `apply: 'build'` scopes this to the deploy path. Vitest runs through this
- * config in `serve` mode and supplies its own env, and blocking `dev` on a
- * missing file is a worse trade than the runtime error firebase.ts still
- * throws.
- */
+// Rollup bundles firebase.ts without executing it, so a missing config only
+// fails in the browser after deploy. `apply: 'build'` keeps Vitest (which runs
+// this config in serve mode) and dev from requiring one.
 function requireFirebaseEnv(): Plugin {
   return {
     name: 'bookbingo:require-firebase-env',
     apply: 'build',
     config(_config, { mode }) {
-      // Reads .env.<mode> and any VITE_-prefixed process env, so this covers
-      // local builds and CI secrets alike.
+      // Covers local .env.<mode> and CI secrets alike.
       const env = loadEnv(mode, process.cwd(), 'VITE_');
       const missing = REQUIRED_FIREBASE_ENV.filter((key) => !env[key]);
       if (missing.length > 0) {
@@ -49,6 +37,39 @@ function requireFirebaseEnv(): Plugin {
 
 export default defineConfig({
   plugins: [requireFirebaseEnv(), tailwindcss(), react(), tsconfigPaths()],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Vendor code changes less often than app code, so it gets its own
+        // long-cached chunks. Rolldown replaced `manualChunks` with
+        // `codeSplitting`.
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-react',
+              test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/,
+            },
+            {
+              name: 'vendor-firebase',
+              test: /node_modules[\\/](firebase|@firebase)[\\/]/,
+            },
+            {
+              name: 'vendor-query',
+              test: /node_modules[\\/]@tanstack[\\/]/,
+            },
+            {
+              name: 'vendor-ui',
+              test: /node_modules[\\/](@radix-ui|radix-ui|lucide-react)[\\/]/,
+            },
+            {
+              name: 'vendor-zod',
+              test: /node_modules[\\/]zod[\\/]/,
+            },
+          ],
+        },
+      },
+    },
+  },
   test: {
     globals: true,
     environment: 'jsdom',
