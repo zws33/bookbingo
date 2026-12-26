@@ -7,7 +7,7 @@ import {
   SearchBooksResponseSchema,
   type Book,
   type BookSearchResult,
-} from 'src/types/schemas';
+} from '../types/schemas';
 
 // `searchBooks` has no v2: it reads the provider and touches no store.
 const api = {

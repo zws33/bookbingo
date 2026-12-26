@@ -4,7 +4,6 @@
     "outDir": "lib",
     "rootDir": "src",
     "noImplicitReturns": true,
-    "baseUrl": ".",
     "paths": { "@bookbingo/lib-types": ["../lib/types/src/index.ts"] }
   },
   "include": ["src"],

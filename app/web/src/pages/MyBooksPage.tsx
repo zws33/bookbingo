@@ -19,7 +19,7 @@ import { ScoreDisplay } from '../components/ScoreDisplay';
 import { Button, Dialog } from '../components/ui/index.js';
 import { log } from '@bookbingo/lib-util';
 import type { Book, Reading, TagPlan, Workspace } from '../types/schemas';
-import { ReadingForm } from 'src/components/ReadingForm.js';
+import { ReadingForm } from '../components/ReadingForm.js';
 import { PlusIcon, SparklesIcon } from '../components/ui/icons.js';
 
 interface MyBooksPageProps {

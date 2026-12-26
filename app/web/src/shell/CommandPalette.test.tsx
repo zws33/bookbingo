@@ -39,10 +39,9 @@ const input = () =>
   screen.getByRole('combobox', { name: 'Go to a page or challenge' });
 const options = () =>
   screen.getAllByRole('option').map((option) => option.textContent);
-// The open dialog hides everything outside it, and `onClose` is a spy, so the
-// dialog never closes.
-const location = () =>
-  screen.getByRole('status', { name: 'location', hidden: true });
+// The open dialog marks everything outside it `aria-hidden`, which also
+// clears the accessible name in jsdom, and `onClose` is a spy so it stays open.
+const location = () => screen.getByRole('status', { hidden: true });
 
 describe('CommandPalette', () => {
   it('lists pages, challenges and the challenge actions', () => {

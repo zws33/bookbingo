@@ -18,7 +18,7 @@ The scoring algorithm rewards balanced reading across many categories while stil
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) (v22 — pinned via `.nvmrc` and used in CI)
+- [Node.js](https://nodejs.org/)
 - [pnpm](https://pnpm.io/) (pinned via `packageManager` in the root `package.json`)
 
 ### Running Locally

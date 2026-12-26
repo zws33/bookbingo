@@ -9,7 +9,7 @@ import {
   normalizeSearchQuery,
   useBookSearch,
 } from '../hooks/useBookSearch.js';
-import type { Book, BookSearchResult } from 'src/types/schemas.js';
+import type { Book, BookSearchResult } from '../types/schemas.js';
 
 interface BookSearchProps {
   /** The resolved book, not just its id: the caller renders it immediately. */
